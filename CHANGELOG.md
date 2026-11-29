@@ -5,7 +5,167 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.5.0]
+
+### Added
+- Reusable agent notice delivery: `build_agent_notice` / `deliver_agent_notice`
+  (Python API), `scitex-notification send-agent-update` (CLI), and
+  `notification_send_agent_update` (MCP). One shared implementation renders
+  the `notice` template and delegates to the installed signed operator
+  client, which owns the fixed sender, recipients, receipts and dedupe.
+  MCP defaults to dry-run; a real send needs `dry_run=false` and an event id.
+- Read-only agent-inbox watch: `check_agent_inbox` / `agent_inbox_cron_line`
+  (Python API), `scitex-notification email check-inbox` and `email show-cron`
+  (CLI). It classifies threaded operator replies without sending, moving,
+  deleting or flagging mail; `show-cron` prints a crontab line and installs
+  nothing.
+- Local-file configuration in the canonical two-scope layout (project
+  overrides user, `SCITEX_DIR`-aware) with namespaced env overrides. The
+  library contains no host-specific client paths or credentials; both
+  features resolve their client paths from private config.
+- Package skills now document the verified CLI/MCP surface and carry the
+  reusable operator-email trust rules.
+
+### Fixed
+- Skill docs named commands that do not exist (`send-notification`, `config`,
+  `backends`, `mcp show-installation`) and an obsolete MCP prefix table; they
+  now match `scitex-notification --help` and `mcp list-tools --json`.
+
 ## [Unreleased]
+
+### Added
+- Docs: "Google Calendar Channel Setup" guide (`docs/sphinx/calendar_setup.rst`):
+  Google Cloud API / audience / Desktop client, host secrets layout,
+  authorize over a forward or reverse SSH tunnel, the Testing-mode ~7-day
+  refresh-token expiry, and a troubleshooting table. Linked from the README
+  and the `calendar-milestones` skill.
+
+## [0.4.0]
+
+### Added
+- Google Calendar milestones: `add_milestone` / `scitex-notification calendar
+  add-milestone` write one zero-duration entry (start == end, Asia/Tokyo),
+  Free, Private, reminders off, calendar colour when it is SciTeX navy else
+  event colour 9. Before writing it verifies the token's account equals
+  `SCITEX_NOTIFICATION_GCAL_ACCOUNT`, resolves the calendar by exact name with
+  write access, and reports an entry with the same title at the same second
+  as `exists` instead of writing it twice; after writing it reads the event
+  back and raises `CalendarError` on any broken rule. `--dry-run` runs every
+  check read-only; `--offline` prints the event body. `calendar authorize`
+  is the one-time owner consent (installed-app OAuth with PKCE on loopback,
+  scopes `calendar.calendarlist.readonly` + `calendar.events`), storing the
+  refresh token 0600 only after the account check. `calendar list-calendars`
+  lists names, colours and descriptions. Standard library only.
+
+### Changed
+- Configure subprocess coverage declaratively via coverage.py `patch = ["subprocess"]`; `tests/conftest.py` no longer writes a `*_subprocess_coverage.pth` shim into site-packages or overwrites caller-owned `COVERAGE_PROCESS_START` / `COVERAGE_FILE`.
+
+## [0.3.2]
+
+### Added
+- Email profiles accept `SCITEX_NOTIFICATION_PROFILE_<NAME>_PASSWORD_GPG`
+  (plus optional `_GNUPGHOME`): a gpg ciphertext of the SMTP password,
+  decrypted into memory with `gpg --batch` at `get_profile` time. It never
+  prompts; a missing key or a passphrase-protected key is a `ProfileError`
+  naming the variable and gpg's exit code. Exactly one of `PASSWORD`,
+  `PASSWORD_FILE`, `PASSWORD_GPG` may be set. This moves the in-memory gpg
+  decrypt that scitex-storage's alarm carried privately into the profile,
+  so every ops job on a host shares one encrypted credential.
+
+## [0.3.1]
+
+### Fixed
+- `send_email` / the email backend with several recipients in `to`
+  (`"a@x.org, Name <b@x.org>"`): 0.3.0 passed the whole string as ONE envelope
+  recipient, which a real SMTP server rejects, so the mail reached nobody. Each
+  address now gets its own RCPT, parsed the way the `To` header is read. A `to`
+  with no address raises `ValueError`.
+
+## [0.3.0]
+
+Readable `notice` layout. Breaking for hand-written notice bodies: the 0.2.x
+layout is now rejected (with messages naming the new form); data rendered
+with `render_template("notice", ...)` needs no change.
+
+### Changed
+- `notice` layout: section headers `■ NEEDS YOU` / `■ DONE` /
+  `■ RUNNING (no action needed)`; one blank line between sections, between
+  questions and before the footer; each question a numbered block with one
+  option per line (`   A) ...`), then `   -> recommend: X` and
+  `   reply: "N X"` on their own lines; bullets indented (`  - ...`); the
+  footer separated by a rule (`NOTICE_RULE`, 40 x `─`; a hand-typed rule of
+  10-80 `─` or `-` is accepted). The validator stays strict on structure:
+  blank lines only where the layout puts them, option letters in order,
+  the reply line must accept the recommendation, no tabs.
+- `NOTICE_MAX_LINES` is now 40 and counts content lines only (questions,
+  options, recommendation/reply lines, bullets); blank lines, headers, the
+  rule and the footer are not counted.
+
+### Added
+- HTML alternative: `render_message_html(name, subject, body)` validates a
+  message and renders it as HTML with the same structure (headings, ordered
+  question list with options, bullet lists, `<hr>` before the footer; all
+  text escaped, http(s) URLs linked). `register_template(..., html=)`
+  registers a template's HTML renderer.
+- `send_email(..., html_body=)` and `send_with_profile(..., html_body=)`
+  send `multipart/alternative` (plain text first, then HTML).
+- Constants `NOTICE_SECTION_MARK` and `NOTICE_RULE`.
+
+## [0.2.12]
+
+First published release of the 0.2.10 / 0.2.11 work below: both tags exist
+but neither reached PyPI. The release pipeline's SIF scripts were stale
+(copied from another package; they required a Spartan-only apptainer shim
+and wrote to `/data`), so every test leg failed before building.
+
+### Fixed
+- Release pipeline: port the host-agnostic SIF scripts used by
+  scitex-logging (apptainer from the shim or PATH, job-owned RUNNER_TEMP
+  scratch, digest-verified image via `SCITEX_CI_SIF_SHA256`).
+
+## [0.2.11]
+
+Tagged, never published (see 0.2.12). Contents below.
+
+### Security
+- STARTTLS now verifies the SMTP server certificate and host name
+  (`ssl.create_default_context()`). Before, `starttls()` ran without a
+  context, so an interceptor could present any certificate and receive the
+  SMTP password. `send_email` / `send_with_profile` accept `ssl_context=`
+  for a private CA. A relay with an untrusted certificate now fails with
+  `ssl.SSLCertVerificationError` instead of sending.
+
+### Added
+- Message templates: `render_template(name, data) -> (subject, body)`,
+  `validate_message(name, subject, body, **context)`,
+  `register_template(name, render, validate)`, `list_templates()`,
+  `load_message_data()` (dict / JSON / YAML) and `MessageFormatError`
+  (lists every violation). Built-in `notice` template: subject
+  `[SciTeX][<agent>] <KIND>: <title>` (NEEDS-YOU / DONE / STOPPED / FYI),
+  sections NEEDS YOU / DONE / RUNNING (no action needed) in order, numbered
+  questions with `-> recommend:` and `reply: "N X"`, footer
+  `agent: | host: | card/PR:`, at most 20 lines, credential-shaped text
+  refused.
+- Email profiles: `get_profile(name)` reads
+  `SCITEX_NOTIFICATION_PROFILE_<NAME>_{FROM,FROM_NAME,TO,SMTP_HOST,SMTP_PORT,PASSWORD,PASSWORD_FILE}`
+  (password file must be owner-only); `send_with_profile(profile, subject,
+  body, *, message_id, dedupe_key, dedupe_window_s, dry_run, template)`
+  validates, de-duplicates, then sends. A profile never borrows the generic
+  `SCITEX_NOTIFICATION_EMAIL_*` credential chain.
+- `RateLimiter(window_s, state_dir=None, max_events=1)` with `allow` /
+  `peek` / `hold` / `suppressed_count`: per-key repeat suppression in
+  owner-only files under `flock`, shared across processes.
+- `send_email(..., from_name="Display Name")`: the From header becomes
+  `"Display Name" <from_addr>` (RFC 2047 for non-ASCII; CR/LF rejected).
+  SMTP login and envelope sender stay the bare address.
+- CLI: `list-templates`, `render-message`, `validate-message`,
+  `show-profile`, `send-email` (exit 2 on invalid input). MCP:
+  `notification_render_message`, `notification_validate_message`.
+- `send_email(..., message_id="<local@domain>")`: an optional caller-chosen
+  `Message-ID` header, so a sender can later match replies by their
+  `In-Reply-To` / `References` headers. Malformed values (including any
+  CR/LF) raise `ValueError`. Omitted, the submission server assigns one as
+  before.
 
 ## [0.2.9]
 

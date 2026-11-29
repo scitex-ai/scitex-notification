@@ -16,8 +16,12 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime
 
+import scitex_logging as slogging
+
 from . import __version__
 from ._env_loader import load_scitex_notification_env as _load_env
+
+log = slogging.getLogger(__name__)
 
 _load_env()
 
@@ -56,8 +60,11 @@ class NotifyServer:
             list_backends_handler,
             notify_by_level_handler,
             notify_handler,
+            render_message_handler,
+            send_agent_update_handler,
             skills_get_handler,
             skills_list_handler,
+            validate_message_handler,
         )
         from ._mcp.tool_schemas import get_tool_schemas
 
@@ -83,6 +90,12 @@ class NotifyServer:
                 return await skills_list_handler()
             elif name == "notification_skills_get":
                 return await skills_get_handler(**arguments)
+            elif name == "notification_render_message":
+                return await render_message_handler(**arguments)
+            elif name == "notification_validate_message":
+                return await validate_message_handler(**arguments)
+            elif name == "notification_send_agent_update":
+                return await send_agent_update_handler(**arguments)
             else:
                 raise ValueError(f"Unknown tool: {name}")
 
@@ -144,15 +157,14 @@ def main():
     if not MCP_AVAILABLE:
         import sys
 
-        print("=" * 60)
-        print("MCP Server 'scitex-notification' requires the 'mcp' package.")
-        print()
-        print("Install with:")
-        print("  pip install mcp")
-        print()
-        print("Or install scitex-notification with MCP support:")
-        print("  pip install scitex-notification[mcp]")
-        print("=" * 60)
+        # PS-220: diagnostics via scitex-logging (stderr), not print.
+        log.error("=" * 60)
+        log.error("MCP Server 'scitex-notification' requires the 'mcp' package.")
+        log.error("Install with:")
+        log.error("  pip install mcp")
+        log.error("Or install scitex-notification with MCP support:")
+        log.error("  pip install scitex-notification[mcp]")
+        log.error("=" * 60)
         sys.exit(1)
 
     asyncio.run(_run_server())

@@ -18,6 +18,9 @@ __all__ = [
     "get_config_handler",
     "skills_list_handler",
     "skills_get_handler",
+    "render_message_handler",
+    "validate_message_handler",
+    "send_agent_update_handler",
 ]
 
 
@@ -335,6 +338,85 @@ async def skills_get_handler(name: str) -> dict:
         }
     except Exception as e:
         return {"success": False, "error": str(e)}
+
+
+async def render_message_handler(data: dict, template: str = "notice") -> dict:
+    """Render structured data with a message template (validated, never sent)."""
+    from .._templates import MessageFormatError, render_template
+
+    try:
+        subject, body = render_template(template, data)
+    except MessageFormatError as exc:
+        return {"success": False, "template": template, "violations": exc.violations}
+    except (KeyError, ValueError, TypeError) as exc:
+        return {"success": False, "template": template, "error": str(exc)}
+    return {"success": True, "template": template, "subject": subject, "body": body}
+
+
+async def validate_message_handler(
+    subject: str, body: str, template: str = "notice", agent: Optional[str] = None
+) -> dict:
+    """Validate an already-written subject/body against a message template."""
+    from .._templates import MessageFormatError, validate_message
+
+    try:
+        validate_message(template, subject, body, **({"agent": agent} if agent else {}))
+    except MessageFormatError as exc:
+        return {"success": False, "template": template, "violations": exc.violations}
+    except KeyError as exc:
+        return {"success": False, "template": template, "error": str(exc)}
+    return {"success": True, "template": template, "violations": []}
+
+
+async def send_agent_update_handler(
+    title: str,
+    questions: Optional[list[dict]] = None,
+    done: Optional[list[str]] = None,
+    running: Optional[list[str]] = None,
+    agent: Optional[str] = None,
+    host: Optional[str] = None,
+    refs: Optional[list[str]] = None,
+    kind: Optional[str] = None,
+    event_id: Optional[str] = None,
+    dry_run: bool = True,
+) -> dict:
+    """Compose an operator notice and hand it to the fixed agent route.
+
+    ``dry_run`` defaults to True: an MCP client must explicitly ask for a
+    real send. ``event_id`` is required for a real send (dedupe).
+    """
+    import os
+
+    from .._agent_notices import build_agent_notice, deliver_agent_notice
+    from .._local_config import load_agent_update_config
+    from .._templates import MessageFormatError
+
+    config = load_agent_update_config()
+    agent = agent or os.environ.get("SCITEX_CARDS_AGENT_ID") or config.agent
+    if not agent:
+        return {"success": False, "error": "agent or SCITEX_CARDS_AGENT_ID is required"}
+    if not dry_run and not event_id:
+        return {"success": False, "error": "event_id is required for a real send"}
+    try:
+        data = build_agent_notice(
+            title=title,
+            agent=str(agent),
+            questions=questions,
+            done=done,
+            running=running,
+            host=host,
+            refs=refs,
+            kind=kind,
+            config=config,
+        )
+        return deliver_agent_notice(
+            data,
+            event_id=event_id or f"dry-run:{title}",
+            dry_run=bool(dry_run),
+            config=config,
+        )
+    except (ValueError, FileNotFoundError, OSError, MessageFormatError) as exc:
+        return {"success": False, "error": str(exc)}
 
 
 # EOF

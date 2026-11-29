@@ -6,13 +6,24 @@
 
 from __future__ import annotations
 
-import mcp.types as types
+# PS-233: `mcp` is an optional extra ([mcp]); keep this import guarded so a
+# lean `pip install scitex-notification` still imports. All other `mcp`
+# import sites are already guarded — this was the single unguarded site.
+try:
+    import mcp.types as types
+except ImportError:
+    types = None  # type: ignore[no-redef]
 
 __all__ = ["get_tool_schemas"]
 
 
-def get_tool_schemas() -> list[types.Tool]:
+def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
     """Return all tool schemas for the notification MCP server."""
+    if types is None:
+        raise ImportError(
+            "get_tool_schemas() needs the 'mcp' package: "
+            "pip install scitex-notification[mcp]"
+        )
     return [
         types.Tool(
             name="notify",
@@ -180,6 +191,95 @@ def get_tool_schemas() -> list[types.Tool]:
                     }
                 },
                 "required": ["name"],
+            },
+        ),
+        types.Tool(
+            name="notification_render_message",
+            description=(
+                "Render structured data into an email subject and body with a "
+                "message template, validated and never sent. The built-in "
+                "`notice` template takes `kind` (NEEDS-YOU / DONE / STOPPED / "
+                "FYI), `title`, `questions` [{text, options, recommend}], "
+                "`done` [..], `running` [..] and `meta` {agent, host, refs}. Use "
+                "when composing a short notice a person must act on quickly. "
+                "Returns `subject`/`body`, or `violations` listing every problem."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "data": {"type": "object", "description": "Template data."},
+                    "template": {"type": "string", "default": "notice"},
+                },
+                "required": ["data"],
+            },
+        ),
+        types.Tool(
+            name="notification_send_agent_update",
+            description=(
+                "Compose a scitex-notification 'notice' from simple fields and "
+                "deliver it to the operator through the fixed agent email route. "
+                "Use when an agent needs to notify the operator with a short "
+                "NEEDS-YOU / DONE / FYI update. `questions` are objects with "
+                "text, options and recommend; dry_run defaults to true, so a "
+                "real send requires dry_run=false and an explicit event_id. "
+                "Returns status, subject, recipients and receipt."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string", "description": "one-line subject"},
+                    "questions": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "text": {"type": "string"},
+                                "options": {"type": "array", "items": {"type": "string"}},
+                                "recommend": {"type": "string"},
+                            },
+                            "required": ["text"],
+                        },
+                    },
+                    "done": {"type": "array", "items": {"type": "string"}},
+                    "running": {"type": "array", "items": {"type": "string"}},
+                    "agent": {"type": "string", "description": "default SCITEX_CARDS_AGENT_ID"},
+                    "host": {"type": "string"},
+                    "refs": {"type": "array", "items": {"type": "string"}},
+                    "kind": {
+                        "type": "string",
+                        "enum": ["NEEDS-YOU", "DONE", "STOPPED", "FYI"],
+                    },
+                    "event_id": {"type": "string", "description": "stable dedupe key"},
+                    "dry_run": {"type": "boolean", "default": True},
+                },
+                "required": ["title"],
+            },
+        ),
+        types.Tool(
+            name="notification_validate_message",
+            description=(
+                "Check an already-written email subject and body against a "
+                "message template (default `notice`: subject "
+                "`[SciTeX][<agent>] <KIND>: <title>`; section headers `■ NEEDS "
+                "YOU` / `■ DONE` / `■ RUNNING (no action needed)` in order, one "
+                "blank line between sections and questions; numbered questions "
+                "with one indented option per line, `   -> recommend: X` and "
+                "`   reply: \"N X\"`; bullets `  - `; a `─` rule then "
+                "`agent: | host: | card/PR:`; at most 40 content lines). Returns "
+                "`violations` (empty when valid)."
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "subject": {"type": "string"},
+                    "body": {"type": "string"},
+                    "template": {"type": "string", "default": "notice"},
+                    "agent": {
+                        "type": "string",
+                        "description": "Also require the message to name this agent.",
+                    },
+                },
+                "required": ["subject", "body"],
             },
         ),
     ]
