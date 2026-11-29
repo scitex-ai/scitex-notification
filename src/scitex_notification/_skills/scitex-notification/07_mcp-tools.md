@@ -7,7 +7,8 @@ tags: [scitex-notification-mcp-tools]
 
 # MCP Tools
 
-The scitex-notification MCP server exposes five tools. Start the server with:
+The scitex-notification MCP server currently exposes ten tools (verified with
+`scitex-notification mcp list-tools --json`). Start the server with:
 
 ```bash
 scitex-notification mcp start
@@ -56,6 +57,26 @@ Send notification using backends configured for a specific level (`level_backend
 | `level` | enum | `"info"` | Determines which backends are used (from `level_backends` config) |
 
 For `level="critical"` the default config uses: `audio, emacs, desktop, matplotlib, email`.
+
+## notification_send_agent_update
+
+Compose an operator notice and deliver it through the fixed agent email route.
+
+**Required**: `title` (string). **Safe default**: `dry_run=true`.
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `title` | string | required | one-line subject |
+| `questions` | array of object | — | `{text, options, recommend}` |
+| `done` / `running` | array of string | — | notice bullets |
+| `agent` | string | `SCITEX_CARDS_AGENT_ID` | agent identity |
+| `host` / `refs` | string / array | hostname / — | footer metadata |
+| `kind` | enum | inferred | `NEEDS-YOU`, `DONE`, `STOPPED`, `FYI` |
+| `event_id` | string | — | required for a real send |
+| `dry_run` | boolean | `true` | validate only; never SMTP |
+
+Response: `{success, status, subject, recipients, receipt, notice_file}` (or
+`{success: false, error}`). See [11_agent-update-sender](11_agent-update-sender.md).
 
 ## list_notification_backends
 
@@ -117,17 +138,18 @@ Response:
 
 ## MCP Tool Names (as registered)
 
-The tool schema names (from `tool_schemas.py`) differ from the MCP-exposed names:
+`mcp list-tools --json` reports these exact names; use them directly in tool
+calls and in `allowed-tools` patterns (`mcp__scitex__notification_*` covers
+the notification-prefixed ones):
 
-| Schema name | MCP tool prefix |
-|-------------|-----------------|
-| `notify` | `notification_send` |
-| `notify_by_level` | `notification_call` (level-based) |
-| `list_notification_backends` | `notification_backends` |
-| `available_notification_backends` | — |
-| `get_notification_config` | `notification_config` |
+`notify`, `notify_by_level`, `list_notification_backends`,
+`available_notification_backends`, `get_notification_config`,
+`notification_skills_list`, `notification_skills_get`,
+`notification_render_message`, `notification_send_agent_update`,
+`notification_validate_message`.
 
-Use `mcp__scitex__notification_*` in `allowed-tools` to grant access to all notification MCP tools.
+There is no second prefixing layer (`notification_send` / `notification_call`
+/ `notification_backends` / `notification_config` are not registered names).
 
 
 ## Message templates

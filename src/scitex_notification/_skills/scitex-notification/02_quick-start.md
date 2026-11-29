@@ -44,7 +44,7 @@ Requires `SCITEX_NOTIFICATION_TWILIO_*` env vars and the
 ## CLI
 
 ```bash
-scitex-notification send-notification "Task done!"
+scitex-notification send "Task done!"
 scitex-notification call "Wake up!" --repeat 2
 scitex-notification send-sms "Build complete"
 scitex-notification list-backends

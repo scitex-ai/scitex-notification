@@ -5,6 +5,32 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.5.0]
+
+### Added
+- Reusable agent notice delivery: `build_agent_notice` / `deliver_agent_notice`
+  (Python API), `scitex-notification send-agent-update` (CLI), and
+  `notification_send_agent_update` (MCP). One shared implementation renders
+  the `notice` template and delegates to the installed signed operator
+  client, which owns the fixed sender, recipients, receipts and dedupe.
+  MCP defaults to dry-run; a real send needs `dry_run=false` and an event id.
+- Read-only agent-inbox watch: `check_agent_inbox` / `agent_inbox_cron_line`
+  (Python API), `scitex-notification email check-inbox` and `email show-cron`
+  (CLI). It classifies threaded operator replies without sending, moving,
+  deleting or flagging mail; `show-cron` prints a crontab line and installs
+  nothing.
+- Local-file configuration in the canonical two-scope layout (project
+  overrides user, `SCITEX_DIR`-aware) with namespaced env overrides. The
+  library contains no host-specific client paths or credentials; both
+  features resolve their client paths from private config.
+- Package skills now document the verified CLI/MCP surface and carry the
+  reusable operator-email trust rules.
+
+### Fixed
+- Skill docs named commands that do not exist (`send-notification`, `config`,
+  `backends`, `mcp show-installation`) and an obsolete MCP prefix table; they
+  now match `scitex-notification --help` and `mcp list-tools --json`.
+
 ## [Unreleased]
 
 ### Added

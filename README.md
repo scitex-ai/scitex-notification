@@ -193,12 +193,19 @@ notification.available_backends()                        # list installed backen
 scitex-notification --help                       # Show all commands
 scitex-notification send "Job done"              # Send via default backend
 scitex-notification send "Done" --backend email  # Send via specific backend
-scitex-notification config                       # Show configuration
-scitex-notification backends                     # List available backends
+scitex-notification send-agent-update --title "update" --done "tests green" \
+    --event-id agent:update:1                    # Operator notice (dry-run by config)
+scitex-notification email check-inbox --agent paper-scitex-clew  # Read-only replies
+scitex-notification show-config                  # Show configuration
+scitex-notification list-backends                # List available backends
 scitex-notification mcp list-tools              # List MCP tools
 ```
 
 > **[Full CLI reference](https://scitex-notification.readthedocs.io/en/latest/quickstart.html)**
+
+Agent status notices to the operator use the reusable
+[`send_agent_update.py`](docs/agent-update-sender.md) helper, which composes
+the notice template and delegates to the fixed operator client.
 
 </details>
 

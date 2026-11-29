@@ -1,0 +1,20 @@
+# Copy this section into ~/.scitex/notification/config.yaml (user scope) or
+# <project>/.scitex/notification/config.yaml (project scope overrides user).
+# Only non-secret defaults belong here; credentials stay in the signed
+# notification client's own environment.
+notification:
+  agent_update:
+    agent: paper-scitex-clew
+    host: compute-02
+    refs: [paper-scitex-clew]
+    # Host-local path to the signed operator client.
+    send_script: /home/ywatanabe/.scitex/notification/skills/ywatanabe-email-notify/scripts/send.sh
+    # Namespaced short event ids get this prefix (e.g. "gates:1" -> "agent-update:gates:1").
+    event_prefix: paper-scitex-clew
+    # Safe by default; override per call with --no-dry-run / dry_run=false.
+    dry_run: true
+  agent_inbox_watch:
+    agent: paper-scitex-clew
+    # Host-local signed read-only client; never put credentials here.
+    inbox_script: /path/to/signed/inbox.sh
+    minutes: 5
