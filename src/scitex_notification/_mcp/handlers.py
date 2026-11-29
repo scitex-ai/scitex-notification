@@ -388,9 +388,11 @@ async def send_agent_update_handler(
     import os
 
     from .._agent_update import build_agent_notice, deliver_agent_notice
+    from .._agent_update_config import load_agent_update_config
     from .._templates import MessageFormatError
 
-    agent = agent or os.environ.get("SCITEX_CARDS_AGENT_ID")
+    config = load_agent_update_config()
+    agent = agent or os.environ.get("SCITEX_CARDS_AGENT_ID") or config.agent
     if not agent:
         return {"success": False, "error": "agent or SCITEX_CARDS_AGENT_ID is required"}
     if not dry_run and not event_id:
@@ -405,11 +407,13 @@ async def send_agent_update_handler(
             host=host,
             refs=refs,
             kind=kind,
+            config=config,
         )
         return deliver_agent_notice(
             data,
             event_id=event_id or f"dry-run:{title}",
             dry_run=bool(dry_run),
+            config=config,
         )
     except (ValueError, FileNotFoundError, OSError, MessageFormatError) as exc:
         return {"success": False, "error": str(exc)}

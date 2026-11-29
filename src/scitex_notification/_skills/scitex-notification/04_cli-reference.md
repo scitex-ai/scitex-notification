@@ -63,7 +63,8 @@ scitex-notification send-agent-update --title "paper gates green" \
 | `--host TEXT` / `--ref ID` | hostname / — | footer metadata |
 | `--send-script PATH` | installed skill | operator client `send.sh` |
 | `--out PATH` | scratch | save notice JSON (0600) |
-| `--dry-run` | off | validate without SMTP |
+| `--dry-run` / `--no-dry-run` | local config | validate without SMTP / really send |
+| `--config PATH` | resolution chain | config.yaml override |
 | `-y`, `--yes` | off | explicit confirmation (no prompt is asked) |
 
 ## call

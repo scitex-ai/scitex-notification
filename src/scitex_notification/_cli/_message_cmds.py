@@ -206,7 +206,12 @@ def send_email_cmd(
 @click.option("--event-id", required=True, help="stable dedupe key for this notice")
 @click.option("--send-script", type=click.Path(), help="operator client send.sh")
 @click.option("--out", type=click.Path(), help="save notice JSON here (0600)")
-@click.option("--dry-run", is_flag=True, help="validate; never contact SMTP")
+@click.option(
+    "--dry-run/--no-dry-run",
+    default=None,
+    help="validate only / really send (default: local config, safe fallback true)",
+)
+@click.option("--config", "config_path", type=click.Path(), help="config.yaml override")
 @click.option(
     "-y", "--yes", is_flag=True, help="Confirm the send (no prompt is asked)."
 )
@@ -223,6 +228,7 @@ def send_agent_update_cmd(
     send_script,
     out,
     dry_run,
+    config_path,
     yes,
 ):
     """Compose an operator notice and send it through the fixed agent route.
@@ -240,9 +246,11 @@ def send_agent_update_cmd(
     from pathlib import Path
 
     from .._agent_update import build_agent_notice, deliver_agent_notice
+    from .._agent_update_config import load_agent_update_config
     from .._templates import MessageFormatError
 
-    agent = agent or os.environ.get("SCITEX_CARDS_AGENT_ID")
+    config = load_agent_update_config(config_path)
+    agent = agent or os.environ.get("SCITEX_CARDS_AGENT_ID") or config.agent
     if not agent:
         _invalid("--agent or SCITEX_CARDS_AGENT_ID is required")
     agent_name = str(agent)
@@ -263,6 +271,7 @@ def send_agent_update_cmd(
             host=host,
             refs=list(refs),
             kind=kind,
+            config=config,
         )
         result = deliver_agent_notice(
             data,
@@ -270,6 +279,7 @@ def send_agent_update_cmd(
             send_script=Path(send_script) if send_script else None,
             out=Path(out) if out else None,
             dry_run=dry_run,
+            config=config,
         )
     except (ValueError, FileNotFoundError, OSError, MessageFormatError) as exc:
         _invalid(str(exc).strip("'\""))

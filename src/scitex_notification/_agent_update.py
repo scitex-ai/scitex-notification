@@ -20,6 +20,7 @@ import tempfile
 from pathlib import Path
 from typing import Mapping
 
+from ._agent_update_config import AgentUpdateConfig, load_agent_update_config
 from ._templates import MessageFormatError, render_template
 
 DEFAULT_SEND_SCRIPT = Path(
@@ -41,15 +42,18 @@ DEFAULT_SEND_SCRIPT = Path(
 def build_agent_notice(
     *,
     title: str,
-    agent: str,
+    agent: str | None = None,
     questions: list[dict] | None = None,
     done: list[str] | None = None,
     running: list[str] | None = None,
     host: str | None = None,
     refs: list[str] | None = None,
     kind: str | None = None,
+    config: AgentUpdateConfig | None = None,
 ) -> dict:
     """Return ``notice`` template data; infer KIND when not given."""
+    config = config or load_agent_update_config()
+    agent = agent or config.agent
     if not agent or not title:
         raise ValueError("agent and title are required")
     normalized = []
@@ -66,9 +70,9 @@ def build_agent_notice(
         "done": list(done or []),
         "running": list(running or []),
         "meta": {
-            "agent": agent,
-            "host": host or socket.gethostname(),
-            "refs": list(refs or []),
+            "agent": str(agent),
+            "host": host or config.host or socket.gethostname(),
+            "refs": list(refs or config.refs),
         },
     }
 
@@ -103,7 +107,8 @@ def deliver_agent_notice(
     event_id: str,
     send_script: Path | str | None = None,
     out: Path | None = None,
-    dry_run: bool = False,
+    dry_run: bool | None = None,
+    config: AgentUpdateConfig | None = None,
 ) -> dict:
     """Validate with the template, then call the installed operator client.
 
@@ -111,11 +116,15 @@ def deliver_agent_notice(
     ``recipients``, ``receipt``, ``notice_file`` and (on failure) ``error``.
     ``dry_run=True`` never contacts SMTP.
     """
+    config = config or load_agent_update_config()
     if not event_id:
         raise ValueError("event_id is required for dedupe")
-    client = Path(send_script or DEFAULT_SEND_SCRIPT)
+    if ":" not in event_id:
+        event_id = f"{config.event_prefix}:{event_id}"
+    client = Path(send_script or config.send_script or DEFAULT_SEND_SCRIPT)
     if not client.is_file():
         raise FileNotFoundError(f"operator notification client not installed: {client}")
+    effective_dry_run = config.dry_run if dry_run is None else dry_run
     subject, _body = render_template("notice", data)
     notice_file = write_notice(data, out)
     command = [
@@ -127,7 +136,7 @@ def deliver_agent_notice(
         "--notice-file",
         str(notice_file),
     ]
-    if dry_run:
+    if effective_dry_run:
         command.append("--dry-run")
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     output = "\n".join(part for part in (result.stdout, result.stderr) if part.strip())
@@ -180,8 +189,10 @@ def main(argv: list[str] | None = None) -> int:
         help="operator client send.sh (default: installed notify skill)",
     )
     parser.add_argument("--out", type=Path, help="where to write the notice JSON")
+    parser.add_argument("--config", type=Path, help="config.yaml override")
     parser.add_argument("--dry-run", action="store_true", help="validate, never send")
     args = parser.parse_args(argv)
+    config = load_agent_update_config(args.config)
     try:
         questions = []
         for raw in args.question or []:
@@ -191,20 +202,22 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError(f"--question must be JSON: {exc}") from exc
         data = build_agent_notice(
             title=args.title,
-            agent=args.agent or "",
+            agent=args.agent or config.agent,
             questions=questions,
             done=args.done,
             running=args.running,
             host=args.host,
             refs=args.ref,
             kind=args.kind,
+            config=config,
         )
         result = deliver_agent_notice(
             data,
             event_id=args.event_id,
             send_script=args.send_script,
             out=args.out,
-            dry_run=args.dry_run,
+            dry_run=True if args.dry_run else None,
+            config=config,
         )
     except (ValueError, FileNotFoundError, OSError, MessageFormatError) as exc:
         print(f"error: {exc}", file=sys.stderr)

@@ -13,6 +13,29 @@ the fixed sender (`agent@scitex.ai`), recipients (`ywatanabe@scitex.ai` and
 `ywata1989@gmail.com`), signed launcher, receipts and dedupe. No credential
 is handled by this package.
 
+## Local configuration
+
+Defaults live in local files, not in code. Resolution order (highest first):
+
+1. `--config PATH` (or `config_path=` in Python)
+2. `SCITEX_NOTIFICATION_CONFIG` / individual `SCITEX_NOTIFICATION_AGENT_UPDATE_*` env vars
+3. `<project>/.scitex/notification/config.yaml`
+4. `~/.scitex/notification/config.yaml` (or `$SCITEX_DIR/notification/config.yaml`)
+
+```yaml
+notification:
+  agent_update:
+    agent: paper-scitex-clew
+    host: compute-02          # optional; hostname is the default
+    refs: [paper-scitex-clew] # optional
+    send_script: /path/to/send.sh  # optional; resolved under the notification root
+    event_prefix: paper-scitex-clew
+    dry_run: true             # safe default; override per call
+```
+
+Secrets never go in this file. A template is at
+`examples/agent-update-config.yaml`.
+
 ## Python API
 
 ```python

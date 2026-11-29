@@ -138,7 +138,7 @@ def test_mcp_tool_dry_run_is_safe_by_default(tmp_path, monkeypatch):
 
     CLIENT_CALLS.clear()
     client = _fake_client(tmp_path)
-    monkeypatch.setattr("scitex_notification._agent_update.DEFAULT_SEND_SCRIPT", client)
+    monkeypatch.setenv("SCITEX_NOTIFICATION_AGENT_UPDATE_SEND_SCRIPT", str(client))
     monkeypatch.setattr("scitex_notification._agent_update.subprocess.run", _client_result)
     names = [tool.name for tool in get_tool_schemas()]
     assert "notification_send_agent_update" in names
@@ -156,3 +156,50 @@ def test_mcp_handler_refuses_real_send_without_event_id():
     result = asyncio.run(send_agent_update_handler(title="x", agent="w1", dry_run=False))
     # Assert
     assert result == {"success": False, "error": "event_id is required for a real send"}
+
+
+def test_local_config_precedence_and_env_override(tmp_path, monkeypatch):
+    # Arrange: user scope, project scope and an explicit file, all in config.yaml
+    from scitex_notification._agent_update_config import load_agent_update_config
+
+    user_root = tmp_path / "user-scope"
+    project = tmp_path / "project"
+    (user_root / "notification").mkdir(parents=True)
+    (project / ".scitex" / "notification").mkdir(parents=True)
+    (user_root / "notification" / "config.yaml").write_text(
+        "notification:\n  agent_update:\n    agent: from-user\n    host: user-host\n"
+    )
+    (project / ".scitex" / "notification" / "config.yaml").write_text(
+        "notification:\n  agent_update:\n    agent: from-project\n    event_prefix: prj\n"
+    )
+    explicit = tmp_path / "explicit.yaml"
+    explicit.write_text("notification:\n  agent_update:\n    agent: from-explicit\n")
+    monkeypatch.setenv("SCITEX_DIR", str(user_root))
+    monkeypatch.delenv("SCITEX_NOTIFICATION_CONFIG", raising=False)
+    monkeypatch.delenv("SCITEX_NOTIFICATION_AGENT_UPDATE_AGENT", raising=False)
+    # Act
+    project_cfg = load_agent_update_config(project_root=project)
+    explicit_cfg = load_agent_update_config(explicit, project_root=project)
+    monkeypatch.setenv("SCITEX_NOTIFICATION_AGENT_UPDATE_AGENT", "from-env")
+    env_cfg = load_agent_update_config(explicit, project_root=project)
+    # Assert
+    assert (project_cfg.agent, project_cfg.host, project_cfg.event_prefix) == (
+        "from-project", "user-host", "prj"
+    )
+    assert explicit_cfg.agent == "from-explicit"
+    assert env_cfg.agent == "from-env"
+    assert env_cfg.dry_run is True
+
+
+def test_config_supplies_agent_to_the_api(tmp_path, monkeypatch):
+    # Arrange
+    from scitex_notification._agent_update_config import load_agent_update_config
+
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text("notification:\n  agent_update:\n    agent: configured-agent\n")
+    config = load_agent_update_config(config_file)
+    # Act
+    data = build_agent_notice(title="from config", done=["works"], config=config)
+    # Assert
+    assert data["meta"]["agent"] == "configured-agent"
+    assert data["kind"] == "DONE"

@@ -44,6 +44,10 @@ from ._agent_update import (  # noqa: E402
     build_agent_notice,
     deliver_agent_notice,
 )
+from ._agent_update_config import (  # noqa: E402
+    AgentUpdateConfig,
+    load_agent_update_config,
+)
 from ._backends import NotifyLevel as _AlertLevel  # noqa: E402
 from ._backends import available_backends as _available_backends  # noqa: E402
 from ._backends import get_backend as _get_backend  # noqa: E402
@@ -84,12 +88,14 @@ except ImportError:  # pragma: no cover — only on ancient Pythons
 __all__ = [
     "CalendarError",
     "CalendarInputError",
+    "AgentUpdateConfig",
     "add_milestone",
     "authorize_calendar",
     "build_agent_notice",
     "build_milestone_event",
     "deliver_agent_notice",
     "list_calendars",
+    "load_agent_update_config",
     "load_credentials",
     "MessageFormatError",
     "Profile",
