@@ -200,6 +200,10 @@ scitex-notification mcp list-tools              # List MCP tools
 
 > **[Full CLI reference](https://scitex-notification.readthedocs.io/en/latest/quickstart.html)**
 
+Agent status notices to the operator use the reusable
+[`send_agent_update.py`](docs/agent-update-sender.md) helper, which composes
+the notice template and delegates to the fixed operator client.
+
 </details>
 
 <details>
