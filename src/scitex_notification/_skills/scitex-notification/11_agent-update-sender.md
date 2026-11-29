@@ -2,7 +2,7 @@
 description: |
   [TOPIC] Agent Update Sender
   [DETAILS] Send a formatted operator notice from the Python API, the CLI, or the MCP tool; dry-run first, stable event ids, fixed agent@ recipients.
-tags: [scitex-notification-agent-update]
+tags: [scitex-notification-agent-update-sender]
 ---
 
 # Agent update sender

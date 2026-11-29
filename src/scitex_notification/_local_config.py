@@ -65,7 +65,17 @@ def config_candidates(
     return paths
 
 
-def _read_yaml(path: Path) -> Mapping[str, Any]:
+def read_config_section(
+    section: str, config_path: Path | str | None = None, *, project_root: Path | str | None = None
+) -> dict[str, Any]:
+    """Merge one section of local config files (ascending precedence)."""
+    merged: dict[str, Any] = {}
+    for path in config_candidates(config_path, project_root=project_root):
+        merged.update(_read_yaml_section(path, section))
+    return merged
+
+
+def _read_yaml_section(path: Path, section: str) -> Mapping[str, Any]:
     """Read one config file; missing/unreadable files contribute nothing."""
     if not path.is_file():
         return {}
@@ -79,10 +89,10 @@ def _read_yaml(path: Path) -> Mapping[str, Any]:
         return {}
     if not isinstance(data, Mapping):
         return {}
-    section = data.get("notification") or {}
-    if not isinstance(section, Mapping):
+    root = data.get("notification") or {}
+    if not isinstance(root, Mapping):
         return {}
-    value = section.get(SECTION) or {}
+    value = root.get(section) or {}
     return value if isinstance(value, Mapping) else {}
 
 
@@ -99,9 +109,7 @@ def load_agent_update_config(
     project_root: Path | str | None = None,
 ) -> AgentUpdateConfig:
     """Merge local config files and env overrides into one defaults object."""
-    merged: dict[str, Any] = {}
-    for path in config_candidates(config_path, project_root=project_root):
-        merged.update(_read_yaml(path))
+    merged = read_config_section(SECTION, config_path, project_root=project_root)
 
     agent = os.environ.get(ENV_PREFIX + "AGENT") or merged.get("agent")
     host = os.environ.get(ENV_PREFIX + "HOST") or merged.get("host")
@@ -111,12 +119,13 @@ def load_agent_update_config(
     if isinstance(refs, str):
         refs = [refs]
     dry_run = _env_bool(ENV_PREFIX + "DRY_RUN", bool(merged.get("dry_run", True)))
-    default_script = user_config_root() / "skills" / "ywatanabe-email-notify" / "scripts" / "send.sh"
+    # No host-specific client path in the library: the operator supplies it
+    # through private config or an env override.
     return AgentUpdateConfig(
         agent=str(agent) if agent else None,
         host=str(host) if host else None,
         refs=[str(item) for item in refs],
-        send_script=Path(script).expanduser() if script else default_script,
+        send_script=Path(script).expanduser() if script else None,
         event_prefix=str(prefix) if prefix else "agent-update",
         dry_run=dry_run,
     )

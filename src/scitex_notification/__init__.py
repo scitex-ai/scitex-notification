@@ -40,13 +40,9 @@ from ._env_loader import load_scitex_notification_env as _load_env
 
 _load_env()  # must run before the backend imports below
 
-from ._agent_update import (  # noqa: E402
+from ._agent_notices import (  # noqa: E402
     build_agent_notice,
     deliver_agent_notice,
-)
-from ._agent_update_config import (  # noqa: E402
-    AgentUpdateConfig,
-    load_agent_update_config,
 )
 from ._backends import NotifyLevel as _AlertLevel  # noqa: E402
 from ._backends import available_backends as _available_backends  # noqa: E402
@@ -60,6 +56,16 @@ from ._calendar import (  # noqa: E402
     build_milestone_event,
     list_calendars,
     load_credentials,
+)
+from ._inbox_watch import (  # noqa: E402
+    AgentInboxWatchConfig,
+    agent_inbox_cron_line,
+    check_agent_inbox,
+    load_agent_inbox_watch_config,
+)
+from ._local_config import (  # noqa: E402
+    AgentUpdateConfig,
+    load_agent_update_config,
 )
 from ._notify_legacy import notify, send_gmail  # noqa: E402
 from ._profiles import Profile, ProfileError, get_profile, send_with_profile  # noqa: E402
@@ -89,13 +95,17 @@ __all__ = [
     "CalendarError",
     "CalendarInputError",
     "AgentUpdateConfig",
+    "AgentInboxWatchConfig",
     "add_milestone",
     "authorize_calendar",
+    "agent_inbox_cron_line",
     "build_agent_notice",
     "build_milestone_event",
+    "check_agent_inbox",
     "deliver_agent_notice",
     "list_calendars",
     "load_agent_update_config",
+    "load_agent_inbox_watch_config",
     "load_credentials",
     "MessageFormatError",
     "Profile",

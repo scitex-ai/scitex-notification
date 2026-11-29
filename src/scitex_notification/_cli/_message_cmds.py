@@ -204,7 +204,7 @@ def send_email_cmd(
 @click.option("--host", help="host in the footer (default: hostname)")
 @click.option("--ref", "refs", multiple=True, metavar="ID", help="card/PR id in the footer")
 @click.option("--event-id", required=True, help="stable dedupe key for this notice")
-@click.option("--send-script", type=click.Path(), help="operator client send.sh")
+@click.option("--send-script", type=click.Path(), help="operator client send.sh (default: config)")
 @click.option("--out", type=click.Path(), help="save notice JSON here (0600)")
 @click.option(
     "--dry-run/--no-dry-run",
@@ -245,8 +245,8 @@ def send_agent_update_cmd(
     import os
     from pathlib import Path
 
-    from .._agent_update import build_agent_notice, deliver_agent_notice
-    from .._agent_update_config import load_agent_update_config
+    from .._agent_notices import build_agent_notice, deliver_agent_notice
+    from .._local_config import load_agent_update_config
     from .._templates import MessageFormatError
 
     config = load_agent_update_config(config_path)

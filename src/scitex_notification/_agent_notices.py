@@ -15,28 +15,16 @@ import json
 import os
 import socket
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 from typing import Mapping
 
-from ._agent_update_config import AgentUpdateConfig, load_agent_update_config
+import scitex_logging as slogging
+
+from ._local_config import AgentUpdateConfig, load_agent_update_config
 from ._templates import MessageFormatError, render_template
 
-DEFAULT_SEND_SCRIPT = Path(
-    os.environ.get(
-        "SCITEX_NOTIFICATION_AGENT_SEND_SCRIPT",
-        str(
-            Path.home()
-            / ".scitex"
-            / "notification"
-            / "skills"
-            / "ywatanabe-email-notify"
-            / "scripts"
-            / "send.sh"
-        ),
-    )
-)
+log = slogging.getLogger(__name__)
 
 
 def build_agent_notice(
@@ -109,6 +97,7 @@ def deliver_agent_notice(
     out: Path | None = None,
     dry_run: bool | None = None,
     config: AgentUpdateConfig | None = None,
+    runner=None,
 ) -> dict:
     """Validate with the template, then call the installed operator client.
 
@@ -121,7 +110,13 @@ def deliver_agent_notice(
         raise ValueError("event_id is required for dedupe")
     if ":" not in event_id:
         event_id = f"{config.event_prefix}:{event_id}"
-    client = Path(send_script or config.send_script or DEFAULT_SEND_SCRIPT)
+    configured = send_script or config.send_script
+    if not configured:
+        raise ValueError(
+            "no send script configured: set notification.agent_update.send_script "
+            "or pass --send-script"
+        )
+    client = Path(configured)
     if not client.is_file():
         raise FileNotFoundError(f"operator notification client not installed: {client}")
     effective_dry_run = config.dry_run if dry_run is None else dry_run
@@ -138,7 +133,8 @@ def deliver_agent_notice(
     ]
     if effective_dry_run:
         command.append("--dry-run")
-    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    run = runner or (lambda argv: subprocess.run(argv, capture_output=True, text=True, check=False))
+    result = run(command)
     output = "\n".join(part for part in (result.stdout, result.stderr) if part.strip())
     status = _client_status(output)
     envelope = {
@@ -185,8 +181,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--send-script",
         type=Path,
-        default=DEFAULT_SEND_SCRIPT,
-        help="operator client send.sh (default: installed notify skill)",
+        default=None,
+        help="operator client send.sh (default: notification.agent_update config)",
     )
     parser.add_argument("--out", type=Path, help="where to write the notice JSON")
     parser.add_argument("--config", type=Path, help="config.yaml override")
@@ -220,9 +216,9 @@ def main(argv: list[str] | None = None) -> int:
             config=config,
         )
     except (ValueError, FileNotFoundError, OSError, MessageFormatError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        log.error(f"error: {exc}")
         return 2
-    print(json.dumps(result, ensure_ascii=False))
+    slogging.getPlainConsole(__name__).emit(json.dumps(result, ensure_ascii=False))
     return 0 if result["success"] else 1
 
 # EOF

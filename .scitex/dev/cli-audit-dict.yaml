@@ -11,5 +11,7 @@
 # the resolved label landed on `noun`, so the §1 checker mistook the verb
 # leaf for a dangling noun. Declaring it here as a transitive verb is the
 # auditor's documented escape hatch.
+nouns:
+  - email
 transitive_verbs:
   - call

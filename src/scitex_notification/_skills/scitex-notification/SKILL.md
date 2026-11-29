@@ -35,6 +35,7 @@ Multi-backend alerting with automatic fallback. One `alert()` covers local and r
 * [09_email-templates-profiles](09_email-templates-profiles.md) — `notice` template + validation, env-configured email profiles, repeat suppression, `send_email(from_name=)`
 * [10_calendar-milestones](10_calendar-milestones.md) — zero-duration Free/Private Google Calendar milestones: `calendar add-milestone`, account + duplicate checks, owner OAuth setup
 * [11_agent-update-sender](11_agent-update-sender.md) — operator notices from the Python API, `send-agent-update` CLI, and `notification_send_agent_update` MCP tool
+* [12_agent-inbox-watch](12_agent-inbox-watch.md) — read-only operator-reply checks, cron lines, trust rules and private local config
 
 ### Environment
 * [20_env-vars](20_env-vars.md) — `SCITEX_NOTIFICATION_*` env vars
@@ -63,13 +64,23 @@ stxn.sms("Build finished successfully")
 ## CLI
 
 ```bash
-scitex-notification send-notification "Task done!"
+scitex-notification send "Task done!"
+scitex-notification send "Error in pipeline" --backend email --level error
+scitex-notification send-agent-update --title "paper gates green" \
+    --done "101 tests passed" --event-id paper:gates:20261130
 scitex-notification call "Wake up!" --repeat 2
 scitex-notification send-sms "Build complete"
 scitex-notification list-backends     # List available backends
 scitex-notification show-config       # Show configuration
 scitex-notification mcp start         # Start MCP stdio server
+scitex-notification skills list       # Bundled agent-facing skills
+scitex-notification docs list         # Package documentation
 ```
+
+`send-notification`, `config`, `backends`, `print-shell-completion` and
+`mcp show-installation` are not commands of this CLI. The canonical names are
+`send`, `show-config`, `list-backends`, `print-shell-completion`,
+`install-shell-completion` and `mcp install`.
 
 ## MCP Tools
 
@@ -82,5 +93,7 @@ scitex-notification mcp start         # Start MCP stdio server
 | `get_notification_config` | Show active config (fallback order, level routing, timeouts) |
 | `notification_render_message` | Render structured data with a message template (validated, not sent) |
 | `notification_validate_message` | Validate a subject/body against a template; returns violations |
+| `notification_send_agent_update` | Compose and send an operator notice (dry-run by default) |
+| `notification_skills_list` / `notification_skills_get` | List and read bundled agent-facing skills |
 
 > Note: `call()` (Twilio phone) and `sms()` (Twilio SMS) are exposed via the Python API and CLI, not as standalone MCP tools. They reach through `notify` when `backend="twilio"`.
