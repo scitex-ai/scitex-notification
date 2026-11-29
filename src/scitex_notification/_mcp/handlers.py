@@ -20,6 +20,7 @@ __all__ = [
     "skills_get_handler",
     "render_message_handler",
     "validate_message_handler",
+    "send_agent_update_handler",
 ]
 
 
@@ -365,6 +366,53 @@ async def validate_message_handler(
     except KeyError as exc:
         return {"success": False, "template": template, "error": str(exc)}
     return {"success": True, "template": template, "violations": []}
+
+
+async def send_agent_update_handler(
+    title: str,
+    questions: Optional[list[dict]] = None,
+    done: Optional[list[str]] = None,
+    running: Optional[list[str]] = None,
+    agent: Optional[str] = None,
+    host: Optional[str] = None,
+    refs: Optional[list[str]] = None,
+    kind: Optional[str] = None,
+    event_id: Optional[str] = None,
+    dry_run: bool = True,
+) -> dict:
+    """Compose an operator notice and hand it to the fixed agent route.
+
+    ``dry_run`` defaults to True: an MCP client must explicitly ask for a
+    real send. ``event_id`` is required for a real send (dedupe).
+    """
+    import os
+
+    from .._agent_update import build_agent_notice, deliver_agent_notice
+    from .._templates import MessageFormatError
+
+    agent = agent or os.environ.get("SCITEX_CARDS_AGENT_ID")
+    if not agent:
+        return {"success": False, "error": "agent or SCITEX_CARDS_AGENT_ID is required"}
+    if not dry_run and not event_id:
+        return {"success": False, "error": "event_id is required for a real send"}
+    try:
+        data = build_agent_notice(
+            title=title,
+            agent=str(agent),
+            questions=questions,
+            done=done,
+            running=running,
+            host=host,
+            refs=refs,
+            kind=kind,
+        )
+        return deliver_agent_notice(
+            data,
+            event_id=event_id or f"dry-run:{title}",
+            dry_run=bool(dry_run),
+        )
+    except (ValueError, FileNotFoundError, OSError, MessageFormatError) as exc:
+        return {"success": False, "error": str(exc)}
 
 
 # EOF

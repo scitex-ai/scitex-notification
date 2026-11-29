@@ -61,6 +61,7 @@ class NotifyServer:
             notify_by_level_handler,
             notify_handler,
             render_message_handler,
+            send_agent_update_handler,
             skills_get_handler,
             skills_list_handler,
             validate_message_handler,
@@ -93,6 +94,8 @@ class NotifyServer:
                 return await render_message_handler(**arguments)
             elif name == "notification_validate_message":
                 return await validate_message_handler(**arguments)
+            elif name == "notification_send_agent_update":
+                return await send_agent_update_handler(**arguments)
             else:
                 raise ValueError(f"Unknown tool: {name}")
 

@@ -57,6 +57,26 @@ Send notification using backends configured for a specific level (`level_backend
 
 For `level="critical"` the default config uses: `audio, emacs, desktop, matplotlib, email`.
 
+## notification_send_agent_update
+
+Compose an operator notice and deliver it through the fixed agent email route.
+
+**Required**: `title` (string). **Safe default**: `dry_run=true`.
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `title` | string | required | one-line subject |
+| `questions` | array of object | — | `{text, options, recommend}` |
+| `done` / `running` | array of string | — | notice bullets |
+| `agent` | string | `SCITEX_CARDS_AGENT_ID` | agent identity |
+| `host` / `refs` | string / array | hostname / — | footer metadata |
+| `kind` | enum | inferred | `NEEDS-YOU`, `DONE`, `STOPPED`, `FYI` |
+| `event_id` | string | — | required for a real send |
+| `dry_run` | boolean | `true` | validate only; never SMTP |
+
+Response: `{success, status, subject, recipients, receipt, notice_file}` (or
+`{success: false, error}`). See [11_agent-update-sender](11_agent-update-sender.md).
+
 ## list_notification_backends
 
 List all backends with their status. No input required.

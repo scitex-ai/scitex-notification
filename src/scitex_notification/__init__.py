@@ -40,6 +40,10 @@ from ._env_loader import load_scitex_notification_env as _load_env
 
 _load_env()  # must run before the backend imports below
 
+from ._agent_update import (  # noqa: E402
+    build_agent_notice,
+    deliver_agent_notice,
+)
 from ._backends import NotifyLevel as _AlertLevel  # noqa: E402
 from ._backends import available_backends as _available_backends  # noqa: E402
 from ._backends import get_backend as _get_backend  # noqa: E402
@@ -82,7 +86,9 @@ __all__ = [
     "CalendarInputError",
     "add_milestone",
     "authorize_calendar",
+    "build_agent_notice",
     "build_milestone_event",
+    "deliver_agent_notice",
     "list_calendars",
     "load_credentials",
     "MessageFormatError",

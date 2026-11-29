@@ -184,12 +184,107 @@ def send_email_cmd(
     _emit(result)
 
 
+@click.command("send-agent-update")
+@click.option("--title", required=True, help="one-line notice subject")
+@click.option("--agent", help="agent name (default: SCITEX_CARDS_AGENT_ID)")
+@click.option(
+    "--kind",
+    type=click.Choice(("NEEDS-YOU", "DONE", "STOPPED", "FYI")),
+    help="notice kind (default: inferred from questions/done)",
+)
+@click.option(
+    "--question",
+    "questions",
+    multiple=True,
+    metavar="JSON",
+    help='{"text":"...", "options":["A","B"], "recommend":"A"}',
+)
+@click.option("--done", "done", multiple=True, metavar="LINE", help="DONE bullet")
+@click.option("--running", "running", multiple=True, metavar="LINE", help="RUNNING bullet")
+@click.option("--host", help="host in the footer (default: hostname)")
+@click.option("--ref", "refs", multiple=True, metavar="ID", help="card/PR id in the footer")
+@click.option("--event-id", required=True, help="stable dedupe key for this notice")
+@click.option("--send-script", type=click.Path(), help="operator client send.sh")
+@click.option("--out", type=click.Path(), help="save notice JSON here (0600)")
+@click.option("--dry-run", is_flag=True, help="validate; never contact SMTP")
+@click.option(
+    "-y", "--yes", is_flag=True, help="Confirm the send (no prompt is asked)."
+)
+def send_agent_update_cmd(
+    title,
+    agent,
+    kind,
+    questions,
+    done,
+    running,
+    host,
+    refs,
+    event_id,
+    send_script,
+    out,
+    dry_run,
+    yes,
+):
+    """Compose an operator notice and send it through the fixed agent route.
+
+    \b
+    Examples:
+      scitex-notification send-agent-update --title "paper gates green" \\
+          --done "101 tests passed" --event-id paper:gates:20261130
+      scitex-notification send-agent-update --title "two decisions" \\
+          --question '{"text":"PR?","options":["yes","wait"],"recommend":"yes"}' \\
+          --event-id paper:decisions:20261130 --dry-run
+    """
+    import json
+    import os
+    from pathlib import Path
+
+    from .._agent_update import build_agent_notice, deliver_agent_notice
+    from .._templates import MessageFormatError
+
+    agent = agent or os.environ.get("SCITEX_CARDS_AGENT_ID")
+    if not agent:
+        _invalid("--agent or SCITEX_CARDS_AGENT_ID is required")
+    agent_name = str(agent)
+    parsed = []
+    for raw in questions:
+        try:
+            parsed.append(json.loads(raw))
+        except json.JSONDecodeError as exc:
+            _invalid(f"--question must be JSON: {exc}")
+    result: dict = {}
+    try:
+        data = build_agent_notice(
+            title=title,
+            agent=agent_name,
+            questions=parsed,
+            done=list(done),
+            running=list(running),
+            host=host,
+            refs=list(refs),
+            kind=kind,
+        )
+        result = deliver_agent_notice(
+            data,
+            event_id=event_id,
+            send_script=Path(send_script) if send_script else None,
+            out=Path(out) if out else None,
+            dry_run=dry_run,
+        )
+    except (ValueError, FileNotFoundError, OSError, MessageFormatError) as exc:
+        _invalid(str(exc).strip("'\""))
+    _emit(result)
+    if not result["success"]:
+        sys.exit(1)
+
+
 COMMANDS = [
     list_templates_cmd,
     render_message,
     validate_message_cmd,
     show_profile,
     send_email_cmd,
+    send_agent_update_cmd,
 ]
 
 # EOF

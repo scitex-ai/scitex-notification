@@ -41,6 +41,31 @@ scitex-notification send-notification "Hello" --title "CI Alert" --no-fallback -
 scitex-notification send-notification "Test" --dry-run
 ```
 
+## send-agent-update
+
+Compose the `notice` template and deliver it to the operator through the fixed
+`agent@scitex.ai` route. See [11_agent-update-sender](11_agent-update-sender.md).
+
+```bash
+scitex-notification send-agent-update --title "paper gates green" \
+  --agent paper-scitex-clew --done "101 tests passed" \
+  --event-id paper:gates:20261130 --dry-run
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--title TEXT` | required | one-line subject |
+| `--event-id TEXT` | required | stable dedupe key |
+| `--agent TEXT` | `SCITEX_CARDS_AGENT_ID` | agent identity |
+| `--kind CHOICE` | inferred | `NEEDS-YOU`, `DONE`, `STOPPED`, `FYI` |
+| `--question JSON` | — | repeatable `{text, options, recommend}` |
+| `--done LINE` / `--running LINE` | — | repeatable bullets |
+| `--host TEXT` / `--ref ID` | hostname / — | footer metadata |
+| `--send-script PATH` | installed skill | operator client `send.sh` |
+| `--out PATH` | scratch | save notice JSON (0600) |
+| `--dry-run` | off | validate without SMTP |
+| `-y`, `--yes` | off | explicit confirmation (no prompt is asked) |
+
 ## call
 
 Make a phone call via Twilio. Requires `SCITEX_NOTIFICATION_TWILIO_*` env vars.
