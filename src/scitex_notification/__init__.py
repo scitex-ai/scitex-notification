@@ -67,6 +67,14 @@ from ._calendar import (  # noqa: E402
     list_calendars,
     load_credentials,
 )
+from ._imap_archiver import (  # noqa: E402
+    ArchivePlan,
+    ArchiveRefused,
+    GuardedIMAP4_SSL,
+    archive_processed,
+    check_imap_command,
+    describe_plan,
+)
 from ._inbox_watch import (  # noqa: E402
     AgentInboxWatchConfig,
     agent_inbox_cron_line,
@@ -114,6 +122,12 @@ __all__ = [
     "CalendarInputError",
     "AgentUpdateConfig",
     "AgentInboxWatchConfig",
+    "ArchivePlan",
+    "ArchiveRefused",
+    "GuardedIMAP4_SSL",
+    "archive_processed",
+    "check_imap_command",
+    "describe_plan",
     "add_milestone",
     "authorize_calendar",
     "agent_inbox_cron_line",

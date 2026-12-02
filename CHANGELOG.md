@@ -5,6 +5,26 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.7.0]
+
+### Added
+- `archive_processed`: opt-in move of already-processed mail (UID at or
+  below a reader's cursor, read, before an explicit UID/date bound, accepted
+  by an `include` filter) into the folder the server marks `\Trash`
+  (RFC 6154 SPECIAL-USE; a single well-known name such as `Deleted Items` or
+  `削除済みアイテム` as fallback). Dry run by default (EXAMINE, nothing
+  changes); `describe_plan` lists what would move and why the rest is
+  skipped.
+- `UID MOVE` when offered, else `UID COPY` + `\Deleted` + `UID EXPUNGE` of
+  exactly those UIDs (UIDPLUS); a server with neither is refused. Never
+  deletes permanently; a changed UIDVALIDITY is refused.
+- `GuardedIMAP4_SSL` / `GuardedIMAP4` and `check_imap_command`: an IMAP
+  client that refuses STORE, COPY, MOVE, EXPUNGE, APPEND, SELECT, CLOSE and
+  `\Seen`-setting fetches before they reach the wire, except a narrow,
+  revocable allowance for an approved archive.
+- Each archived UID is logged with its UIDVALIDITY and a SHA-256 of its
+  Message-ID to a 0600 JSONL file.
+
 ## [0.6.0]
 
 ### Added
