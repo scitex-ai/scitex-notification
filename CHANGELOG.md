@@ -5,6 +5,27 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.0]
+
+### Added
+- Email drafts, placed and never sent: `build_draft`, `put_draft`,
+  `list_drafts`, `connect_drafts_imap` and the `scitex-notification drafts
+  put|list` CLI. A draft is built with the package MIME builder, gets
+  `Message-ID`, `Date` and `X-SciTeX-Draft-Id`, and is IMAP-APPENDed with
+  `\Draft` to the folder the server marks `\Drafts` (SPECIAL-USE; else one
+  unique well-known name; never created). A duplicate draft id is refused
+  before any write. Each append is logged (UID, UIDVALIDITY, SHA-256 of the
+  Message-ID, draft id, time) to a 0600 file. `list_drafts` is read-only.
+- Guard: `approve_draft_append(folder)` opens exactly one APPEND, into that
+  folder only and with `\Draft` (plus `\Seen`) only. Every other write
+  (STORE, COPY, MOVE, EXPUNGE, SELECT, CLOSE, CREATE, DELETE, RENAME, UID
+  writes, APPEND elsewhere) stays refused before it reaches the wire.
+
+### Fixed
+- Guard: a refused APPEND no longer leaves imaplib's pending literal behind,
+  which made the next command on the connection send the refused message
+  bytes as its literal.
+
 ## [0.8.3]
 
 ### Fixed

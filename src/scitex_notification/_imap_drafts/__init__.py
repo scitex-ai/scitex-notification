@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Place email drafts in a mailbox's Drafts folder; never send.
+
+An agent prepares a reply; the mailbox owner reviews and sends it himself
+from his own mail app. This subpackage only places drafts:
+
+* :func:`build_draft` builds an RFC 5322 message with the package's MIME
+  builder (plain text, optional HTML, inline images, attached PDFs) and a
+  ``X-SciTeX-Draft-Id`` header.
+* :func:`put_draft` IMAP-APPENDs it to the folder the server marks
+  ``\\Drafts`` (RFC 6154 SPECIAL-USE; else one unique well-known name),
+  flagged ``\\Draft``. The guarded client allows exactly that one APPEND
+  into that folder; STORE, COPY, MOVE, EXPUNGE, SELECT, CLOSE, DELETE and
+  APPEND anywhere else stay refused before they reach the wire. There is
+  no SMTP path. Each append is logged (UID, SHA-256 of the Message-ID,
+  time) to a 0600 file.
+* :func:`list_drafts` lists, read-only, the drafts this tool placed, so
+  agents can avoid duplicates.
+"""
+
+from ._mailbox import DRAFTS_FALLBACK_NAMES, DraftRefused, find_drafts_mailbox
+from ._message import DRAFT_ID_HEADER, Draft, build_draft, check_draft_id
+from ._place import (
+    DRAFT_FLAGS,
+    PlacedDraft,
+    connect_drafts_imap,
+    list_drafts,
+    put_draft,
+)
+
+__all__ = [
+    "DRAFTS_FALLBACK_NAMES",
+    "DRAFT_FLAGS",
+    "DRAFT_ID_HEADER",
+    "Draft",
+    "DraftRefused",
+    "PlacedDraft",
+    "build_draft",
+    "check_draft_id",
+    "connect_drafts_imap",
+    "find_drafts_mailbox",
+    "list_drafts",
+    "put_draft",
+]
+
+# EOF

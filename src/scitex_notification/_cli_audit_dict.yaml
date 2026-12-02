@@ -14,5 +14,6 @@
 # "<message>"` phones out with the message as its object.
 nouns:
   - email
+  - drafts
 transitive_verbs:
   - call

@@ -15,6 +15,7 @@ import inspect
 import click
 
 from ._calendar_cmds import calendar_group
+from ._drafts_cmds import COMMANDS as _DRAFTS_COMMANDS
 from ._email_cmds import COMMANDS as _EMAIL_COMMANDS
 from ._helpers import group_to_json, print_help_recursive
 from ._mcp_cmds import mcp
@@ -122,6 +123,8 @@ cli.add_command(show_config)
 for _command in _MESSAGE_COMMANDS:
     cli.add_command(_command)
 for _command in _EMAIL_COMMANDS:
+    cli.add_command(_command)
+for _command in _DRAFTS_COMMANDS:
     cli.add_command(_command)
 cli.add_command(_deprecated_redirect("sms", "send-sms"))
 cli.add_command(_deprecated_redirect("backends", "list-backends"))

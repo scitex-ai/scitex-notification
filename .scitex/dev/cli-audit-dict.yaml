@@ -13,5 +13,6 @@
 # auditor's documented escape hatch.
 nouns:
   - email
+  - drafts
 transitive_verbs:
   - call

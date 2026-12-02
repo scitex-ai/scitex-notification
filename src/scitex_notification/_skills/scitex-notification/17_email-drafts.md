@@ -1,0 +1,82 @@
+---
+description: |
+  [TOPIC] Email Drafts (place, never send)
+  [DETAILS] Build an RFC 5322 draft with the package MIME builder and IMAP-APPEND it to the folder the server marks \Drafts, flagged \Draft; the guarded client allows exactly that one APPEND. Read-only listing by X-SciTeX-Draft-Id; 0600 append log; `drafts put|list` CLI.
+tags: [scitex-notification-email-drafts]
+---
+
+# Email drafts (place, never send)
+
+An agent prepares a reply; the mailbox owner reviews it in his own mail app
+(Thunderbird, iPhone Mail) and sends it himself. This feature only places the
+draft. There is no SMTP path in it.
+
+## Python API
+
+```python
+import scitex_notification as stxn
+
+draft = stxn.build_draft(
+    from_addr="owner@example.org",            # always the mailbox owner
+    to="Alice <alice@example.org>",
+    subject="Re: quote",
+    body=text,
+    attachments=["quote.pdf"],                # images inline, PDFs attached
+    in_reply_to="<parent@example.org>",       # optional: keep the thread
+    draft_id="triage-20261203-info-812",      # optional: stable, for dedupe
+)
+client = stxn.connect_drafts_imap(host, 993, user, password)   # guarded, TLS verified
+placed = stxn.put_draft(client, draft, log_path=log)           # refuses a duplicate id
+print(placed.uid, placed.mailbox, placed.how)                  # how: special-use | name
+print(stxn.list_drafts(client))                                # read-only
+client.logout()
+```
+
+## Safety properties
+
+- **Folder.** The one folder the server marks `\Drafts` (RFC 6154
+  SPECIAL-USE); without the attribute, exactly one of `Drafts`, `Draft`,
+  `INBOX.Drafts`, `INBOX.Draft`, `下書き`. Anything else is refused, and a
+  folder is never created.
+- **Guard.** `approve_draft_append(folder)` on the guarded client opens one
+  `APPEND`, only into that folder, only with `\Draft` (plus `\Seen`). The
+  APPEND spends the allowance whatever its outcome. STORE, COPY, MOVE,
+  EXPUNGE, SELECT, CLOSE, CREATE, DELETE, RENAME, SUBSCRIBE, UID
+  STORE/COPY/MOVE/EXPUNGE, `\Seen`-setting fetches and APPEND to any other
+  folder are refused before they reach the wire, with or without the
+  allowance. A refused APPEND leaves no pending literal for the next command.
+- **Message.** Built by the same MIME builder as notices (0.8.2 structure:
+  `multipart/mixed` > `alternative` > `related`), plus `Message-ID` on the
+  sender's domain, `Date` and `X-SciTeX-Draft-Id`. CR/LF in To or Subject,
+  malformed addresses, bad draft ids and mislabelled attachments are refused.
+- **Duplicates.** `put_draft` searches the folder for the draft id first
+  (`UID SEARCH HEADER`) and refuses a second copy before any write.
+- **Log.** One JSON line per append (UID, UIDVALIDITY, SHA-256 of the
+  Message-ID, draft id, time; no address or subject) in a 0600 file in a
+  0700 directory; a symlinked log is refused before the APPEND.
+- **Listing.** `list_drafts` uses EXAMINE, `UID SEARCH HEADER` and
+  `BODY.PEEK` header fetches only.
+
+## CLI
+
+The mailbox identity comes from the environment only, so a launcher can pin
+it and callers supply only the content:
+
+| Variable | Meaning |
+|---|---|
+| `SCITEX_NOTIFICATION_DRAFTS_USER` | mailbox address, also the From address |
+| `SCITEX_NOTIFICATION_DRAFTS_PASSWORD` | read once, then removed from the environment |
+| `SCITEX_NOTIFICATION_DRAFTS_IMAP_HOST` / `_IMAP_PORT` | implicit-TLS IMAP (port 993 by default) |
+| `SCITEX_NOTIFICATION_DRAFTS_IMAP_TLS` | `0` only for a loopback host (tests) |
+| `SCITEX_NOTIFICATION_DRAFTS_LOG` | log path; default `~/.scitex/notification/runtime/drafts/drafts-log.jsonl` |
+
+```bash
+scitex-notification drafts put --to a@example.org --subject 'Re: hi' \
+    --body-file reply.txt [--attach quote.pdf] [--in-reply-to '<id@host>'] \
+    [--references '<id@host>'] [--draft-id ID] [--from-name NAME] [--dry-run]
+scitex-notification drafts list [--json]
+```
+
+`put` prints JSON; `list` prints one line per draft, or JSON with `--json`. Exit 2: refused (input, duplicate, folder, configuration);
+exit 1: IMAP or network error. `--dry-run` builds and checks the draft
+without connecting or needing a password.
