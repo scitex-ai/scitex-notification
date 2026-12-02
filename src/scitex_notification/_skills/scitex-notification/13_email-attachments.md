@@ -42,7 +42,8 @@ collected into one `AttachmentError` (a `ValueError`, `.violations` lists each).
 | Size | 10 MiB each (`MAX_ATTACHMENT_BYTES`), 20 MiB total (`MAX_TOTAL_ATTACHMENT_BYTES`), no empty files |
 | Type | PNG, JPEG, WebP, PDF only; the type sniffed from the bytes must match the extension (SVG, GIF, HTML, scripts refused) |
 | Files | final symlinks are not followed; size is checked on the open descriptor before reading |
-| Names | sanitised to an ASCII basename `[A-Za-z0-9._-]` with the canonical extension; duplicates get `-2`, `-3` |
+| Names | sanitised to letters/digits of any script plus `._-`, with the canonical extension; Japanese names are kept and sent RFC 2231-encoded (`filename*=utf-8''...`) in Content-Disposition and the Content-Type `name`; duplicates get `-2`, `-3` |
+| Structure | `multipart/mixed` [ `multipart/alternative` [ text/plain, `multipart/related` [ text/html, inline images ] ], PDFs as `Content-Disposition: attachment` ]; files are never nested inside alternative/related (Thunderbird hides them there) |
 
 `check_attachments(items)` applies all of this and returns the checked list;
 `load_attachment(path)` and `make_attachment(name, data)` check one file.

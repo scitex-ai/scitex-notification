@@ -87,19 +87,30 @@ def _build_message(
     files = [a for a in checked if not a.inline]
     if html_body is not None and images:
         html_body = embed_images(html_body, images)
+    # Canonical nesting, which every client renders (Thunderbird included):
+    #   multipart/mixed
+    #     multipart/alternative
+    #       text/plain
+    #       multipart/related      (only with inline images)
+    #         text/html
+    #         image/* (inline, by Content-ID)
+    #     application/pdf          (Content-Disposition: attachment; filename)
+    # Files are never put inside alternative or related, where some clients
+    # (Thunderbird among them) do not list them as attachments.
     if html_body is None:
         msg = MIMEText(body)
     else:
+        html_part = MIMEText(html_body, "html")
+        if images:
+            related = MIMEMultipart("related", type="text/html")
+            related.attach(html_part)
+            for image in images:
+                related.attach(_image_part(image))
+            html_part = related
+            images = []
         msg = MIMEMultipart("alternative")
         msg.attach(MIMEText(body))
-        msg.attach(MIMEText(html_body, "html"))
-    if images and html_body is not None:
-        related = MIMEMultipart("related")
-        related.attach(msg)
-        for image in images:
-            related.attach(_image_part(image))
-        msg = related
-        images = []
+        msg.attach(html_part)
     if images or files:
         mixed = MIMEMultipart("mixed")
         mixed.attach(msg)
@@ -118,21 +129,35 @@ def _build_message(
     return msg
 
 
+def _name_param(filename: str):
+    """A header parameter value; non-ASCII names use RFC 2231 (``filename*=``)."""
+    try:
+        filename.encode("ascii")
+    except UnicodeEncodeError:
+        return ("utf-8", "", filename)
+    return filename
+
+
+def _named(part, disposition: str, filename: str):
+    """Set Content-Disposition and the Content-Type ``name`` (older clients read it)."""
+    part.add_header("Content-Disposition", disposition, filename=_name_param(filename))
+    part.set_param("name", _name_param(filename))
+    return part
+
+
 def _image_part(attachment):
     """Inline image part, referenced from the HTML as ``cid:<content_id>``."""
     part = MIMEImage(attachment.data, _subtype=attachment.content_type.split("/")[1])
     part.add_header("Content-ID", f"<{attachment.content_id}>")
-    part.add_header("Content-Disposition", "inline", filename=attachment.filename)
-    return part
+    return _named(part, "inline", attachment.filename)
 
 
 def _file_part(attachment):
-    """Ordinary attachment part (PDF)."""
+    """Ordinary attachment part (PDF), always ``Content-Disposition: attachment``."""
     part = MIMEApplication(
         attachment.data, _subtype=attachment.content_type.split("/")[1]
     )
-    part.add_header("Content-Disposition", "attachment", filename=attachment.filename)
-    return part
+    return _named(part, "attachment", attachment.filename)
 
 
 def _send_email(

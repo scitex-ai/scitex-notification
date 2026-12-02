@@ -5,6 +5,18 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.8.2]
+
+### Fixed
+- Outgoing MIME structure: inline images now sit in `multipart/related`
+  around the HTML part only, inside `multipart/alternative`; files stay in
+  the top-level `multipart/mixed` with `Content-Disposition: attachment`.
+  Previously `multipart/related` wrapped the whole alternative.
+- Attachment names keep letters and digits of any script (a Japanese PDF
+  name was replaced by `attachment.pdf`); non-ASCII names are sent
+  RFC 2231-encoded in Content-Disposition `filename` and Content-Type `name`.
+- A test parses the produced bytes and pins the structure.
+
 ## [0.8.1]
 
 ### Added
