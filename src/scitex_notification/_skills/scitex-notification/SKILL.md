@@ -78,8 +78,6 @@ scitex-notification send-sms "Build complete"
 scitex-notification list-backends     # List available backends
 scitex-notification show-config       # Show configuration
 scitex-notification mcp start         # Start MCP stdio server
-scitex-notification drafts put --to a@example.org --subject "Re: hi" --body-file r.txt  # place a draft; never sends
-scitex-notification drafts list       # drafts this tool placed (read-only)
 scitex-notification skills list       # Bundled agent-facing skills
 scitex-notification docs list         # Package documentation
 ```
