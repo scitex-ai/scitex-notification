@@ -7,7 +7,7 @@
 # umbrella's quality audit failed on `scitex notification email` ('email' not
 # in catalog, custom dict, or Moby POS). Keep the vocabulary identical to
 # .scitex/dev/cli-audit-dict.yaml, the repo-tree layer;
-# tests/scitex_notification/test__cli_audit_dict.py enforces it.
+# tests/develop/test_cli_audit_dict.py enforces it.
 #
 # `email` is the noun group of outgoing/inbound mail commands; Moby POS has
 # no entry for it. `call` is a transitive verb: `scitex-notification call
