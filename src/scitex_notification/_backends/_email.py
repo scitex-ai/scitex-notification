@@ -17,9 +17,10 @@ from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, getaddresses
-from typing import Optional, Sequence
+from typing import Optional, Sequence, Union
 
 from .._attachments import check_attachments, embed_images
+from ._reply_threading import reply_headers
 from ._types import BaseNotifyBackend, NotifyLevel, NotifyResult
 
 
@@ -44,8 +45,16 @@ def _build_message(
     from_name: Optional[str] = None,
     html_body: Optional[str] = None,
     attachments: Optional[Sequence] = None,
+    in_reply_to: Optional[str] = None,
+    references: Optional[Union[str, Sequence[str]]] = None,
 ):
     """Build the plain-text message, optionally with a caller-chosen Message-ID.
+
+    ``in_reply_to`` (the parent's ``<local@domain>`` Message-ID) and
+    ``references`` (the parent's chain) make the message a reply, so mail
+    clients show it in the same conversation; see
+    :func:`~scitex_notification.reply_headers`. Pair it with
+    :func:`~scitex_notification.reply_subject` for the subject.
 
     A caller-chosen Message-ID lets the sender later match replies by their
     ``In-Reply-To`` / ``References`` headers. Without one the submission
@@ -68,6 +77,7 @@ def _build_message(
     """
     if message_id is not None and not _MESSAGE_ID.match(message_id):
         raise ValueError("message_id must look like <local@domain>")
+    threading = reply_headers(in_reply_to, references)
     if from_name is not None and any(c in from_name for c in "\r\n"):
         raise ValueError("from_name must be a single line (no CR/LF)")
     if html_body is not None and not html_body.strip():
@@ -103,6 +113,8 @@ def _build_message(
     msg["To"] = to
     if message_id is not None:
         msg["Message-ID"] = message_id
+    for name, value in threading.items():
+        msg[name] = value
     return msg
 
 
@@ -137,6 +149,8 @@ def _send_email(
     ssl_context: Optional[ssl.SSLContext] = None,
     html_body: Optional[str] = None,
     attachments: Optional[Sequence] = None,
+    in_reply_to: Optional[str] = None,
+    references: Optional[Union[str, Sequence[str]]] = None,
 ) -> None:
     """Send an email via SMTP using stdlib only.
 
@@ -177,6 +191,10 @@ def _send_email(
         files, 10 MiB each, 20 MiB in total, type sniffed from the bytes
         and matching the extension, filenames sanitised. A violation raises
         :class:`~scitex_notification.AttachmentError`.
+    in_reply_to, references : optional
+        Make the message a reply: ``In-Reply-To`` is the parent Message-ID,
+        ``References`` the parent's chain followed by the parent. Invalid
+        IDs raise ``ValueError`` before any SMTP traffic.
     env_fallback : bool
         ``False`` uses exactly the given values and never consults the env
         chains below (a profile must not borrow another identity's password);
@@ -190,13 +208,22 @@ def _send_email(
     """
     if not env_fallback:
         if not from_addr or not smtp_host:
-            raise ValueError("from_addr and smtp_host are required without env fallback")
+            raise ValueError(
+                "from_addr and smtp_host are required without env fallback"
+            )
         msg = _build_message(
-            to, subject, body, from_addr, message_id, from_name, html_body, attachments
+            to,
+            subject,
+            body,
+            from_addr,
+            message_id,
+            from_name,
+            html_body,
+            attachments,
+            in_reply_to=in_reply_to,
+            references=references,
         )
-        _deliver(
-            msg, to, from_addr, password, smtp_host, smtp_port or 587, ssl_context
-        )
+        _deliver(msg, to, from_addr, password, smtp_host, smtp_port or 587, ssl_context)
         return
 
     resolved_from = (
@@ -244,6 +271,8 @@ def _send_email(
         from_name,
         html_body,
         attachments,
+        in_reply_to=in_reply_to,
+        references=references,
     )
     _deliver(
         msg,
@@ -296,6 +325,8 @@ def send_email(
     ssl_context: Optional[ssl.SSLContext] = None,
     html_body: Optional[str] = None,
     attachments: Optional[Sequence] = None,
+    in_reply_to: Optional[str] = None,
+    references: Optional[Union[str, Sequence[str]]] = None,
 ) -> None:
     """Send a plain-text email synchronously with explicit credentials.
 
@@ -309,6 +340,9 @@ def send_email(
 
     Pass ``message_id`` (``<local@domain>``) to fix the ``Message-ID``
     header, so replies can later be matched via ``In-Reply-To``.
+    Pass ``in_reply_to`` (the parent Message-ID) and optionally
+    ``references`` (the parent's chain) to send a reply that mail clients
+    keep in the same conversation; use :func:`reply_subject` for the subject.
     Pass ``from_name`` to show a display name (``"Name" <from_addr>``) in the
     ``From`` header; the SMTP login and envelope sender stay ``from_addr``.
     STARTTLS verifies the server certificate (``ssl.create_default_context()``
@@ -334,6 +368,8 @@ def send_email(
         ssl_context=ssl_context,
         html_body=html_body,
         attachments=attachments,
+        in_reply_to=in_reply_to,
+        references=references,
     )
 
 

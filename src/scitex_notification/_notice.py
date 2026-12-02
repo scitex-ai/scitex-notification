@@ -33,6 +33,7 @@ NOTICE_MAX_LINE_CHARS = 200
 _HEADERS = tuple(f"{NOTICE_SECTION_MARK} {name}" for name in NOTICE_SECTIONS)
 _NAME = r"[A-Za-z0-9._@:-]{1,128}"
 _SUBJECT = re.compile(rf"^\[SciTeX\]\[({_NAME})\] ([A-Z-]+): (\S.*)$")
+_REPLY_PREFIX = "Re: "  # the one prefix a reply subject carries (reply=True)
 _FOOTER = re.compile(rf"^agent: ({_NAME}) \| host: (\S+) \| card/PR: (\S.*)$")
 # A hand-typed rule may use '─' or '-'; 10 to 80 of the same character.
 _RULE = re.compile(r"^(?:─{10,80}|-{10,80})$")
@@ -150,9 +151,20 @@ class _Notice:
     footer: Optional[str] = None
     questions: list = field(default_factory=list)
     content_lines: int = 0
+    reply: bool = False
 
 
 def _check_subject(subject: str, agent: Optional[str], notice: _Notice, problems):
+    if notice.reply:
+        if not subject.startswith(_REPLY_PREFIX) or subject.startswith(
+            _REPLY_PREFIX * 2
+        ):
+            problems.append(
+                "a reply subject must be 'Re: [SciTeX][<agent>] <KIND>: <one line>' "
+                "(exactly one 'Re: ', then the thread's original subject)"
+            )
+            return
+        subject = subject[len(_REPLY_PREFIX) :]
     match = _SUBJECT.match(subject) if "\n" not in subject else None
     if not match:
         problems.append(
@@ -252,7 +264,9 @@ def _question_line(line, blank_before, items, notice, problems) -> None:
     if option:
         expected = string.ascii_uppercase[len(current.options)]
         if current.recommend or current.reply:
-            problems.append(f"{label}: options come before '-> recommend:' and 'reply:'")
+            problems.append(
+                f"{label}: options come before '-> recommend:' and 'reply:'"
+            )
         elif option.group(1) != expected:
             problems.append(
                 f"{label}: option {option.group(1)!r} should be {expected!r} "
@@ -349,6 +363,10 @@ def _check_questions(notice: _Notice, problems: list[str]) -> None:
                 f"({question.recommend})"
             )
     has_needs_you = any(index == 0 for index, _ in notice.sections)
+    if notice.reply:
+        # A reply keeps the thread's subject, whose KIND belongs to the thread's
+        # first notice; the body's sections say whether he must act now.
+        return
     if notice.kind == "NEEDS-YOU" and not any(q.recommend for q in notice.questions):
         problems.append(
             "NEEDS-YOU notice needs a NEEDS YOU section with at least one numbered "
@@ -358,10 +376,16 @@ def _check_questions(notice: _Notice, problems: list[str]) -> None:
         problems.append("a NEEDS YOU section requires the subject KIND NEEDS-YOU")
 
 
-def _parse_notice(subject: str, body: str, agent: Optional[str]) -> tuple:
-    """Parse a notice into its structure and every way it breaks the layout."""
+def _parse_notice(
+    subject: str, body: str, agent: Optional[str], reply: bool = False
+) -> tuple:
+    """Parse a notice into its structure and every way it breaks the layout.
+
+    ``reply=True`` accepts the subject of a reply in a notice thread:
+    ``Re: `` followed by a valid notice subject (the thread's original).
+    """
     problems: list[str] = []
-    notice = _Notice()
+    notice = _Notice(reply=reply)
     _check_subject(subject or "", agent, notice, problems)
     lines = [line.rstrip() for line in (body or "").splitlines()]
     while lines and not lines[0]:
@@ -382,8 +406,10 @@ def _parse_notice(subject: str, body: str, agent: Optional[str]) -> tuple:
     return notice, problems
 
 
-def _validate_notice(subject: str, body: str, *, agent: Optional[str] = None) -> None:
-    _, problems = _parse_notice(subject, body, agent)
+def _validate_notice(
+    subject: str, body: str, *, agent: Optional[str] = None, reply: bool = False
+) -> None:
+    _, problems = _parse_notice(subject, body, agent, reply)
     if problems:
         raise MessageFormatError("notice", problems)
 

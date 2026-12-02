@@ -194,7 +194,7 @@ def test_apply_writes_a_private_log(imap_server, tmp_path):
     # Arrange
     seed(imap_server[2])
     # Act
-    plan = run(imap_server, tmp_path, apply=True)
+    run(imap_server, tmp_path, apply=True)
     # Assert
     assert stat.S_IMODE((tmp_path / "logs" / "archive.jsonl").stat().st_mode) == 0o600
 
