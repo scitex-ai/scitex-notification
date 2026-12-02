@@ -5,6 +5,17 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.8.3]
+
+### Fixed
+- The CLI-audit owner dictionary now ships in the wheel as
+  `scitex_notification/_cli_audit_dict.yaml`. scitex-dev audit-cli reads an
+  installed package's dictionary when its CLI is mounted under the scitex
+  umbrella, so `scitex notification email` no longer fails the umbrella's
+  quality audit ('email' not in catalog). The repo-tree
+  `.scitex/dev/cli-audit-dict.yaml` keeps the same vocabulary; a test
+  enforces that the two match.
+
 ## [0.8.2]
 
 ### Fixed
