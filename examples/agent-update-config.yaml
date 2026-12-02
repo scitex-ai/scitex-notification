@@ -7,8 +7,9 @@ notification:
     agent: paper-scitex-clew
     host: compute-02
     refs: [paper-scitex-clew]
-    # Host-local path to the signed operator client.
-    send_script: /home/ywatanabe/.scitex/notification/skills/ywatanabe-email-notify/scripts/send.sh
+    # Host-local path to the signed operator client, via its stable harness link
+    # (the skill source lives under ~/.scitex/skills/<pkg>/private/).
+    send_script: ~/.claude/skills/ywatanabe-email-notify/scripts/send.sh
     # Namespaced short event ids get this prefix (e.g. "gates:1" -> "agent-update:gates:1").
     event_prefix: paper-scitex-clew
     # Safe by default; override per call with --no-dry-run / dry_run=false.
