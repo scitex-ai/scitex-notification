@@ -1,7 +1,6 @@
 # Reusable agent-update sender
 
-Agents send the operator status notices through the fixed `agent@scitex.ai`
-route. `scripts/send_agent_update.py` composes the notice template payload
+Agents send operator notices through their deployment's approved route. `scripts/send_agent_update.py` composes the notice template payload
 from simple CLI fields and delegates delivery to the installed operator
 client (`send.sh`), which owns the signed launcher, fixed recipients, format
 validation, receipts and dedupe. Nothing in this helper reads or prints
@@ -13,19 +12,19 @@ credentials.
 S=scripts/send_agent_update.py
 
 # DONE notice (kind inferred from --done)
-python $S --agent paper-scitex-clew --title 'paper gates green' \
+python $S --agent review-agent --title 'paper gates green' \
   --done '101 tests passed' --ref e316b21 \
-  --event-id paper-scitex-clew:gates:20261130
+  --event-id review-agent:gates:20261130
 
 # NEEDS-YOU notice (kind inferred from --question); --question is JSON
-python $S --agent paper-scitex-clew --title 'two decisions' \
+python $S --agent review-agent --title 'two decisions' \
   --question '{"text":"Push the PR?", "options":["yes","wait"], "recommend":"yes"}' \
   --done 'branch ready' --running 'mail watchdog on' \
-  --event-id paper-scitex-clew:decisions:20261130
+  --event-id review-agent:decisions:20261130
 
 # Validate without sending
-python $S --agent paper-scitex-clew --title 'check only' \
-  --done 'nothing sent' --event-id paper-scitex-clew:check:1 --dry-run
+python $S --agent review-agent --title 'check only' \
+  --done 'nothing sent' --event-id review-agent:check:1 --dry-run
 ```
 
 `--agent` defaults to `SCITEX_CARDS_AGENT_ID`. Use a stable `--event-id` so a

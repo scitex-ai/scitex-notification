@@ -46,7 +46,7 @@ scitex-notification send "Test" --dry-run
 ## send-agent-update
 
 Compose the `notice` template and deliver it to the operator through the fixed
-`agent@scitex.ai` route. See [11_agent-update-sender](11_agent-update-sender.md).
+operator route configured by the deployment. See [11_agent-update-sender](11_agent-update-sender.md).
 
 ```bash
 scitex-notification send-agent-update --title "paper gates green" \
