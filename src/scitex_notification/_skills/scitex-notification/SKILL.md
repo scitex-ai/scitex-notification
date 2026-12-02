@@ -38,6 +38,7 @@ Multi-backend alerting with automatic fallback. One `alert()` covers local and r
 * [12_agent-inbox-watch](12_agent-inbox-watch.md) — read-only operator-reply checks, cron lines, trust rules and private local config
 * [13_email-attachments](13_email-attachments.md) — images inline via Content-ID, PDFs attached; type, size, count and filename checks; `--attach`
 * [14_imap-archive](14_imap-archive.md) — opt-in move of reported, read mail to the server's `\Trash`; read-only IMAP guard, MOVE or UIDPLUS, dry run, 0600 log
+* [15_reply-threading](15_reply-threading.md) — In-Reply-To / References on `send_email`, `reply_subject`, notice reply subjects (`reply=True`)
 
 ### Environment
 * [20_env-vars](20_env-vars.md) — `SCITEX_NOTIFICATION_*` env vars

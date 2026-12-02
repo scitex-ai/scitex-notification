@@ -58,6 +58,12 @@ from ._backends import NotifyLevel as _AlertLevel  # noqa: E402
 from ._backends import available_backends as _available_backends  # noqa: E402
 from ._backends import get_backend as _get_backend  # noqa: E402
 from ._backends import send_email  # noqa: E402
+from ._backends._reply_threading import (  # noqa: E402
+    reply_headers,
+    reply_subject,
+    strip_reply_prefix,
+    thread_references,
+)
 from ._calendar import (  # noqa: E402
     CalendarError,
     CalendarInputError,
@@ -151,6 +157,10 @@ __all__ = [
     "render_template",
     "send_with_profile",
     "validate_message",
+    "reply_headers",
+    "reply_subject",
+    "strip_reply_prefix",
+    "thread_references",
     "alert",
     "alert_async",
     "available_backends",

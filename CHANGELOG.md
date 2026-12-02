@@ -5,6 +5,22 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.8.0]
+
+### Added
+- Reply threading: `send_email(..., in_reply_to=, references=)` (and the
+  internal `_send_email`) set `In-Reply-To` and `References`, so a message
+  lands in an existing conversation. Helpers `reply_subject` (exactly one
+  `Re: `, existing reply/forward prefixes stripped, Japanese included),
+  `thread_references` (parent chain + parent, deduplicated, root kept when
+  trimmed to 20) and `reply_headers` (checked header values). Invalid IDs
+  raise `ValueError` before any SMTP traffic.
+- The `notice` template accepts a reply subject with `reply=True`
+  (`validate_message("notice", subject, body, agent=..., reply=True)`):
+  `Re: ` plus a valid notice subject (the thread's original). The subject's
+  KIND then belongs to the thread's first notice, so the KIND-vs-NEEDS YOU
+  consistency rules are not applied to it; every body rule still is.
+
 ## [0.7.0]
 
 ### Added
