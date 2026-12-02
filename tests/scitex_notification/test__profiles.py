@@ -344,3 +344,48 @@ def test_password_and_password_gpg_are_exclusive(tmp_path):
     message = _problem(environ)
     # Assert
     assert "set only one of" in message
+
+
+def test_profile_sends_image_attachment_with_html(smtp_server, tmp_path):
+    import base64
+
+    image = tmp_path / "図.png"
+    image_bytes = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8"
+        "/x8AAwMCAO+aG1sAAAAASUVORK5CYII="
+    )
+    image.write_bytes(image_bytes)
+
+    send_with_profile(
+        _profile(smtp_server.port),
+        "Image report",
+        "See attached image.",
+        html_body="<p>See attached image.</p>",
+        attachment_paths=[image],
+        ssl_context=smtp_server.client_context,
+    )
+    smtp_server.thread.join(timeout=10)
+
+    message = email.message_from_bytes(
+        smtp_server.record["data"], policy=email.policy.default
+    )
+    attachment, = message.iter_attachments()
+    assert message.get_content_type() == "multipart/mixed"
+    assert message.get_body(preferencelist=("plain",)).get_content().strip() == (
+        "See attached image."
+    )
+    assert message.get_body(preferencelist=("html",)).get_content().strip() == (
+        "<p>See attached image.</p>"
+    )
+    assert (attachment.get_filename(), attachment.get_content_type()) == (
+        image.name,
+        "image/png",
+    )
+    assert attachment.get_payload(decode=True) == image_bytes
+
+
+def test_profile_rejects_a_directory_as_attachment(tmp_path):
+    with pytest.raises(ValueError, match="attachment is not a regular file"):
+        send_with_profile(
+            _profile(1), "Report", "See attachment.", attachment_paths=[tmp_path]
+        )

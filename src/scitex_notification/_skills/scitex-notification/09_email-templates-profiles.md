@@ -160,3 +160,19 @@ Exit codes: 0 ok, 1 SMTP failure, 2 invalid input (format violation, unknown tem
 ## MCP
 
 `notification_render_message(data, template="notice")` and `notification_validate_message(subject, body, template="notice", agent=None)`: render/validate only; neither sends mail.
+
+### File attachments
+
+Use `attachment_paths=[Path("chart.png")]` with `send_email` or
+`send_with_profile`. The SMTP backend sends the file as a MIME attachment.
+Plain-text and HTML alternatives stay together inside the message body.
+The file's basename is sent, including non-ASCII filenames.
+
+```bash
+scitex-notification send-email -p operator -s "Review images" -f body.txt \
+  --attach chart.png --attach details.jpg --dry-run
+```
+
+Repeat `--attach` to include multiple files. The dry run checks that the
+paths name regular files and reports the basenames without opening an SMTP
+connection. Supply only files the sender is authorized to disclose.

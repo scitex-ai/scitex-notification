@@ -29,11 +29,12 @@ import re
 import ssl
 import stat
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping, Optional, Union
 
-from ._backends._email import _send_email
+from ._backends._email import _attachment_paths, _send_email
 from ._rate_limit import RateLimiter
 from ._templates import validate_message
 
@@ -210,6 +211,7 @@ def send_with_profile(
     rate_limit_dir: Optional[Union[str, Path]] = None,
     ssl_context: Optional[ssl.SSLContext] = None,
     html_body: Optional[str] = None,
+    attachment_paths: Sequence[str | Path] = (),
 ) -> dict:
     """Send ``subject``/``body`` as ``profile`` (a name or a :class:`Profile`).
 
@@ -238,6 +240,7 @@ def send_with_profile(
         validate_message(template, subject, body, **dict(template_context or {}))
     if (dedupe_key is None) != (dedupe_window_s is None):
         raise ValueError("dedupe_key and dedupe_window_s go together")
+    files = _attachment_paths(attachment_paths)
     result = {
         **{k: v for k, v in resolved.describe().items() if k != "has_password"},
         "subject": subject,
@@ -246,6 +249,8 @@ def send_with_profile(
         "dedupe_key": dedupe_key,
         "html": html_body is not None,
     }
+    if files:
+        result["attachments"] = [path.name for path in files]
     limiter = (
         RateLimiter(dedupe_window_s, rate_limit_dir) if dedupe_key is not None else None
     )
@@ -264,6 +269,7 @@ def send_with_profile(
             message_id=message_id,
             ssl_context=ssl_context,
             html_body=html_body,
+            attachment_paths=files,
         )
 
     if dry_run:

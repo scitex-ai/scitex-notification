@@ -136,6 +136,13 @@ def show_profile(name, as_json):
 @click.option("--data-file", type=click.Path(exists=True, dir_okay=False))
 @click.option("--subject", "-s")
 @click.option("--body-file", "-f", type=click.Path(exists=True, dir_okay=False))
+@click.option(
+    "--attach",
+    "attachment_paths",
+    multiple=True,
+    type=click.Path(exists=True, dir_okay=False),
+    help="Attach a local file. Repeat for multiple attachments.",
+)
 @click.option("--message-id", help="Explicit Message-ID, <local@domain>.")
 @click.option("--dedupe-key", help="Send at most once per key per --dedupe-window.")
 @click.option("--dedupe-window", type=float, help="Window in seconds for --dedupe-key.")
@@ -151,6 +158,7 @@ def send_email_cmd(
     subject,
     body_file,
     message_id,
+    attachment_paths,
     dedupe_key,
     dedupe_window,
     dry_run,
@@ -173,6 +181,7 @@ def send_email_cmd(
             subject,
             body,
             message_id=message_id,
+            attachment_paths=attachment_paths,
             dedupe_key=dedupe_key,
             dedupe_window_s=dedupe_window,
             dry_run=dry_run,

@@ -7,14 +7,19 @@
 from __future__ import annotations
 
 import asyncio
+import mimetypes
 import os
 import re
 import smtplib
 import ssl
+from collections.abc import Sequence
 from datetime import datetime
+from email import encoders
+from email.mime.base import MIMEBase
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, getaddresses
+from pathlib import Path
 from typing import Optional
 
 from ._types import BaseNotifyBackend, NotifyLevel, NotifyResult
@@ -32,6 +37,19 @@ def _getenv_email(*names: str) -> Optional[str]:
 _MESSAGE_ID = re.compile(r"^<[^<>\s@]+@[^<>\s@]+>$")
 
 
+def _attachment_paths(paths: Sequence[str | Path]) -> tuple[Path, ...]:
+    """Validate explicit local file paths without reading attachment contents."""
+    if isinstance(paths, (str, bytes, Path)):
+        raise ValueError("attachment_paths must be a sequence of file paths")
+    files = tuple(Path(path) for path in paths)
+    for path in files:
+        if not path.is_file():
+            raise ValueError(f"attachment is not a regular file: {path.name}")
+        if any(character in path.name for character in "\r\n"):
+            raise ValueError("attachment filename must not contain CR or LF")
+    return files
+
+
 def _build_message(
     to: str,
     subject: str,
@@ -40,6 +58,7 @@ def _build_message(
     message_id: Optional[str] = None,
     from_name: Optional[str] = None,
     html_body: Optional[str] = None,
+    attachment_paths: Sequence[str | Path] = (),
 ):
     """Build the plain-text message, optionally with a caller-chosen Message-ID.
 
@@ -67,6 +86,20 @@ def _build_message(
         msg = MIMEMultipart("alternative")
         msg.attach(MIMEText(body))
         msg.attach(MIMEText(html_body, "html"))
+    files = _attachment_paths(attachment_paths)
+    if files:
+        mixed = MIMEMultipart("mixed")
+        mixed.attach(msg)
+        for path in files:
+            mime_type, encoding = mimetypes.guess_type(path.name)
+            if mime_type is None or encoding is not None:
+                mime_type = "application/octet-stream"
+            part = MIMEBase(*mime_type.split("/", 1))
+            part.set_payload(path.read_bytes())
+            encoders.encode_base64(part)
+            part.add_header("Content-Disposition", "attachment", filename=path.name)
+            mixed.attach(part)
+        msg = mixed
     msg["Subject"] = subject
     msg["From"] = formataddr((from_name, from_addr)) if from_name else from_addr
     msg["To"] = to
@@ -88,6 +121,7 @@ def _send_email(
     env_fallback: bool = True,
     ssl_context: Optional[ssl.SSLContext] = None,
     html_body: Optional[str] = None,
+    attachment_paths: Sequence[str | Path] = (),
 ) -> None:
     """Send an email via SMTP using stdlib only.
 
@@ -121,6 +155,8 @@ def _send_email(
     html_body : str, optional
         HTML rendering of ``body``; sent as a ``multipart/alternative`` part
         after the plain text. Omitted: a single text/plain message.
+    attachment_paths : sequence of str or Path, optional
+        Local files to include as MIME attachments. Only filenames are sent.
     env_fallback : bool
         ``False`` uses exactly the given values and never consults the env
         chains below (a profile must not borrow another identity's password);
@@ -136,7 +172,8 @@ def _send_email(
         if not from_addr or not smtp_host:
             raise ValueError("from_addr and smtp_host are required without env fallback")
         msg = _build_message(
-            to, subject, body, from_addr, message_id, from_name, html_body
+            to, subject, body, from_addr, message_id, from_name, html_body,
+            attachment_paths=attachment_paths,
         )
         _deliver(
             msg, to, from_addr, password, smtp_host, smtp_port or 587, ssl_context
@@ -180,7 +217,8 @@ def _send_email(
         resolved_port = int(port_str) if port_str else 587
 
     msg = _build_message(
-        to, subject, body, resolved_from, message_id, from_name, html_body
+        to, subject, body, resolved_from, message_id, from_name, html_body,
+        attachment_paths=attachment_paths,
     )
     _deliver(
         msg,
@@ -232,6 +270,7 @@ def send_email(
     from_name: Optional[str] = None,
     ssl_context: Optional[ssl.SSLContext] = None,
     html_body: Optional[str] = None,
+    attachment_paths: Sequence[str | Path] = (),
 ) -> None:
     """Send a plain-text email synchronously with explicit credentials.
 
@@ -252,6 +291,8 @@ def send_email(
     alternative of the same content (``multipart/alternative``, plain first);
     for a template, :func:`~scitex_notification.render_message_html` builds it.
 
+    Pass ``attachment_paths`` for images or other regular local files.
+
     Raises any ``smtplib`` error on failure (fail-loud — no silent ``False``).
     """
     _send_email(
@@ -266,6 +307,7 @@ def send_email(
         from_name=from_name,
         ssl_context=ssl_context,
         html_body=html_body,
+        attachment_paths=attachment_paths,
     )
 
 
