@@ -90,10 +90,10 @@ Configured only through the environment (`<NAME>` = profile name upper-cased, `-
 | `SCITEX_NOTIFICATION_PROFILE_<NAME>_PASSWORD` | SMTP password, or |
 | `SCITEX_NOTIFICATION_PROFILE_<NAME>_PASSWORD_FILE` | a file holding it; must be a regular file you own with mode 0600 (no group/other bits), or |
 | `SCITEX_NOTIFICATION_PROFILE_<NAME>_PASSWORD_GPG` | a gpg ciphertext of it, decrypted into memory with `gpg --batch` (never prompts; a key that needs a passphrase is a `ProfileError`), or |
-| `SCITEX_NOTIFICATION_PROFILE_<NAME>_PASSWORD_COMMAND` | a command whose stdout is the password, split with `shlex` and run without a shell (stdin closed, 30 s timeout). This is the credential plugin port: point it at your credential manager, e.g. `scitex-security credentials decrypt -t smtp-ops.gpg` |
+| `SCITEX_NOTIFICATION_PROFILE_<NAME>_PASSWORD_COMMAND` | command printing it (no shell); the credential plugin port |
 | `SCITEX_NOTIFICATION_PROFILE_<NAME>_GNUPGHOME` | optional `gpg --homedir` for `PASSWORD_GPG` |
 
-Set only one password source. `PASSWORD_GPG` keeps the plaintext off disk, so several jobs on one host can share one encrypted credential. `PASSWORD_COMMAND` lets the deployment's credential manager own storage and rotation; this package never reads another package's state directory. A failing command is a `ProfileError` naming the variable, exit code and stderr tail; its stdout is never shown.
+Set only one password source. `PASSWORD_GPG` keeps the plaintext off disk, so several jobs on one host can share one encrypted credential. `PASSWORD_COMMAND` delegates storage to a credential manager.
 
 A profile never falls back to the generic `SCITEX_NOTIFICATION_EMAIL_*` chain, so it cannot pair its sender with another identity's password. Login and envelope sender are the bare `FROM` address; `FROM_NAME` only changes the header.
 

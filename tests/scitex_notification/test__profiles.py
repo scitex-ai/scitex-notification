@@ -376,8 +376,7 @@ def test_password_command_runs_without_a_shell(tmp_path):
     # Act
     profile = get_profile("ops", environ)
     # Assert
-    assert profile.password == f"x;touch {marker}"
-    assert not marker.exists()
+    assert (profile.password, marker.exists()) == (f"x;touch {marker}", False)
 
 
 def test_password_command_failure_names_the_variable_not_stdout(tmp_path):
@@ -392,16 +391,21 @@ def test_password_command_failure_names_the_variable_not_stdout(tmp_path):
     # Act
     message = _problem(_command_environ(f"{sys.executable} -I {script}"))
     # Assert
-    assert P + "PASSWORD_COMMAND" in message
-    assert "rc=3" in message and "store locked" in message
-    assert "leaked-secret" not in message
+    assert (
+        P + "PASSWORD_COMMAND" in message,
+        "rc=3" in message,
+        "store locked" in message,
+        "leaked-secret" in message,
+    ) == (True, True, True, False)
 
 
 def test_password_command_missing_binary_is_a_profile_error():
+    # Arrange
+    environ = _command_environ("/nonexistent/credential-issuer get x")
     # Act
-    message = _problem(_command_environ("/nonexistent/credential-issuer get x"))
+    message = _problem(environ)
     # Assert
-    assert P + "PASSWORD_COMMAND" in message and "not installed" in message
+    assert P + "PASSWORD_COMMAND: /nonexistent/credential-issuer is not installed" in message
 
 
 def test_password_and_password_command_are_exclusive():

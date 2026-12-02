@@ -215,6 +215,7 @@ def test_config_supplies_agent_to_the_api(tmp_path, clean_env):
 
 
 def test_native_smtp_profile_dry_run(clean_env, tmp_path):
+    # Arrange
     prefix = "SCITEX_NOTIFICATION_PROFILE_NATIVE_TEST_"
     env = {
         "SCITEX_DIR": str(tmp_path),
@@ -225,6 +226,7 @@ def test_native_smtp_profile_dry_run(clean_env, tmp_path):
     }
     old = {name: os.environ.get(name) for name in env}
     os.environ.update(env)
+    # Act
     try:
         config = load_agent_update_config(project_root=tmp_path)
         data = build_agent_notice(title="Review", agent="worker", done=["Checked"])
@@ -236,7 +238,10 @@ def test_native_smtp_profile_dry_run(clean_env, tmp_path):
                 os.environ.pop(name, None)
             else:
                 os.environ[name] = value
-    assert result["status"] == "dry_run"
-    assert result["recipients"] == {"operator@example.org": {"status": "dry_run"}}
-    assert result["message_id"] == repeated["message_id"]
-    assert result["notice_file"] is None
+    # Assert
+    assert (
+        result["status"],
+        result["recipients"],
+        result["message_id"] == repeated["message_id"],
+        result["notice_file"],
+    ) == ("dry_run", {"operator@example.org": {"status": "dry_run"}}, True, None)
