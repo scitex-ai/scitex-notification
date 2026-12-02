@@ -222,9 +222,8 @@ def send_email_cmd(
     "--ref", "refs", multiple=True, metavar="ID", help="card/PR id in the footer"
 )
 @click.option("--event-id", required=True, help="stable dedupe key for this notice")
-@click.option(
-    "--send-script", type=click.Path(), help="operator client send.sh (default: config)"
-)
+@click.option("--send-script", type=click.Path(), help="external operator client (default: config)")
+@click.option("--smtp-profile", help="named SMTP profile (default: config)")
 @click.option(
     "--attach",
     "attachments",
@@ -253,6 +252,7 @@ def send_agent_update_cmd(
     refs,
     event_id,
     send_script,
+    smtp_profile,
     attachments,
     out,
     dry_run,
@@ -305,6 +305,7 @@ def send_agent_update_cmd(
             data,
             event_id=event_id,
             send_script=Path(send_script) if send_script else None,
+            smtp_profile=smtp_profile,
             out=Path(out) if out else None,
             dry_run=dry_run,
             config=config,

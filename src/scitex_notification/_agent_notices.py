@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 """Compose and deliver an operator notice from simple agent-update fields.
 
-The notice template itself owns the layout rules. This module only maps
-fields (title, questions, bullets, metadata) to template data and hands the
-result to the installed operator client, which owns the fixed sender, the
-recipients, the signed launcher, receipts and dedupe. No credential is read
-or logged here.
+The template owns the layout. An SMTP profile or external client supplies
+the deployment-specific route and credential access.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import socket
@@ -23,7 +21,8 @@ import scitex_logging as slogging
 
 from ._attachments import check_attachments
 from ._local_config import AgentUpdateConfig, load_agent_update_config
-from ._templates import MessageFormatError, render_template
+from ._profiles import get_profile, send_with_profile
+from ._templates import MessageFormatError, render_message_html, render_template
 
 log = slogging.getLogger(__name__)
 
@@ -99,13 +98,14 @@ def deliver_agent_notice(
     *,
     event_id: str,
     send_script: Path | str | None = None,
+    smtp_profile: str | None = None,
     out: Path | None = None,
     dry_run: bool | None = None,
     config: AgentUpdateConfig | None = None,
     runner=None,
     attachments: Sequence[Path | str] | None = None,
 ) -> dict:
-    """Validate with the template, then call the installed operator client.
+    """Deliver a validated notice via an SMTP profile or an external client.
 
     Returns a result envelope: ``success``, ``status``, ``subject``,
     ``recipients``, ``receipt``, ``notice_file`` and (on failure) ``error``.
@@ -119,20 +119,65 @@ def deliver_agent_notice(
         raise ValueError("event_id is required for dedupe")
     if ":" not in event_id:
         event_id = f"{config.event_prefix}:{event_id}"
-    configured = send_script or config.send_script
-    if not configured:
+    if send_script is not None and smtp_profile is not None:
+        raise ValueError("choose either send_script or smtp_profile")
+    configured = send_script if smtp_profile is None else None
+    profile_name = smtp_profile if send_script is None else None
+    if configured is None and profile_name is None:
+        configured, profile_name = config.send_script, config.smtp_profile
+        if configured and profile_name:
+            raise ValueError("configure either send_script or smtp_profile")
+    if not configured and not profile_name:
         raise ValueError(
-            "no send script configured: set notification.agent_update.send_script "
-            "or pass --send-script"
+            "configure notification.agent_update.smtp_profile or "
+            "notification.agent_update.send_script"
         )
-    client = Path(configured)
-    if not client.is_file():
-        raise FileNotFoundError(f"operator notification client not installed: {client}")
     effective_dry_run = config.dry_run if dry_run is None else dry_run
     paths = [Path(p).expanduser().resolve() for p in attachments or []]
     if paths:
-        check_attachments(paths)  # fail before the client starts
-    subject, _body = render_template("notice", data)
+        check_attachments(paths)  # fail before any delivery starts
+    subject, body = render_template("notice", data)
+    if profile_name:
+        profile = get_profile(profile_name)
+        notice_file = write_notice(data, out) if out is not None else None
+        route = f"{profile.name}:{profile.from_addr}:{profile.to}"
+        dedupe_key = f"agent-update:{route}:{event_id}"
+        digest = hashlib.sha256(dedupe_key.encode()).hexdigest()
+        message_id = f"<{digest}@{profile.from_addr.rsplit('@', 1)[1]}>"
+        try:
+            result = send_with_profile(
+                profile, subject, body,
+                message_id=message_id,
+                dedupe_key=dedupe_key,
+                dedupe_window_s=7 * 24 * 60 * 60,
+                dry_run=effective_dry_run,
+                html_body=render_message_html("notice", subject, body),
+                attachments=paths or None,
+            )
+        except OSError as exc:
+            return {
+                "success": False,
+                "status": "failed_or_unknown",
+                "subject": subject,
+                "recipients": {},
+                "receipt": None,
+                "notice_file": str(notice_file) if notice_file else None,
+                "message_id": message_id,
+                "error": type(exc).__name__,
+            }
+        status = "smtp_accepted" if result["status"] == "sent" else result["status"]
+        return {
+            "success": True,
+            "status": status,
+            "subject": subject,
+            "recipients": {profile.to: {"status": status}},
+            "receipt": None,
+            "notice_file": str(notice_file) if notice_file else None,
+            "message_id": message_id,
+        }
+    client = Path(configured)
+    if not client.is_file():
+        raise FileNotFoundError(f"operator notification client not installed: {client}")
     notice_file = write_notice(data, out)
     command = [
         str(client),
@@ -213,6 +258,7 @@ def main(argv: list[str] | None = None) -> int:
         metavar="PATH",
         help="PNG/JPEG/WebP (shown inline) or PDF (attached); repeatable",
     )
+    parser.add_argument("--smtp-profile", help="named SMTP profile (default: config)")
     parser.add_argument("--out", type=Path, help="where to write the notice JSON")
     parser.add_argument("--config", type=Path, help="config.yaml override")
     parser.add_argument("--dry-run", action="store_true", help="validate, never send")
@@ -240,6 +286,7 @@ def main(argv: list[str] | None = None) -> int:
             data,
             event_id=args.event_id,
             send_script=args.send_script,
+            smtp_profile=args.smtp_profile,
             out=args.out,
             dry_run=True if args.dry_run else None,
             config=config,

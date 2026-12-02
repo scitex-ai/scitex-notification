@@ -7,10 +7,15 @@ tags: [scitex-notification-agent-update-sender]
 
 # Agent update sender
 
-`scitex_notification` composes the `notice` template from simple fields and
-hands delivery to the configured operator client. The deployment owns the
-sender, recipients, credential access, receipts, and deduplication.
-Keep site-specific routes in private configuration and operational skills.
+Use `scitex-notification send-agent-update --smtp-profile operator` to send
+with the package's SMTP backend. Define the named profile in the service's
+environment using the Notification profile interface. The profile owns the
+sender, recipient, and credential source. The native route uses a seven-day
+host-local dedupe window per route and event ID and returns a Message-ID.
+
+Deploy the backend under a scoped identity when agents should only request
+actions. Existing deployments can use `send_script` to delegate to their
+external launcher. Keep deployment-specific routes in private configuration.
 
 ## Local configuration
 
@@ -27,7 +32,7 @@ notification:
     agent: review-agent
     host: worker-01          # optional; hostname is the default
     refs: [review-agent] # optional
-    send_script: /path/to/send.sh  # required unless set by an override
+    smtp_profile: operator      # alternatively configure send_script
     event_prefix: review-agent
     dry_run: true             # safe default; override per call
 ```
@@ -69,7 +74,7 @@ scitex-notification send-agent-update --title "two decisions" \
 
 Options: `--title` (required), `--event-id` (required), `--agent` (default
 `SCITEX_CARDS_AGENT_ID`), `--kind`, `--question` (repeatable JSON), `--done`,
-`--running`, `--host`, `--ref`, `--send-script`, `--out`, `--dry-run`.
+`--running`, `--host`, `--ref`, `--smtp-profile`, `--send-script`, `--out`, `--dry-run`.
 
 ## MCP tool
 

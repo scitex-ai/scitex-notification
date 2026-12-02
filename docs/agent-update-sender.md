@@ -1,10 +1,31 @@
 # Reusable agent-update sender
 
-Agents send operator notices through their deployment's approved route. `scripts/send_agent_update.py` composes the notice template payload
-from simple CLI fields and delegates delivery to the installed operator
-client (`send.sh`), which owns the signed launcher, fixed recipients, format
-validation, receipts and dedupe. Nothing in this helper reads or prints
-credentials.
+Agents send operator notices through their deployment's approved route. The notice template formats CLI or Python fields. Choose a built-in SMTP profile or an external operator client for delivery.
+
+## Built-in delivery
+
+Set `notification.agent_update.smtp_profile` in the deployment configuration,
+or pass `--smtp-profile operator`. The named profile supplies the sender, fixed
+recipient, SMTP server, and credential source through the existing profile
+interface. Use a dry run to verify the route without contacting SMTP.
+
+```bash
+scitex-notification send-agent-update --smtp-profile operator \
+  --agent review-agent --title "Review complete" --done "Checks passed" \
+  --event-id review:complete:42 --dry-run
+```
+
+The native route uses the shared SMTP backend, renders both text and HTML,
+and suppresses repeats of the same route and event ID for seven days on
+the sending host. SMTP acceptance is not proof of inbox delivery. The native
+route returns the result and Message-ID. It does not produce the external
+client's receipt file. A timeout or disconnect can leave delivery uncertain.
+
+For a separate agent trust boundary, run the backend in a trusted service
+with the approved profile and credential source. An agent with direct access
+to the service environment may be able to access the same credentials.
+Use `send_script` to retain an existing external or signed launcher.
+Configure one delivery route. An explicit API or CLI route overrides config.
 
 ## Use
 
