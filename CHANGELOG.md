@@ -5,6 +5,25 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.6.0]
+
+### Added
+- Email attachments: `send_email`, `send_with_profile` and the email backend
+  take `attachments` (paths or `Attachment`). PNG/JPEG/WebP images are shown
+  inline in the HTML part by `Content-ID` (`multipart/related`); PDFs are
+  attached (`multipart/mixed`). The plain-text part is unchanged.
+- Checks, all collected into one `AttachmentError` before any SMTP traffic
+  (also on `dry_run`): at most 8 files, 10 MiB each, 20 MiB total; type
+  sniffed from the bytes must match the extension; filenames sanitised to an
+  ASCII basename; final symlinks refused. Public helpers: `Attachment`,
+  `make_attachment`, `load_attachment`, `check_attachments` and the
+  `MAX_*` limits.
+- `--attach PATH` (repeatable) on `send-email` and `send-agent-update`;
+  `attachments` on `deliver_agent_notice` and the
+  `notification_send_agent_update` MCP tool. The agent-update route checks
+  the files, then forwards absolute paths to the operator client.
+- `send_with_profile` dry runs report each attachment's name, type and size.
+
 ## [0.5.0]
 
 ### Added

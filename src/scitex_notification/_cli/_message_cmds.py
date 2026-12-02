@@ -141,7 +141,17 @@ def show_profile(name, as_json):
 @click.option("--dedupe-window", type=float, help="Window in seconds for --dedupe-key.")
 @click.option("--dry-run", is_flag=True, help="Validate and report; never connect.")
 @click.option(
-    "-y", "--yes", is_flag=True, help="Suppress interactive confirmation (none is asked)."
+    "--attach",
+    "attachments",
+    multiple=True,
+    type=click.Path(exists=True, dir_okay=False),
+    help="PNG/JPEG/WebP (shown inline) or PDF (attached); repeatable.",
+)
+@click.option(
+    "-y",
+    "--yes",
+    is_flag=True,
+    help="Suppress interactive confirmation (none is asked).",
 )
 def send_email_cmd(
     yes,
@@ -154,6 +164,7 @@ def send_email_cmd(
     dedupe_key,
     dedupe_window,
     dry_run,
+    attachments,
 ):
     """Send one email as a configured profile.
 
@@ -162,6 +173,8 @@ def send_email_cmd(
       scitex-notification send-email -p ops -s "disk 91% on /data" -f alarm.txt \\
           --dedupe-key disk:/data --dedupe-window 3600
       scitex-notification send-email -p operator -t notice --data-file n.json --dry-run
+      scitex-notification send-email -p operator -t notice --data-file n.json \\
+          --attach fig1.png --attach report.pdf --dry-run
     """
     from scitex_notification import send_with_profile
 
@@ -177,6 +190,7 @@ def send_email_cmd(
             dedupe_window_s=dedupe_window,
             dry_run=dry_run,
             template=template,
+            attachments=list(attachments) or None,
         )
     except OSError as exc:  # smtplib errors are OSError subclasses
         _emit({"status": "failed", "error_type": type(exc).__name__})
@@ -200,11 +214,24 @@ def send_email_cmd(
     help='{"text":"...", "options":["A","B"], "recommend":"A"}',
 )
 @click.option("--done", "done", multiple=True, metavar="LINE", help="DONE bullet")
-@click.option("--running", "running", multiple=True, metavar="LINE", help="RUNNING bullet")
+@click.option(
+    "--running", "running", multiple=True, metavar="LINE", help="RUNNING bullet"
+)
 @click.option("--host", help="host in the footer (default: hostname)")
-@click.option("--ref", "refs", multiple=True, metavar="ID", help="card/PR id in the footer")
+@click.option(
+    "--ref", "refs", multiple=True, metavar="ID", help="card/PR id in the footer"
+)
 @click.option("--event-id", required=True, help="stable dedupe key for this notice")
-@click.option("--send-script", type=click.Path(), help="operator client send.sh (default: config)")
+@click.option(
+    "--send-script", type=click.Path(), help="operator client send.sh (default: config)"
+)
+@click.option(
+    "--attach",
+    "attachments",
+    multiple=True,
+    type=click.Path(exists=True, dir_okay=False),
+    help="PNG/JPEG/WebP (shown inline) or PDF (attached); repeatable.",
+)
 @click.option("--out", type=click.Path(), help="save notice JSON here (0600)")
 @click.option(
     "--dry-run/--no-dry-run",
@@ -226,6 +253,7 @@ def send_agent_update_cmd(
     refs,
     event_id,
     send_script,
+    attachments,
     out,
     dry_run,
     config_path,
@@ -280,6 +308,7 @@ def send_agent_update_cmd(
             out=Path(out) if out else None,
             dry_run=dry_run,
             config=config,
+            attachments=list(attachments),
         )
     except (ValueError, FileNotFoundError, OSError, MessageFormatError) as exc:
         _invalid(str(exc).strip("'\""))
