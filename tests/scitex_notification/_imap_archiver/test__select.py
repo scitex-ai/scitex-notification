@@ -108,3 +108,14 @@ def test_message_id_hash_is_sha256_hex():
 
 
 # EOF
+
+
+def test_cursor_alone_marks_read_when_seen_is_not_required():
+    # Arrange: a PEEK-only reader never sets \Seen; its cursor records the read
+    candidates = [item(2, flags=()), item(3)]
+    # Act
+    eligible, _ = plan_archive(
+        candidates, cursor_uid=8, before_uid=100, require_seen=False
+    )
+    # Assert
+    assert [c.uid for c in eligible] == [2, 3]

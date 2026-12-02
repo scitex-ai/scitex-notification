@@ -42,7 +42,7 @@ class ArchiveCandidate:
         return flag.lower() in {f.lower() for f in self.flags}
 
 
-def _skip_reason(item, cursor_uid, before_uid, before_date, include):
+def _skip_reason(item, cursor_uid, before_uid, before_date, include, require_seen):
     if item.uid > cursor_uid:
         return "unreported"
     if before_uid is not None and item.uid >= before_uid:
@@ -53,7 +53,7 @@ def _skip_reason(item, cursor_uid, before_uid, before_date, include):
         return "not-before-bound"
     if include is not None and not include(item.header):
         return "not-a-reported-kind"
-    if not item.has_flag(SEEN):
+    if require_seen and not item.has_flag(SEEN):
         return "unread"
     if item.has_flag(DELETED):
         return "already-deleted"
@@ -67,18 +67,23 @@ def plan_archive(
     before_uid: int | None = None,
     before_date: dt.datetime | None = None,
     include: Callable[[email.message.Message], bool] | None = None,
+    require_seen: bool = True,
 ) -> tuple[list[ArchiveCandidate], dict[str, list[int]]]:
     """Split candidates into (eligible, skipped UIDs by reason). Pure.
 
     Eligible = reported (``uid <= cursor_uid``), before the explicit bound
     (``uid < before_uid`` and/or INTERNALDATE before ``before_date``),
-    accepted by ``include``, read (``\\Seen``) and not already ``\\Deleted``.
+    accepted by ``include``, read (``\\Seen``; skipped when ``require_seen`` is
+    False, for readers whose cursor is the record of what was read) and not
+    already ``\\Deleted``.
     Each skipped UID is recorded under its first failing reason.
     """
     eligible: list[ArchiveCandidate] = []
     skipped: dict[str, list[int]] = {}
     for item in sorted(candidates, key=lambda c: c.uid):
-        reason = _skip_reason(item, cursor_uid, before_uid, before_date, include)
+        reason = _skip_reason(
+            item, cursor_uid, before_uid, before_date, include, require_seen
+        )
         if reason is None:
             eligible.append(item)
         else:

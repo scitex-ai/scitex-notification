@@ -81,6 +81,12 @@ from ._imap_archiver import (  # noqa: E402
     check_imap_command,
     describe_plan,
 )
+from ._inbound import (  # noqa: E402
+    MessageImage,
+    RemoteImageRefused,
+    extract_message_images,
+    fetch_remote_image,
+)
 from ._inbox_watch import (  # noqa: E402
     AgentInboxWatchConfig,
     agent_inbox_cron_line,
@@ -157,6 +163,10 @@ __all__ = [
     "render_template",
     "send_with_profile",
     "validate_message",
+    "MessageImage",
+    "RemoteImageRefused",
+    "extract_message_images",
+    "fetch_remote_image",
     "reply_headers",
     "reply_subject",
     "strip_reply_prefix",

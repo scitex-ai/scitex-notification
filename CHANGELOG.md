@@ -5,7 +5,27 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
-## [0.8.0]
+## [0.8.1]
+
+### Added
+- `extract_message_images(message, fetch_remote=None)`: every image a
+  received message carries, typed by its bytes: attachments, inline parts
+  with or without `Content-Disposition`, `cid:` pictures in
+  `multipart/related` (iPhone Mail, Apple Mail, Gmail), parts mislabelled
+  `application/octet-stream`, HEIC/HEIF (converted to PNG with the new `heic`
+  extra, `pillow-heif`; kept as HEIC without it) and remote
+  `<img src="https://...">` pictures that plain text shows only as
+  "View image". Same size (15 MiB) and count (8) limits for every kind;
+  duplicates are reported once.
+- `fetch_remote_image(url, max_bytes)`: https on port 443 only, public
+  addresses only (checked before each connection and on every redirect, at
+  most 3), no cookies or credentials, 20 s timeout, size-capped, content
+  must be an allowed image. Callers decide trust first.
+- `archive_processed(..., require_seen=False)`: for readers whose cursor is
+  the record of what was read (BODY.PEEK never sets `\Seen`); the explicit
+  UID/date bound still applies.
+
+
 
 ### Added
 - Reply threading: `send_email(..., in_reply_to=, references=)` (and the
