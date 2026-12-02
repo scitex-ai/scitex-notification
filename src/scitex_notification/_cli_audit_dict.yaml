@@ -1,0 +1,19 @@
+# scitex-notification — CLI auditor owner dictionary (scitex-dev audit-cli §1d).
+#
+# Shipped IN the package. When `scitex notification ...` is mounted under
+# another CLI (the scitex umbrella), the auditor classifies the mounted tokens
+# with the OWNER's installed dictionary (`<pkg>/_cli_audit_dict.yaml`, verified
+# against RECORD), never the mounting project's. Without this file the
+# umbrella's quality audit failed on `scitex notification email` ('email' not
+# in catalog, custom dict, or Moby POS). Keep the vocabulary identical to
+# .scitex/dev/cli-audit-dict.yaml, the repo-tree layer;
+# tests/develop/test_cli_audit_dict.py enforces it.
+#
+# `email` is the noun group of outgoing/inbound mail commands; Moby POS has
+# no entry for it. `call` is a transitive verb: `scitex-notification call
+# "<message>"` phones out with the message as its object.
+nouns:
+  - email
+  - drafts
+transitive_verbs:
+  - call
