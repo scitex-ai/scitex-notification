@@ -95,7 +95,7 @@ def test_cli_list_shows_placed_drafts(env):
     variables, body, state = env
     _put(variables, body, "--draft-id", "one")
     # Act
-    result = CliRunner().invoke(cli, ["drafts", "list"], env=variables)
+    result = CliRunner().invoke(cli, ["drafts", "list", "--json"], env=variables)
     # Assert
     assert [d["draft_id"] for d in json.loads(result.output)["drafts"]] == ["one"]
 

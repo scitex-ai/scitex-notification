@@ -173,12 +173,14 @@ def put_cmd(
 
 
 @drafts_group.command("list")
-def list_cmd():
+@click.option("--json", "as_json", is_flag=True, help="Output as structured JSON")
+def list_cmd(as_json):
     """List drafts placed by this tool (X-SciTeX-Draft-Id); read-only.
 
     \b
-    Example:
+    Examples:
       scitex-notification drafts list
+      scitex-notification drafts list --json
     """
     from .._imap_drafts import DraftRefused, list_drafts
 
@@ -197,7 +199,12 @@ def list_cmd():
                 client.logout()
             except (imaplib.IMAP4.error, OSError):
                 pass
-    _emit({"success": True, "count": len(drafts), "drafts": drafts})
+    if as_json:
+        _emit({"success": True, "count": len(drafts), "drafts": drafts})
+        return
+    click.echo(f"{len(drafts)} draft(s) placed by this tool")
+    for d in drafts:
+        click.echo(f"  uid {d['uid']}  {d['draft_id']}  to {d['to']}  | {d['subject']}")
 
 
 COMMANDS = [drafts_group]

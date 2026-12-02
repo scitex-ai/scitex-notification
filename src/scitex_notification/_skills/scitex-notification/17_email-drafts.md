@@ -74,9 +74,9 @@ it and callers supply only the content:
 scitex-notification drafts put --to a@example.org --subject 'Re: hi' \
     --body-file reply.txt [--attach quote.pdf] [--in-reply-to '<id@host>'] \
     [--references '<id@host>'] [--draft-id ID] [--from-name NAME] [--dry-run]
-scitex-notification drafts list
+scitex-notification drafts list [--json]
 ```
 
-Output is JSON. Exit 2: refused (input, duplicate, folder, configuration);
+`put` prints JSON; `list` prints one line per draft, or JSON with `--json`. Exit 2: refused (input, duplicate, folder, configuration);
 exit 1: IMAP or network error. `--dry-run` builds and checks the draft
 without connecting or needing a password.
