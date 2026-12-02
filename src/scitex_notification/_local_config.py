@@ -32,6 +32,7 @@ class AgentUpdateConfig:
     send_script: Path | None = None
     event_prefix: str = "agent-update"
     dry_run: bool = True
+    smtp_profile: str | None = None
 
 
 def user_config_root() -> Path:
@@ -114,6 +115,7 @@ def load_agent_update_config(
     agent = os.environ.get(ENV_PREFIX + "AGENT") or merged.get("agent")
     host = os.environ.get(ENV_PREFIX + "HOST") or merged.get("host")
     script = os.environ.get(ENV_PREFIX + "SEND_SCRIPT") or merged.get("send_script")
+    profile = os.environ.get(ENV_PREFIX + "SMTP_PROFILE") or merged.get("smtp_profile")
     prefix = os.environ.get(ENV_PREFIX + "EVENT_PREFIX") or merged.get("event_prefix")
     refs = merged.get("refs") or []
     if isinstance(refs, str):
@@ -128,6 +130,7 @@ def load_agent_update_config(
         send_script=Path(script).expanduser() if script else None,
         event_prefix=str(prefix) if prefix else "agent-update",
         dry_run=dry_run,
+        smtp_profile=str(profile) if profile else None,
     )
 
 # EOF
