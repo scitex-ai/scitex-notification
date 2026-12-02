@@ -16,7 +16,12 @@ package hardcodes no address; every value comes from::
     SCITEX_NOTIFICATION_PROFILE_<NAME>_PASSWORD       SMTP password, or
     SCITEX_NOTIFICATION_PROFILE_<NAME>_PASSWORD_FILE  file holding it (mode 0600), or
     SCITEX_NOTIFICATION_PROFILE_<NAME>_PASSWORD_GPG   gpg ciphertext of it, decrypted
-                                                      in memory (non-interactive)
+                                                      in memory (non-interactive), or
+    SCITEX_NOTIFICATION_PROFILE_<NAME>_PASSWORD_COMMAND
+                                                      a command whose stdout is it
+                                                      (shlex-split, run without a
+                                                      shell; the plugin port a
+                                                      credential manager fills)
     SCITEX_NOTIFICATION_PROFILE_<NAME>_GNUPGHOME      gpg --homedir for that (optional)
 
 ``<NAME>`` is the profile name upper-cased with ``-`` turned into ``_``.
@@ -26,6 +31,7 @@ from __future__ import annotations
 
 import os
 import re
+import shlex
 import ssl
 import stat
 import subprocess
@@ -124,6 +130,38 @@ def _decrypt_password_gpg(path: str, homedir: Optional[str], variable: str) -> s
     return password
 
 
+def _run_password_command(command: str, variable: str) -> str:
+    """Run ``command`` (no shell) and return its stdout as the password.
+
+    This is the credential plugin port: a deployment points it at its own
+    credential manager (for example ``scitex-security credentials decrypt
+    -t smtp.gpg``) so this package never reads another package's state.
+    The command's stderr tail is kept for diagnosis; stdout never is.
+    """
+    try:
+        argv = shlex.split(command)
+    except ValueError as exc:
+        raise ProfileError(f"{variable}: cannot parse command ({exc})")
+    if not argv:
+        raise ProfileError(f"{variable}: empty command")
+    try:
+        proc = subprocess.run(
+            argv, capture_output=True, stdin=subprocess.DEVNULL, timeout=30, check=False
+        )
+    except FileNotFoundError:
+        raise ProfileError(f"{variable}: {argv[0]} is not installed")
+    except subprocess.TimeoutExpired:
+        raise ProfileError(f"{variable}: {argv[0]} timed out")
+    password = proc.stdout.decode("utf-8", "replace").rstrip("\r\n")
+    if proc.returncode != 0 or not password:
+        tail = proc.stderr.decode("utf-8", "replace").strip()[-300:]
+        raise ProfileError(
+            f"{variable}: {argv[0]} returned no password (rc={proc.returncode})"
+            + (f": {tail}" if tail else "")
+        )
+    return password
+
+
 def get_profile(name: str, environ: Optional[Mapping[str, str]] = None) -> Profile:
     """Resolve profile ``name`` from ``SCITEX_NOTIFICATION_PROFILE_<NAME>_*``.
 
@@ -157,12 +195,14 @@ def get_profile(name: str, environ: Optional[Mapping[str, str]] = None) -> Profi
         port = 0
     password, password_file = get("PASSWORD"), get("PASSWORD_FILE")
     password_gpg = get("PASSWORD_GPG")
+    password_command = get("PASSWORD_COMMAND")
     sources = [
         s
         for s, v in (
             ("PASSWORD", password),
             ("PASSWORD_FILE", password_file),
             ("PASSWORD_GPG", password_gpg),
+            ("PASSWORD_COMMAND", password_command),
         )
         if v
     ]
@@ -179,6 +219,13 @@ def get_profile(name: str, environ: Optional[Mapping[str, str]] = None) -> Profi
         try:
             password = _decrypt_password_gpg(
                 password_gpg, get("GNUPGHOME"), prefix + "PASSWORD_GPG"
+            )
+        except ProfileError as exc:
+            problems.append(str(exc))
+    elif password_command and not problems:
+        try:
+            password = _run_password_command(
+                password_command, prefix + "PASSWORD_COMMAND"
             )
         except ProfileError as exc:
             problems.append(str(exc))

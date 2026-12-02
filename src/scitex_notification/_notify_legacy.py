@@ -352,12 +352,12 @@ def notify(
         log.warning(
             f"""
         Please set environmental variables to use this function ({inspect.stack()[0][3]}):\n\n
-        $ export SCITEX_SCHOLAR_FROM_EMAIL_ADDRESS="agent@scitex.ai"
+        $ export SCITEX_SCHOLAR_FROM_EMAIL_ADDRESS="agent@example.org"
         $ export SCITEX_SCHOLAR_FROM_EMAIL_PASSWORD="YOUR_EMAIL_PASSWORD"
         $ export SCITEX_SCHOLAR_TO_EMAIL_ADDRESS="YOUR_EMAIL_ADDRESS"
 
         Or alternatively:
-        $ export SCITEX_EMAIL_AGENT="agent@scitex.ai"
+        $ export SCITEX_EMAIL_AGENT="agent@example.org"
         $ export SCITEX_EMAIL_PASSWORD="YOUR_EMAIL_PASSWORD"
         """
         )

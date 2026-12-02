@@ -1,17 +1,21 @@
 ---
 description: |
   [TOPIC] Agent Update Sender
-  [DETAILS] Send a formatted operator notice from the Python API, the CLI, or the MCP tool; dry-run first, stable event ids, fixed agent@ recipients.
+  [DETAILS] Send a formatted operator notice from the Python API, the CLI, or the MCP tool; dry-run first, stable event ids, deployment-owned routing.
 tags: [scitex-notification-agent-update-sender]
 ---
 
 # Agent update sender
 
-`scitex_notification` composes the `notice` template from simple fields and
-hands delivery to the installed operator client (`send.sh`). The client owns
-the fixed sender (`agent@scitex.ai`), recipients (`ywatanabe@scitex.ai` and
-`ywata1989@gmail.com`), signed launcher, receipts and dedupe. No credential
-is handled by this package.
+Use `scitex-notification send-agent-update --smtp-profile operator` to send
+with the package's SMTP backend. Define the named profile in the service's
+environment using the Notification profile interface. The profile owns the
+sender, recipient, and credential source. The native route uses a seven-day
+host-local dedupe window per route and event ID and returns a Message-ID.
+
+Deploy the backend under a scoped identity when agents should only request
+actions. Existing deployments can use `send_script` to delegate to their
+external launcher. Keep deployment-specific routes in private configuration.
 
 ## Local configuration
 
@@ -25,11 +29,11 @@ Defaults live in local files, not in code. Resolution order (highest first):
 ```yaml
 notification:
   agent_update:
-    agent: paper-scitex-clew
-    host: compute-02          # optional; hostname is the default
-    refs: [paper-scitex-clew] # optional
-    send_script: /path/to/send.sh  # optional; resolved under the notification root
-    event_prefix: paper-scitex-clew
+    agent: review-agent
+    host: worker-01          # optional; hostname is the default
+    refs: [review-agent] # optional
+    smtp_profile: operator      # alternatively configure send_script
+    event_prefix: review-agent
     dry_run: true             # safe default; override per call
 ```
 
@@ -43,12 +47,12 @@ import scitex_notification as stxn
 
 data = stxn.build_agent_notice(
     title="two decisions",
-    agent="paper-scitex-clew",
+    agent="review-agent",
     questions=[{"text": "Push the PR?", "options": ["yes", "wait"], "recommend": "yes"}],
     done=["101 tests passed"],
     refs=["e316b21"],
 )
-result = stxn.deliver_agent_notice(data, event_id="paper:decisions:20261130", dry_run=True)
+result = stxn.deliver_agent_notice(data, event_id="review:decisions:20261130", dry_run=True)
 # result: success, status, subject, recipients, receipt, notice_file
 ```
 
@@ -60,17 +64,17 @@ contacting SMTP. Set it False only for a genuinely new notice with a stable
 
 ```bash
 scitex-notification send-agent-update --title "paper gates green" \
-    --agent paper-scitex-clew --done "101 tests passed" \
-    --event-id paper:gates:20261130 --dry-run
+    --agent review-agent --done "101 tests passed" \
+    --event-id review:gates:20261130 --dry-run
 
 scitex-notification send-agent-update --title "two decisions" \
     --question '{"text":"PR?","options":["yes","wait"],"recommend":"yes"}' \
-    --event-id paper:decisions:20261130
+    --event-id review:decisions:20261130
 ```
 
 Options: `--title` (required), `--event-id` (required), `--agent` (default
 `SCITEX_CARDS_AGENT_ID`), `--kind`, `--question` (repeatable JSON), `--done`,
-`--running`, `--host`, `--ref`, `--send-script`, `--out`, `--dry-run`.
+`--running`, `--host`, `--ref`, `--smtp-profile`, `--send-script`, `--out`, `--dry-run`.
 
 ## MCP tool
 

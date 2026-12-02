@@ -211,3 +211,37 @@ def test_config_supplies_agent_to_the_api(tmp_path, clean_env):
     data = build_agent_notice(title="from config", done=["works"], config=config)
     # Assert
     assert data["meta"]["agent"] == "configured-agent"
+
+
+
+def test_native_smtp_profile_dry_run(clean_env, tmp_path):
+    # Arrange
+    prefix = "SCITEX_NOTIFICATION_PROFILE_NATIVE_TEST_"
+    env = {
+        "SCITEX_DIR": str(tmp_path),
+        "SCITEX_NOTIFICATION_AGENT_UPDATE_SMTP_PROFILE": "native-test",
+        prefix + "FROM": "sender@example.org",
+        prefix + "TO": "operator@example.org",
+        prefix + "SMTP_HOST": "invalid.invalid",
+    }
+    old = {name: os.environ.get(name) for name in env}
+    os.environ.update(env)
+    # Act
+    try:
+        config = load_agent_update_config(project_root=tmp_path)
+        data = build_agent_notice(title="Review", agent="worker", done=["Checked"])
+        result = deliver_agent_notice(data, event_id="review:1", config=config)
+        repeated = deliver_agent_notice(data, event_id="review:1", config=config)
+    finally:
+        for name, value in old.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+    # Assert
+    assert (
+        result["status"],
+        result["recipients"],
+        result["message_id"] == repeated["message_id"],
+        result["notice_file"],
+    ) == ("dry_run", {"operator@example.org": {"status": "dry_run"}}, True, None)

@@ -1,11 +1,31 @@
 # Reusable agent-update sender
 
-Agents send the operator status notices through the fixed `agent@scitex.ai`
-route. `scripts/send_agent_update.py` composes the notice template payload
-from simple CLI fields and delegates delivery to the installed operator
-client (`send.sh`), which owns the signed launcher, fixed recipients, format
-validation, receipts and dedupe. Nothing in this helper reads or prints
-credentials.
+Agents send operator notices through their deployment's approved route. The notice template formats CLI or Python fields. Choose a built-in SMTP profile or an external operator client for delivery.
+
+## Built-in delivery
+
+Set `notification.agent_update.smtp_profile` in the deployment configuration,
+or pass `--smtp-profile operator`. The named profile supplies the sender, fixed
+recipient, SMTP server, and credential source through the existing profile
+interface. Use a dry run to verify the route without contacting SMTP.
+
+```bash
+scitex-notification send-agent-update --smtp-profile operator \
+  --agent review-agent --title "Review complete" --done "Checks passed" \
+  --event-id review:complete:42 --dry-run
+```
+
+The native route uses the shared SMTP backend, renders both text and HTML,
+and suppresses repeats of the same route and event ID for seven days on
+the sending host. SMTP acceptance is not proof of inbox delivery. The native
+route returns the result and Message-ID. It does not produce the external
+client's receipt file. A timeout or disconnect can leave delivery uncertain.
+
+For a separate agent trust boundary, run the backend in a trusted service
+with the approved profile and credential source. An agent with direct access
+to the service environment may be able to access the same credentials.
+Use `send_script` to retain an existing external or signed launcher.
+Configure one delivery route. An explicit API or CLI route overrides config.
 
 ## Use
 
@@ -13,19 +33,19 @@ credentials.
 S=scripts/send_agent_update.py
 
 # DONE notice (kind inferred from --done)
-python $S --agent paper-scitex-clew --title 'paper gates green' \
+python $S --agent review-agent --title 'paper gates green' \
   --done '101 tests passed' --ref e316b21 \
-  --event-id paper-scitex-clew:gates:20261130
+  --event-id review-agent:gates:20261130
 
 # NEEDS-YOU notice (kind inferred from --question); --question is JSON
-python $S --agent paper-scitex-clew --title 'two decisions' \
+python $S --agent review-agent --title 'two decisions' \
   --question '{"text":"Push the PR?", "options":["yes","wait"], "recommend":"yes"}' \
   --done 'branch ready' --running 'mail watchdog on' \
-  --event-id paper-scitex-clew:decisions:20261130
+  --event-id review-agent:decisions:20261130
 
 # Validate without sending
-python $S --agent paper-scitex-clew --title 'check only' \
-  --done 'nothing sent' --event-id paper-scitex-clew:check:1 --dry-run
+python $S --agent review-agent --title 'check only' \
+  --done 'nothing sent' --event-id review-agent:check:1 --dry-run
 ```
 
 `--agent` defaults to `SCITEX_CARDS_AGENT_ID`. Use a stable `--event-id` so a
