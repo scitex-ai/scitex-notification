@@ -10,8 +10,9 @@ rules, so a message can never carry an unchecked file:
 * the type is sniffed from the bytes and must match the file extension
   (PNG, JPEG, WebP, PDF; nothing else is accepted);
 * each file is at most :data:`MAX_ATTACHMENT_BYTES` (10 MiB) and not empty;
-* the filename is sanitised to a plain ASCII basename with the canonical
-  extension of the sniffed type.
+* the filename is sanitised to a basename of letters/digits of any script
+  and ``._-`` with the canonical extension of the sniffed type (non-ASCII
+  names travel RFC 2231-encoded in the MIME headers).
 
 :func:`check_attachments` adds the per-message limits (at most
 :data:`MAX_ATTACHMENTS` files, :data:`MAX_TOTAL_ATTACHMENT_BYTES` in total)
@@ -95,19 +96,22 @@ def sniff_type(data: bytes) -> Optional[str]:
 
 
 def sanitize_filename(name: str, content_type: str) -> str:
-    """Plain ASCII basename ``[A-Za-z0-9._-]`` with the canonical extension.
+    """Safe basename of letters, digits and ``._-`` with the canonical extension.
 
-    Directory parts, control and bidi characters, quotes and spaces are
-    removed or replaced, so the name is safe in a MIME header and on any
-    file system the recipient saves to.
+    Letters and digits of any script are kept (``研究資金.pdf`` stays readable;
+    the MIME headers carry it RFC 2231-encoded). Directory parts, control and
+    bidi characters, quotes, spaces and other symbols are replaced, so the name
+    is safe in a MIME header and on any file system the recipient saves to.
     """
     base = re.split(r"[\\/]", str(name))[-1]
     stem = base.rsplit(".", 1)[0] if "." in base else base
     # Control and format characters (CR/LF, bidi overrides) become separators,
-    # so "rtl‮gnp" cannot read as a different name; other non-ASCII drops.
+    # so "rtl‮gnp" cannot read as a different name.
     stem = "".join("_" if unicodedata.category(c)[0] == "C" else c for c in stem)
-    stem = unicodedata.normalize("NFKD", stem).encode("ascii", "ignore").decode()
-    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", stem)
+    stem = unicodedata.normalize("NFKC", stem)
+    stem = "".join(
+        c if c in "._-" or unicodedata.category(c)[0] in "LN" else "_" for c in stem
+    )
     stem = re.sub(r"_{2,}", "_", stem).strip("._-")[:_NAME_STEM_MAX].strip("._-")
     return (stem or "attachment") + _CANONICAL_EXTENSION[content_type]
 

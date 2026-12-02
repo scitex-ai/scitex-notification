@@ -131,7 +131,7 @@ def test_file_over_ten_mib_is_rejected():
         ("../../etc/passwd.png", "image/png", "passwd.png"),
         ("C:\\Users\\me\\Fig 1 (final).PNG", "image/png", "Fig_1_final.png"),
         ('a"b\r\nBcc: x.jpeg', "image/jpeg", "a_b_Bcc_x.jpg"),
-        ("図1.png", "image/png", "1.png"),
+        ("図1.png", "image/png", "図1.png"),  # any script kept; headers use RFC 2231
         ("..png", "image/png", "attachment.png"),
         ("rtl\u202egnp.pdf", "application/pdf", "rtl_gnp.pdf"),
     ],
@@ -249,7 +249,7 @@ def test_images_are_embedded_inline_by_content_id():
         part["Content-ID"],
         part.get_content_disposition(),
         part.get_payload(decode=True),
-    ) == ("multipart/related", True, f"<{image.content_id}>", "inline", PNG)
+    ) == ("multipart/alternative", True, f"<{image.content_id}>", "inline", PNG)
 
 
 def test_pdf_is_an_ordinary_attachment_next_to_inline_images():
@@ -266,7 +266,7 @@ def test_pdf_is_an_ordinary_attachment_next_to_inline_images():
         pdf.get_payload(decode=True),
     ) == (
         "multipart/mixed",
-        ["multipart/related", "application/pdf"],
+        ["multipart/alternative", "application/pdf"],
         "report.pdf",
         PDF,
     )
