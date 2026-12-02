@@ -222,6 +222,7 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
                 "NEEDS-YOU / DONE / FYI update. `questions` are objects with "
                 "text, options and recommend; dry_run defaults to true, so a "
                 "real send requires dry_run=false and an explicit event_id. "
+                "`attachments` are file paths (images inline, PDFs attached). "
                 "Returns status, subject, recipients and receipt."
             ),
             inputSchema={
@@ -234,7 +235,10 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
                             "type": "object",
                             "properties": {
                                 "text": {"type": "string"},
-                                "options": {"type": "array", "items": {"type": "string"}},
+                                "options": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                },
                                 "recommend": {"type": "string"},
                             },
                             "required": ["text"],
@@ -242,7 +246,10 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
                     },
                     "done": {"type": "array", "items": {"type": "string"}},
                     "running": {"type": "array", "items": {"type": "string"}},
-                    "agent": {"type": "string", "description": "default SCITEX_CARDS_AGENT_ID"},
+                    "agent": {
+                        "type": "string",
+                        "description": "default SCITEX_CARDS_AGENT_ID",
+                    },
                     "host": {"type": "string"},
                     "refs": {"type": "array", "items": {"type": "string"}},
                     "kind": {
@@ -251,6 +258,15 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
                     },
                     "event_id": {"type": "string", "description": "stable dedupe key"},
                     "dry_run": {"type": "boolean", "default": True},
+                    "attachments": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "maxItems": 8,
+                        "description": (
+                            "file paths: PNG/JPEG/WebP shown inline, PDF "
+                            "attached; at most 8, 10 MiB each, 20 MiB total"
+                        ),
+                    },
                 },
                 "required": ["title"],
             },
@@ -264,7 +280,7 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
                 "YOU` / `■ DONE` / `■ RUNNING (no action needed)` in order, one "
                 "blank line between sections and questions; numbered questions "
                 "with one indented option per line, `   -> recommend: X` and "
-                "`   reply: \"N X\"`; bullets `  - `; a `─` rule then "
+                '`   reply: "N X"`; bullets `  - `; a `─` rule then '
                 "`agent: | host: | card/PR:`; at most 40 content lines). Returns "
                 "`violations` (empty when valid)."
             ),

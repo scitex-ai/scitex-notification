@@ -379,11 +379,13 @@ async def send_agent_update_handler(
     kind: Optional[str] = None,
     event_id: Optional[str] = None,
     dry_run: bool = True,
+    attachments: Optional[list[str]] = None,
 ) -> dict:
     """Compose an operator notice and hand it to the fixed agent route.
 
     ``dry_run`` defaults to True: an MCP client must explicitly ask for a
     real send. ``event_id`` is required for a real send (dedupe).
+    ``attachments`` are file paths (PNG/JPEG/WebP inline, PDF attached).
     """
     import os
 
@@ -414,6 +416,7 @@ async def send_agent_update_handler(
             event_id=event_id or f"dry-run:{title}",
             dry_run=bool(dry_run),
             config=config,
+            attachments=attachments,
         )
     except (ValueError, FileNotFoundError, OSError, MessageFormatError) as exc:
         return {"success": False, "error": str(exc)}

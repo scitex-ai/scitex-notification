@@ -17,10 +17,11 @@ import socket
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Mapping
+from typing import Mapping, Sequence
 
 import scitex_logging as slogging
 
+from ._attachments import check_attachments
 from ._local_config import AgentUpdateConfig, load_agent_update_config
 from ._templates import MessageFormatError, render_template
 
@@ -69,11 +70,15 @@ def write_notice(data: dict, out: Path | None = None) -> Path:
     """Write notice JSON with owner-only permissions."""
     if out is None:
         scratch = Path(os.environ.get("TMPDIR", tempfile.gettempdir()))
-        handle, name = tempfile.mkstemp(prefix="agent-update-", suffix=".json", dir=scratch)
+        handle, name = tempfile.mkstemp(
+            prefix="agent-update-", suffix=".json", dir=scratch
+        )
         os.close(handle)
         out = Path(name)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    out.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
     out.chmod(0o600)
     return out
 
@@ -98,12 +103,16 @@ def deliver_agent_notice(
     dry_run: bool | None = None,
     config: AgentUpdateConfig | None = None,
     runner=None,
+    attachments: Sequence[Path | str] | None = None,
 ) -> dict:
     """Validate with the template, then call the installed operator client.
 
     Returns a result envelope: ``success``, ``status``, ``subject``,
     ``recipients``, ``receipt``, ``notice_file`` and (on failure) ``error``.
-    ``dry_run=True`` never contacts SMTP.
+    ``dry_run=True`` never contacts SMTP. ``attachments`` (file paths:
+    PNG/JPEG/WebP images shown inline, PDFs attached) are checked here with
+    :func:`~scitex_notification.check_attachments`, then passed to the client
+    as ``--attach PATH``; the client applies its own path policy.
     """
     config = config or load_agent_update_config()
     if not event_id:
@@ -120,6 +129,9 @@ def deliver_agent_notice(
     if not client.is_file():
         raise FileNotFoundError(f"operator notification client not installed: {client}")
     effective_dry_run = config.dry_run if dry_run is None else dry_run
+    paths = [Path(p).expanduser().resolve() for p in attachments or []]
+    if paths:
+        check_attachments(paths)  # fail before the client starts
     subject, _body = render_template("notice", data)
     notice_file = write_notice(data, out)
     command = [
@@ -131,9 +143,13 @@ def deliver_agent_notice(
         "--notice-file",
         str(notice_file),
     ]
+    for path in paths:
+        command += ["--attach", str(path)]
     if effective_dry_run:
         command.append("--dry-run")
-    run = runner or (lambda argv: subprocess.run(argv, capture_output=True, text=True, check=False))
+    run = runner or (
+        lambda argv: subprocess.run(argv, capture_output=True, text=True, check=False)
+    )
     result = run(command)
     output = "\n".join(part for part in (result.stdout, result.stderr) if part.strip())
     status = _client_status(output)
@@ -174,15 +190,28 @@ def main(argv: list[str] | None = None) -> int:
         help='{"text": "...", "options": ["A", "B"], "recommend": "A"}',
     )
     parser.add_argument("--done", action="append", metavar="LINE", help="DONE bullet")
-    parser.add_argument("--running", action="append", metavar="LINE", help="RUNNING bullet")
+    parser.add_argument(
+        "--running", action="append", metavar="LINE", help="RUNNING bullet"
+    )
     parser.add_argument("--host", help="host shown in the footer (default: hostname)")
-    parser.add_argument("--ref", action="append", metavar="ID", help="card/PR id in the footer")
-    parser.add_argument("--event-id", required=True, help="stable dedupe key for this notice")
+    parser.add_argument(
+        "--ref", action="append", metavar="ID", help="card/PR id in the footer"
+    )
+    parser.add_argument(
+        "--event-id", required=True, help="stable dedupe key for this notice"
+    )
     parser.add_argument(
         "--send-script",
         type=Path,
         default=None,
         help="operator client send.sh (default: notification.agent_update config)",
+    )
+    parser.add_argument(
+        "--attach",
+        action="append",
+        type=Path,
+        metavar="PATH",
+        help="PNG/JPEG/WebP (shown inline) or PDF (attached); repeatable",
     )
     parser.add_argument("--out", type=Path, help="where to write the notice JSON")
     parser.add_argument("--config", type=Path, help="config.yaml override")
@@ -214,11 +243,13 @@ def main(argv: list[str] | None = None) -> int:
             out=args.out,
             dry_run=True if args.dry_run else None,
             config=config,
+            attachments=args.attach,
         )
     except (ValueError, FileNotFoundError, OSError, MessageFormatError) as exc:
         log.error(f"error: {exc}")
         return 2
     slogging.getPlainConsole(__name__).emit(json.dumps(result, ensure_ascii=False))
     return 0 if result["success"] else 1
+
 
 # EOF

@@ -44,6 +44,16 @@ from ._agent_notices import (  # noqa: E402
     build_agent_notice,
     deliver_agent_notice,
 )
+from ._attachments import (  # noqa: E402
+    MAX_ATTACHMENT_BYTES,
+    MAX_ATTACHMENTS,
+    MAX_TOTAL_ATTACHMENT_BYTES,
+    Attachment,
+    AttachmentError,
+    check_attachments,
+    load_attachment,
+    make_attachment,
+)
 from ._backends import NotifyLevel as _AlertLevel  # noqa: E402
 from ._backends import available_backends as _available_backends  # noqa: E402
 from ._backends import get_backend as _get_backend  # noqa: E402
@@ -92,6 +102,14 @@ try:
 except ImportError:  # pragma: no cover — only on ancient Pythons
     __version__ = "0.0.0+local"
 __all__ = [
+    "Attachment",
+    "AttachmentError",
+    "MAX_ATTACHMENTS",
+    "MAX_ATTACHMENT_BYTES",
+    "MAX_TOTAL_ATTACHMENT_BYTES",
+    "check_attachments",
+    "load_attachment",
+    "make_attachment",
     "CalendarError",
     "CalendarInputError",
     "AgentUpdateConfig",

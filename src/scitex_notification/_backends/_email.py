@@ -12,11 +12,14 @@ import re
 import smtplib
 import ssl
 from datetime import datetime
+from email.mime.application import MIMEApplication
+from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, getaddresses
-from typing import Optional
+from typing import Optional, Sequence
 
+from .._attachments import check_attachments, embed_images
 from ._types import BaseNotifyBackend, NotifyLevel, NotifyResult
 
 
@@ -40,6 +43,7 @@ def _build_message(
     message_id: Optional[str] = None,
     from_name: Optional[str] = None,
     html_body: Optional[str] = None,
+    attachments: Optional[Sequence] = None,
 ):
     """Build the plain-text message, optionally with a caller-chosen Message-ID.
 
@@ -54,6 +58,13 @@ def _build_message(
     ``html_body`` adds an HTML rendering of the same content: the message
     becomes ``multipart/alternative`` with the plain text first, so clients
     that prefer plain text (and every reply quote) still use ``body``.
+
+    ``attachments`` (paths or :class:`~scitex_notification.Attachment`) are
+    checked by :func:`~scitex_notification.check_attachments` first. Images
+    are embedded in the HTML part by ``Content-ID`` (``multipart/related``),
+    so mail apps such as iPhone Mail show them in the message; without an
+    HTML part they are sent as inline image parts. PDFs are ordinary
+    attachments (``multipart/mixed``). The plain-text part is never changed.
     """
     if message_id is not None and not _MESSAGE_ID.match(message_id):
         raise ValueError("message_id must look like <local@domain>")
@@ -61,18 +72,55 @@ def _build_message(
         raise ValueError("from_name must be a single line (no CR/LF)")
     if html_body is not None and not html_body.strip():
         raise ValueError("html_body is empty; omit it for a plain-text message")
+    checked = check_attachments(attachments) if attachments else []
+    images = [a for a in checked if a.inline]
+    files = [a for a in checked if not a.inline]
+    if html_body is not None and images:
+        html_body = embed_images(html_body, images)
     if html_body is None:
         msg = MIMEText(body)
     else:
         msg = MIMEMultipart("alternative")
         msg.attach(MIMEText(body))
         msg.attach(MIMEText(html_body, "html"))
+    if images and html_body is not None:
+        related = MIMEMultipart("related")
+        related.attach(msg)
+        for image in images:
+            related.attach(_image_part(image))
+        msg = related
+        images = []
+    if images or files:
+        mixed = MIMEMultipart("mixed")
+        mixed.attach(msg)
+        for image in images:
+            mixed.attach(_image_part(image))
+        for attachment in files:
+            mixed.attach(_file_part(attachment))
+        msg = mixed
     msg["Subject"] = subject
     msg["From"] = formataddr((from_name, from_addr)) if from_name else from_addr
     msg["To"] = to
     if message_id is not None:
         msg["Message-ID"] = message_id
     return msg
+
+
+def _image_part(attachment):
+    """Inline image part, referenced from the HTML as ``cid:<content_id>``."""
+    part = MIMEImage(attachment.data, _subtype=attachment.content_type.split("/")[1])
+    part.add_header("Content-ID", f"<{attachment.content_id}>")
+    part.add_header("Content-Disposition", "inline", filename=attachment.filename)
+    return part
+
+
+def _file_part(attachment):
+    """Ordinary attachment part (PDF)."""
+    part = MIMEApplication(
+        attachment.data, _subtype=attachment.content_type.split("/")[1]
+    )
+    part.add_header("Content-Disposition", "attachment", filename=attachment.filename)
+    return part
 
 
 def _send_email(
@@ -88,6 +136,7 @@ def _send_email(
     env_fallback: bool = True,
     ssl_context: Optional[ssl.SSLContext] = None,
     html_body: Optional[str] = None,
+    attachments: Optional[Sequence] = None,
 ) -> None:
     """Send an email via SMTP using stdlib only.
 
@@ -121,6 +170,13 @@ def _send_email(
     html_body : str, optional
         HTML rendering of ``body``; sent as a ``multipart/alternative`` part
         after the plain text. Omitted: a single text/plain message.
+    attachments : sequence, optional
+        Paths or :class:`~scitex_notification.Attachment` objects: PNG, JPEG
+        and WebP images (shown inline in the HTML part via ``Content-ID``)
+        and PDFs (attached). Checked before any SMTP traffic: at most 8
+        files, 10 MiB each, 20 MiB in total, type sniffed from the bytes
+        and matching the extension, filenames sanitised. A violation raises
+        :class:`~scitex_notification.AttachmentError`.
     env_fallback : bool
         ``False`` uses exactly the given values and never consults the env
         chains below (a profile must not borrow another identity's password);
@@ -136,7 +192,7 @@ def _send_email(
         if not from_addr or not smtp_host:
             raise ValueError("from_addr and smtp_host are required without env fallback")
         msg = _build_message(
-            to, subject, body, from_addr, message_id, from_name, html_body
+            to, subject, body, from_addr, message_id, from_name, html_body, attachments
         )
         _deliver(
             msg, to, from_addr, password, smtp_host, smtp_port or 587, ssl_context
@@ -180,7 +236,14 @@ def _send_email(
         resolved_port = int(port_str) if port_str else 587
 
     msg = _build_message(
-        to, subject, body, resolved_from, message_id, from_name, html_body
+        to,
+        subject,
+        body,
+        resolved_from,
+        message_id,
+        from_name,
+        html_body,
+        attachments,
     )
     _deliver(
         msg,
@@ -232,6 +295,7 @@ def send_email(
     from_name: Optional[str] = None,
     ssl_context: Optional[ssl.SSLContext] = None,
     html_body: Optional[str] = None,
+    attachments: Optional[Sequence] = None,
 ) -> None:
     """Send a plain-text email synchronously with explicit credentials.
 
@@ -251,6 +315,9 @@ def send_email(
     unless ``ssl_context`` is given). Pass ``html_body`` to add an HTML
     alternative of the same content (``multipart/alternative``, plain first);
     for a template, :func:`~scitex_notification.render_message_html` builds it.
+    Pass ``attachments`` (paths or :class:`~scitex_notification.Attachment`)
+    to embed images inline in the HTML part and attach PDFs; they are checked
+    before connecting (see :func:`~scitex_notification.check_attachments`).
 
     Raises any ``smtplib`` error on failure (fail-loud — no silent ``False``).
     """
@@ -266,6 +333,7 @@ def send_email(
         from_name=from_name,
         ssl_context=ssl_context,
         html_body=html_body,
+        attachments=attachments,
     )
 
 
