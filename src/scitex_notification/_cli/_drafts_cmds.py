@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""CLI: place email drafts in a mailbox's Drafts folder (never send) and list them.
+
+The mailbox identity comes from the environment only, so a launcher can pin
+it and callers can supply only the content:
+
+  SCITEX_NOTIFICATION_DRAFTS_USER       mailbox address (also the From address)
+  SCITEX_NOTIFICATION_DRAFTS_PASSWORD   read once, then removed from the environment
+  SCITEX_NOTIFICATION_DRAFTS_IMAP_HOST  IMAP server (implicit TLS)
+  SCITEX_NOTIFICATION_DRAFTS_IMAP_PORT  default 993
+  SCITEX_NOTIFICATION_DRAFTS_IMAP_TLS   "0" allowed only for a loopback host (tests)
+  SCITEX_NOTIFICATION_DRAFTS_LOG        append log (0600); default
+                                        ~/.scitex/notification/runtime/drafts/drafts-log.jsonl
+"""
+
+from __future__ import annotations
+
+import imaplib
+import json
+import os
+import sys
+from pathlib import Path
+
+import click
+
+ENV = "SCITEX_NOTIFICATION_DRAFTS_"
+MAX_BODY_BYTES = 1024 * 1024
+
+
+def _emit(payload: dict) -> None:
+    click.echo(json.dumps(payload, ensure_ascii=False, indent=2))
+
+
+def _fail(message: str, code: int = 2) -> None:
+    _emit({"success": False, "error": message})
+    sys.exit(code)
+
+
+def _identity(need_password: bool) -> dict:
+    password = os.environ.pop(ENV + "PASSWORD", None)
+    user = os.environ.get(ENV + "USER", "").strip()
+    host = os.environ.get(ENV + "IMAP_HOST", "").strip()
+    missing = [n for n, v in (("USER", user), ("IMAP_HOST", host)) if not v]
+    if need_password and not password:
+        missing.append("PASSWORD")
+    if missing:
+        _fail("not configured: " + ", ".join(ENV + n for n in missing))
+    try:
+        port = int(os.environ.get(ENV + "IMAP_PORT", "993"))
+    except ValueError:
+        _fail(ENV + "IMAP_PORT must be a number")
+    tls = os.environ.get(ENV + "IMAP_TLS", "1").strip() != "0"
+    return {"user": user, "password": password, "host": host, "port": port, "tls": tls}
+
+
+def _log_path() -> Path:
+    default = Path.home() / ".scitex/notification/runtime/drafts/drafts-log.jsonl"
+    return Path(os.environ.get(ENV + "LOG") or default)
+
+
+def _read_body(path: str) -> str:
+    raw = Path(path).read_bytes()
+    if len(raw) > MAX_BODY_BYTES:
+        _fail(f"body file exceeds {MAX_BODY_BYTES} bytes")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        _fail("body file must be UTF-8")
+
+
+def _connect(ident: dict):
+    from .._imap_drafts import connect_drafts_imap
+
+    return connect_drafts_imap(
+        ident["host"], ident["port"], ident["user"], ident["password"], tls=ident["tls"]
+    )
+
+
+@click.group("drafts")
+def drafts_group():
+    """Place reply drafts in the mailbox's Drafts folder; nothing is ever sent."""
+
+
+@drafts_group.command("put")
+@click.option(
+    "--to", "to", required=True, help="recipient address(es), comma separated"
+)
+@click.option("--subject", required=True, help="subject line")
+@click.option(
+    "--body-file",
+    required=True,
+    type=click.Path(exists=True, dir_okay=False),
+    help="UTF-8 plain-text body",
+)
+@click.option(
+    "--attach",
+    multiple=True,
+    type=click.Path(dir_okay=False),
+    help="image or PDF to attach (repeatable)",
+)
+@click.option("--in-reply-to", help="parent Message-ID <local@domain> (makes a reply)")
+@click.option(
+    "--references", multiple=True, help="parent's References IDs (repeatable)"
+)
+@click.option("--draft-id", help="stable id; a draft with the same id is refused")
+@click.option("--from-name", help="display name for the From header")
+@click.option(
+    "--dry-run", is_flag=True, help="build and check only; no IMAP connection"
+)
+def put_cmd(
+    to,
+    subject,
+    body_file,
+    attach,
+    in_reply_to,
+    references,
+    draft_id,
+    from_name,
+    dry_run,
+):
+    """Build a draft and IMAP-APPEND it to the Drafts folder with \\Draft.
+
+    \b
+    Examples:
+      scitex-notification drafts put --to a@example.org --subject 'Re: hello' \\
+          --body-file reply.txt --in-reply-to '<id@example.org>' --dry-run
+      scitex-notification drafts put --to a@example.org --subject Hi \\
+          --body-file body.txt --attach quote.pdf --draft-id triage-20261203-1
+    """
+    from .._imap_drafts import DraftRefused, build_draft, put_draft
+
+    ident = _identity(need_password=not dry_run)
+    try:
+        draft = build_draft(
+            from_addr=ident["user"],
+            to=to,
+            subject=subject,
+            body=_read_body(body_file),
+            attachments=list(attach) or None,
+            in_reply_to=in_reply_to,
+            references=list(references) or None,
+            draft_id=draft_id,
+            from_name=from_name,
+        )
+    except DraftRefused as exc:
+        _fail(str(exc))
+    summary = {
+        "draft_id": draft.draft_id,
+        "to": draft.to,
+        "subject": draft.subject,
+        "bytes": len(draft.raw),
+        "attachments": len(attach),
+        "reply": bool(in_reply_to),
+    }
+    if dry_run:
+        _emit({"success": True, "dry_run": True, **summary})
+        return
+    client = None
+    try:
+        client = _connect(ident)
+        placed = put_draft(client, draft, log_path=_log_path())
+    except (DraftRefused, PermissionError) as exc:
+        _fail(str(exc))
+    except (imaplib.IMAP4.error, OSError) as exc:
+        _fail(f"IMAP error: {type(exc).__name__}: {exc}", code=1)
+    finally:
+        if client is not None:
+            try:
+                client.logout()
+            except (imaplib.IMAP4.error, OSError):
+                pass
+    _emit({"success": True, **summary, "placed": placed.as_dict()})
+
+
+@drafts_group.command("list")
+def list_cmd():
+    """List drafts placed by this tool (X-SciTeX-Draft-Id); read-only.
+
+    \b
+    Example:
+      scitex-notification drafts list
+    """
+    from .._imap_drafts import DraftRefused, list_drafts
+
+    ident = _identity(need_password=True)
+    client = None
+    try:
+        client = _connect(ident)
+        drafts = list_drafts(client)
+    except (DraftRefused, PermissionError) as exc:
+        _fail(str(exc))
+    except (imaplib.IMAP4.error, OSError) as exc:
+        _fail(f"IMAP error: {type(exc).__name__}: {exc}", code=1)
+    finally:
+        if client is not None:
+            try:
+                client.logout()
+            except (imaplib.IMAP4.error, OSError):
+                pass
+    _emit({"success": True, "count": len(drafts), "drafts": drafts})
+
+
+COMMANDS = [drafts_group]
+
+# EOF

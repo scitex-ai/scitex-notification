@@ -81,6 +81,16 @@ from ._imap_archiver import (  # noqa: E402
     check_imap_command,
     describe_plan,
 )
+from ._imap_drafts import (  # noqa: E402
+    DRAFT_ID_HEADER,
+    Draft,
+    DraftRefused,
+    PlacedDraft,
+    build_draft,
+    connect_drafts_imap,
+    list_drafts,
+    put_draft,
+)
 from ._inbound import (  # noqa: E402
     MessageImage,
     RemoteImageRefused,
@@ -140,6 +150,14 @@ __all__ = [
     "archive_processed",
     "check_imap_command",
     "describe_plan",
+    "DRAFT_ID_HEADER",
+    "Draft",
+    "DraftRefused",
+    "PlacedDraft",
+    "build_draft",
+    "connect_drafts_imap",
+    "list_drafts",
+    "put_draft",
     "add_milestone",
     "authorize_calendar",
     "agent_inbox_cron_line",

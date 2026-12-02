@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""IMAP command guard: read-only by default, a narrow archive allowance on request."""
+"""IMAP command guard: read-only by default; narrow archive or draft allowances on request."""
 
 from __future__ import annotations
 
@@ -31,6 +31,8 @@ _ARCHIVE_UID = frozenset({"MOVE", "COPY", "STORE", "EXPUNGE"})
 # RFC822.HEADER and FLAGS do not.
 _SEEN_SETTING_FETCH = re.compile(r"BODY\[|\bRFC822(\.TEXT)?(?=[\s)]|$)")
 MAX_RANGE = 10000
+# Flags a draft may carry on APPEND: \Draft is required, \Seen optional.
+_DRAFT_FLAGS = frozenset({"\\DRAFT", "\\SEEN"})
 
 
 def uid_set(text) -> set[int]:
@@ -81,11 +83,24 @@ def _check_archive_uid(sub: str, args, approved_uids, destination) -> None:
         raise PermissionError("UID EXPUNGE takes one UID set")
 
 
+def _check_append(args, append_to) -> None:
+    """APPEND only into ``append_to`` (the Drafts folder), flagged ``\\Draft``."""
+    if append_to is None:
+        raise PermissionError("refusing IMAP APPEND")
+    mailbox, flags = (list(args) + [None, None])[:2]
+    if mailbox is None or unquote(mailbox) != append_to:
+        raise PermissionError("refusing APPEND to anything but the Drafts folder")
+    words = {w.upper() for w in str(flags or "").strip("()").split()}
+    if "\\DRAFT" not in words or not words <= _DRAFT_FLAGS:
+        raise PermissionError("APPEND must carry the \\Draft flag (and at most \\Seen)")
+
+
 def check_imap_command(
     name: str,
     *args,
     approved_uids: Iterable[int] = (),
     destination: str | None = None,
+    append_to: str | None = None,
 ) -> None:
     """Raise PermissionError unless the command is allowed.
 
@@ -95,6 +110,10 @@ def check_imap_command(
     also allows SELECT and UID MOVE / COPY / STORE / EXPUNGE, for
     ``approved_uids`` only, into ``destination`` only, and STORE only as
     ``+FLAGS.SILENT (\\Deleted)``.
+
+    With ``append_to`` (an approved draft placement) it also allows APPEND,
+    into that one folder only and flagged ``\\Draft`` (``\\Seen`` optional).
+    Nothing else is opened by it: no SELECT, STORE, COPY, MOVE or EXPUNGE.
     """
     # Newer imaplib passes arguments as already-quoted bytes; judge them as text.
     args = tuple(
@@ -103,6 +122,9 @@ def check_imap_command(
     name = str(name).upper()
     archive = destination is not None
     if name == "SELECT" and archive:
+        return
+    if name == "APPEND":
+        _check_append(args, append_to)
         return
     if name not in _READ_ONLY_VERBS:
         raise PermissionError(f"refusing IMAP {name}")
@@ -122,10 +144,19 @@ class _GuardMixin:
 
     Read-only until :meth:`approve_archive` names the UIDs and the Trash
     folder of an applied archive; :meth:`revoke_archive` closes it again.
+    :meth:`approve_draft_append` opens exactly one APPEND into the Drafts
+    folder; that APPEND spends the allowance, whatever its outcome.
     """
 
     _approved_uids: frozenset[int] = frozenset()
     _destination: str | None = None
+    _append_to: str | None = None
+
+    def approve_draft_append(self, drafts_mailbox: str) -> None:
+        self._append_to = unquote(drafts_mailbox)
+
+    def revoke_draft_append(self) -> None:
+        self._append_to = None
 
     def approve_archive(self, uids: Iterable[int], destination: str) -> None:
         self._approved_uids = frozenset(int(u) for u in uids)
@@ -140,12 +171,22 @@ class _GuardMixin:
         return self._destination is not None
 
     def _simple_command(self, name, *args):
-        check_imap_command(
-            name,
-            *args,
-            approved_uids=self._approved_uids,
-            destination=self._destination,
-        )
+        append_to = self._append_to
+        if str(name).upper() == "APPEND":
+            self._append_to = None  # one APPEND per approval
+        try:
+            check_imap_command(
+                name,
+                *args,
+                approved_uids=self._approved_uids,
+                destination=self._destination,
+                append_to=append_to,
+            )
+        except PermissionError:
+            # imaplib.append() stores the message in self.literal before it
+            # gets here; drop it, or the next command would carry it.
+            self.literal = None
+            raise
         return super()._simple_command(name, *args)
 
 

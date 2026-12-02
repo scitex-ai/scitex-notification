@@ -40,6 +40,7 @@ Multi-backend alerting with automatic fallback. One `alert()` covers local and r
 * [14_imap-archive](14_imap-archive.md) — opt-in move of reported, read mail to the server's `\Trash`; read-only IMAP guard, MOVE or UIDPLUS, dry run, 0600 log
 * [15_reply-threading](15_reply-threading.md) — In-Reply-To / References on `send_email`, `reply_subject`, notice reply subjects (`reply=True`)
 * [16_inbound-images](16_inbound-images.md) — every image in received mail: attachments, inline/cid, octet-stream, HEIC→PNG, remote https (guarded fetch)
+* [17_email-drafts](17_email-drafts.md) — place drafts in a mailbox's `\Drafts` folder (one guarded IMAP APPEND, `\Draft` flag); never sends; `drafts put|list` CLI
 
 ### Environment
 * [20_env-vars](20_env-vars.md) — `SCITEX_NOTIFICATION_*` env vars
@@ -77,6 +78,8 @@ scitex-notification send-sms "Build complete"
 scitex-notification list-backends     # List available backends
 scitex-notification show-config       # Show configuration
 scitex-notification mcp start         # Start MCP stdio server
+scitex-notification drafts put --to a@example.org --subject "Re: hi" --body-file r.txt  # place a draft; never sends
+scitex-notification drafts list       # drafts this tool placed (read-only)
 scitex-notification skills list       # Bundled agent-facing skills
 scitex-notification docs list         # Package documentation
 ```
