@@ -389,3 +389,70 @@ def test_profile_rejects_a_directory_as_attachment(tmp_path):
         send_with_profile(
             _profile(1), "Report", "See attachment.", attachment_paths=[tmp_path]
         )
+
+
+def _command_environ(command):
+    environ = {k: v for k, v in ENV.items() if k != P + "PASSWORD"}
+    environ[P + "PASSWORD_COMMAND"] = command
+    return environ
+
+
+def test_password_command_stdout_is_the_password(tmp_path):
+    # Arrange
+    import sys
+
+    script = tmp_path / "issuer.py"
+    script.write_text("import sys; sys.stdout.write('from-command\\n')\n")
+    environ = _command_environ(f"{sys.executable} -I {script}")
+    # Act
+    profile = get_profile("ops", environ)
+    # Assert
+    assert profile.password == "from-command"
+
+
+def test_password_command_runs_without_a_shell(tmp_path):
+    # Arrange
+    import sys
+
+    marker = tmp_path / "injected"
+    script = tmp_path / "issuer.py"
+    script.write_text("import sys; sys.stdout.write(sys.argv[1])\n")
+    environ = _command_environ(f"{sys.executable} -I {script} 'x;touch {marker}'")
+    # Act
+    profile = get_profile("ops", environ)
+    # Assert
+    assert profile.password == f"x;touch {marker}"
+    assert not marker.exists()
+
+
+def test_password_command_failure_names_the_variable_not_stdout(tmp_path):
+    # Arrange
+    import sys
+
+    script = tmp_path / "issuer.py"
+    script.write_text(
+        "import sys; sys.stdout.write('leaked-secret'); "
+        "sys.stderr.write('store locked'); sys.exit(3)\n"
+    )
+    # Act
+    message = _problem(_command_environ(f"{sys.executable} -I {script}"))
+    # Assert
+    assert P + "PASSWORD_COMMAND" in message
+    assert "rc=3" in message and "store locked" in message
+    assert "leaked-secret" not in message
+
+
+def test_password_command_missing_binary_is_a_profile_error():
+    # Act
+    message = _problem(_command_environ("/nonexistent/credential-issuer get x"))
+    # Assert
+    assert P + "PASSWORD_COMMAND" in message and "not installed" in message
+
+
+def test_password_and_password_command_are_exclusive():
+    # Arrange
+    environ = {**ENV, P + "PASSWORD_COMMAND": "issuer get x"}
+    # Act
+    message = _problem(environ)
+    # Assert
+    assert "set only one of" in message
