@@ -108,6 +108,7 @@ def archive_processed(
     apply: bool = False,
     log_path: Path | None = None,
     mailbox: str = "INBOX",
+    require_seen: bool = True,
 ) -> ArchivePlan:
     """Plan (and with ``apply=True`` perform) the archive on a logged-in client.
 
@@ -116,7 +117,10 @@ def archive_processed(
     server's UIDVALIDITY differs the cursor no longer names the same
     messages, so the run is refused. At least one of ``before_uid`` /
     ``before_date`` is required. A dry run opens the mailbox with EXAMINE
-    and changes nothing; an applied run needs ``log_path``. Close the
+    and changes nothing; an applied run needs ``log_path``. With
+    ``require_seen=False`` the cursor alone records what was read (a reader
+    that fetches with BODY.PEEK never sets ``\\Seen``); the explicit bound
+    still applies. Close the
     session with LOGOUT, never CLOSE (the guard refuses CLOSE).
     """
     if not is_guarded(client):
@@ -146,6 +150,7 @@ def archive_processed(
             before_uid=before_uid,
             before_date=before_date,
             include=include,
+            require_seen=require_seen,
         )
         if apply and plan.eligible:
             _apply(client, plan, log_path)

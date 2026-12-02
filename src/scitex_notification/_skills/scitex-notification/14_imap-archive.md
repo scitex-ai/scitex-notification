@@ -34,7 +34,7 @@ client.logout()                 # never CLOSE: it expunges
 
 A message is eligible only when its UID is at or below `cursor_uid`, it is
 before the explicit bound, `include(header)` accepts it, it is read
-(`\Seen`), and it is not already `\Deleted`. `plan.skipped` names every
+(`\Seen`; pass `require_seen=False` when the reader's cursor is the record of what was read, as with a BODY.PEEK reader), and it is not already `\Deleted`. `plan.skipped` names every
 other message under its first failing reason (`unreported`, `unread`,
 `not-before-bound`, `not-a-reported-kind`, `already-deleted`).
 
