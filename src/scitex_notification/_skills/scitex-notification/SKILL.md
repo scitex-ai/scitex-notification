@@ -41,6 +41,7 @@ Multi-backend alerting with automatic fallback. One `alert()` covers local and r
 * [15_reply-threading](15_reply-threading.md) — In-Reply-To / References on `send_email`, `reply_subject`, notice reply subjects (`reply=True`)
 * [16_inbound-images](16_inbound-images.md) — every image in received mail: attachments, inline/cid, octet-stream, HEIC→PNG, remote https (guarded fetch)
 * [17_email-drafts](17_email-drafts.md) — place drafts in a mailbox's `\Drafts` folder (one guarded IMAP APPEND, `\Draft` flag); never sends; `drafts put|list` CLI
+* [18_mailbox-reader](18_mailbox-reader.md) — read every folder read-only (EXAMINE, BODY.PEEK): search, bodies, attachments, check-sent; `email read|search|…`
 
 ### Environment
 * [20_env-vars](20_env-vars.md) — `SCITEX_NOTIFICATION_*` env vars

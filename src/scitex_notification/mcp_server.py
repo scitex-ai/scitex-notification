@@ -66,6 +66,7 @@ class NotifyServer:
             skills_list_handler,
             validate_message_handler,
         )
+        from ._mcp.mail_handlers import MAIL_TOOL_OPERATIONS, mail_tool_handler
         from ._mcp.tool_schemas import get_tool_schemas
 
         @self.server.list_tools()
@@ -96,6 +97,8 @@ class NotifyServer:
                 return await validate_message_handler(**arguments)
             elif name == "notification_send_agent_update":
                 return await send_agent_update_handler(**arguments)
+            elif name in MAIL_TOOL_OPERATIONS:
+                return await mail_tool_handler(name, arguments)
             else:
                 raise ValueError(f"Unknown tool: {name}")
 

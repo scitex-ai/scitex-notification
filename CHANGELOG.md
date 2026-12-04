@@ -5,6 +5,27 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.10.0]
+
+### Added
+- Mailbox reader, strictly read-only, across every folder (INBOX,
+  subfolders, Sent, Drafts, Trash): `email list-folders`, `email search`
+  (date window, From / To+Cc / Subject contains, declared attachments),
+  `email read` (decoded body: text/plain preferred, else HTML to text;
+  ISO-2022-JP including NEC/IBM extension characters, Shift_JIS/CP932,
+  UTF-8, base64/QP; RFC 2047 / RFC 2231 filenames), `email
+  save-attachments` (0700 dir / 0600 files under
+  `~/.scitex/notification/runtime/mail-attachments/<hash>/`, sanitised
+  names, `O_EXCL|O_NOFOLLOW`), `email check-sent` (sent / still-in-drafts /
+  not-found) and `email list-drafts`. The same operations are available as
+  `notification_email_*` MCP tools and from `scitex_notification._mail_reader`.
+- `ReadOnlyIMAP4_SSL`: the guard with its archive and APPEND allowances
+  sealed. Every read compares `\Seen` before and after.
+- Accounts under `notification.mail_reader` in config.yaml or
+  `SCITEX_NOTIFICATION_MAIL_*`. The password comes from the environment
+  (removed after it is read) or a `password_command`, whose output is
+  never echoed.
+
 ## [0.9.0]
 
 ### Added

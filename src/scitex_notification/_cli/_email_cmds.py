@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI: read-only agent-inbox checks and cron generation."""
+"""CLI: read-only agent-inbox checks, cron generation and mailbox reading."""
 
 from __future__ import annotations
 
@@ -78,6 +78,10 @@ def show_cron_cmd(agent, minutes, command, as_json):
     else:
         click.echo(line)
 
+
+from ._mail_cmds import register as _register_mail_commands  # noqa: E402
+
+_register_mail_commands(email_group)
 
 COMMANDS = [email_group]
 

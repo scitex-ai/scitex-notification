@@ -14,6 +14,8 @@ try:
 except ImportError:
     types = None  # type: ignore[no-redef]
 
+from .mail_tool_schemas import mail_tool_schemas as _mail_tool_schemas
+
 __all__ = ["get_tool_schemas"]
 
 
@@ -298,7 +300,7 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
                 "required": ["subject", "body"],
             },
         ),
-    ]
+    ] + _mail_tool_schemas(types)
 
 
 # EOF
