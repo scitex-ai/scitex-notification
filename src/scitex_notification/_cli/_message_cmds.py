@@ -15,6 +15,8 @@ from pathlib import Path
 
 import click
 
+from .._notice import NOTICE_KINDS
+
 
 def _emit(payload: dict) -> None:
     click.echo(json.dumps(payload, ensure_ascii=False))
@@ -203,7 +205,7 @@ def send_email_cmd(
 @click.option("--agent", help="agent name (default: SCITEX_CARDS_AGENT_ID)")
 @click.option(
     "--kind",
-    type=click.Choice(("NEEDS-YOU", "DONE", "STOPPED", "FYI")),
+    type=click.Choice(NOTICE_KINDS),
     help="notice kind (default: inferred from questions/done)",
 )
 @click.option(

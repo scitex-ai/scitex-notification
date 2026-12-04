@@ -19,7 +19,7 @@ structure (:func:`render_message_html`).
 
 Built-in template ``notice`` — a short notice a person can act on at a glance::
 
-    Subject: [SciTeX][<agent>] <KIND>: <title>      KIND: NEEDS-YOU|DONE|STOPPED|FYI
+    Subject: [SciTeX][<agent>] <KIND>: <title>      KIND: one of NOTICE_KINDS
 
     ■ NEEDS YOU
     1. <question, one line>
@@ -40,9 +40,23 @@ Built-in template ``notice`` — a short notice a person can act on at a glance:
     ────────────────────────────────────────
     agent: <name> | host: <host> | card/PR: <ids>
 
+KIND (``NOTICE_KINDS``, most urgent first, so a subject line can be triaged
+at a glance):
+
+* ``NEEDS-YOU`` — a decision; the body has a NEEDS YOU section of numbered
+  questions (the only KIND that may carry one).
+* ``AWAITING-OPERATOR`` — the agent finished its part and is blocked on an
+  operator action (send a prepared email, sign, review); no question.
+* ``STOPPED`` — the agent stopped (blocked, idle, session end).
+* ``AWAITING-CLIENT`` — blocked on a reply from an external party (client,
+  institution); no operator action needed.
+* ``DONE`` — finished work, for the record.
+* ``FYI`` — information only.
+
 Sections appear in that order and empty ones are omitted. A blank line
 separates sections, questions and the footer rule; nothing else is blank.
 """
+
 from __future__ import annotations
 
 from ._notice import (
@@ -82,8 +96,6 @@ __all__ = [
     "validate_message",
 ]
 
-register_template(
-    "notice", _render_notice, _validate_notice, html=_notice_html
-)
+register_template("notice", _render_notice, _validate_notice, html=_notice_html)
 
 # EOF

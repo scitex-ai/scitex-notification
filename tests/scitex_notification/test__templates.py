@@ -109,6 +109,65 @@ def test_render_notice_omits_empty_sections():
     )
 
 
+@pytest.mark.parametrize("kind", ["AWAITING-OPERATOR", "AWAITING-CLIENT"])
+def test_render_notice_accepts_awaiting_kinds(kind):
+    # Arrange
+    data = {
+        "kind": kind.lower(),
+        "title": "client reply drafted",
+        "done": ["draft saved in Drafts"],
+        "meta": {"agent": "a", "host": "h"},
+    }
+    # Act
+    subject, body = render_template("notice", data)
+    # Assert
+    assert (subject, validate_message("notice", subject, body, agent="a")) == (
+        f"[SciTeX][a] {kind}: client reply drafted",
+        None,
+    )
+
+
+@pytest.mark.parametrize("kind", ["AWAITING-OPERATOR", "AWAITING-CLIENT"])
+def test_validate_notice_accepts_awaiting_kinds_in_subject_and_reply(kind):
+    # Arrange
+    subject = f"[SciTeX][worker-1] {kind}: waiting"
+    body = "■ DONE\n  - b\n" + FOOTER
+    # Act
+    results = (
+        validate_message("notice", subject, body),
+        validate_message("notice", "Re: " + subject, body, reply=True),
+    )
+    # Assert
+    assert results == (None, None)
+
+
+@pytest.mark.parametrize("kind", ["AWAITING-OPERATOR", "AWAITING-CLIENT"])
+def test_awaiting_kinds_may_not_carry_needs_you_questions(kind):
+    # Arrange
+    subject = SUBJECT.replace("NEEDS-YOU", kind)
+    # Act
+    joined = _violations(subject, BODY)
+    # Assert
+    assert "requires the subject KIND NEEDS-YOU" in joined
+
+
+def test_notice_kinds_are_ordered_most_urgent_first():
+    # Arrange
+    from scitex_notification._templates import NOTICE_KINDS
+
+    # Act
+    kinds = NOTICE_KINDS
+    # Assert
+    assert kinds == (
+        "NEEDS-YOU",
+        "AWAITING-OPERATOR",
+        "STOPPED",
+        "AWAITING-CLIENT",
+        "DONE",
+        "FYI",
+    )
+
+
 def test_render_notice_reports_all_data_problems_at_once():
     # Arrange
     data = {"kind": "LATER", "questions": [{"text": "x", "options": ["only"]}]}

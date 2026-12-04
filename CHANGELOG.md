@@ -5,6 +5,21 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.1]
+
+### Added
+- Notice KINDs `AWAITING-OPERATOR` (the agent's part is done; blocked on an
+  operator action such as sending a prepared email, signing or reviewing; no
+  question) and `AWAITING-CLIENT` (blocked on an external party's reply; no
+  operator action). `NEEDS-YOU` stays the only KIND for decisions with
+  numbered questions. Accepted by `render_template`/`validate_message`
+  (including `reply=True` subjects), `send-agent-update --kind`, the
+  standalone `send_agent_update.py --kind` and the
+  `notification_send_agent_update` MCP `kind` enum.
+- `NOTICE_KINDS` is ordered most urgent first (NEEDS-YOU, AWAITING-OPERATOR,
+  STOPPED, AWAITING-CLIENT, DONE, FYI) and is now the single source for the
+  CLI choices and the MCP enum.
+
 ## [0.9.0]
 
 ### Added

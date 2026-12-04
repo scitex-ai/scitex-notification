@@ -50,7 +50,9 @@ def _client_result(argv):
 
 def _fake_client(tmp_path: Path, payload: dict | None = None) -> Path:
     client = tmp_path / "send.sh"
-    body = json.dumps(payload or {"status": "dry_run", "recipients": {}, "receipt": None})
+    body = json.dumps(
+        payload or {"status": "dry_run", "recipients": {}, "receipt": None}
+    )
     client.write_text(f"#!/bin/sh\nprintf '%s\\n' '{body}'\n")
     client.chmod(0o700)
     return client
@@ -67,6 +69,25 @@ def test_build_agent_notice_infers_kind():
     )
     # Assert
     assert kinds == ("NEEDS-YOU", "DONE", "FYI")
+
+
+@pytest.mark.parametrize("kind", ["AWAITING-OPERATOR", "AWAITING-CLIENT"])
+def test_deliver_accepts_awaiting_kind(tmp_path, kind):
+    # Arrange
+    SEEN.clear()
+    client = _fake_client(tmp_path)
+    data = build_agent_notice(title="wait", agent="w1", done=["draft ready"], kind=kind)
+    # Act
+    result = deliver_agent_notice(
+        data,
+        event_id="agent:wait:1",
+        send_script=client,
+        out=tmp_path / "n.json",
+        dry_run=True,
+        runner=_client_result,
+    )
+    # Assert
+    assert result["subject"] == f"[SciTeX][w1] {kind}: wait"
 
 
 def test_build_agent_notice_rejects_empty_question():
@@ -89,14 +110,27 @@ def test_deliver_passes_identity_event_and_dry_run(tmp_path):
     data = build_agent_notice(title="check", agent="w1", done=["x"])
     # Act
     deliver_agent_notice(
-        data, event_id="agent:check:1", send_script=client,
-        out=tmp_path / "n.json", dry_run=True, runner=_client_result,
+        data,
+        event_id="agent:check:1",
+        send_script=client,
+        out=tmp_path / "n.json",
+        dry_run=True,
+        runner=_client_result,
     )
     # Assert
     argv, notice = SEEN[0]
-    assert (argv[0], argv[argv.index("--agent") + 1], argv[argv.index("--event-id") + 1],
-            "--dry-run" in argv, notice["kind"]) == (
-        str(client), "w1", "agent:check:1", True, "DONE",
+    assert (
+        argv[0],
+        argv[argv.index("--agent") + 1],
+        argv[argv.index("--event-id") + 1],
+        "--dry-run" in argv,
+        notice["kind"],
+    ) == (
+        str(client),
+        "w1",
+        "agent:check:1",
+        True,
+        "DONE",
     )
 
 
@@ -105,8 +139,11 @@ def test_deliver_returns_client_status(tmp_path):
     data = build_agent_notice(title="check", agent="w1", done=["x"])
     # Act
     result = deliver_agent_notice(
-        data, event_id="agent:2", send_script=_fake_client(tmp_path),
-        dry_run=True, runner=_client_result,
+        data,
+        event_id="agent:2",
+        send_script=_fake_client(tmp_path),
+        dry_run=True,
+        runner=_client_result,
     )
     # Assert
     assert (result["success"], result["status"]) == (True, "dry_run")
@@ -132,9 +169,20 @@ def test_cli_send_agent_update_dry_run(tmp_path):
     from scitex_notification._cli._main import cli
 
     client = _fake_client(tmp_path)
-    args = ["send-agent-update", "--title", "cli check", "--agent", "w1",
-            "--done", "cli works", "--event-id", "cli:check:1",
-            "--send-script", str(client), "--dry-run"]
+    args = [
+        "send-agent-update",
+        "--title",
+        "cli check",
+        "--agent",
+        "w1",
+        "--done",
+        "cli works",
+        "--event-id",
+        "cli:check:1",
+        "--send-script",
+        str(client),
+        "--dry-run",
+    ]
     # Act
     result = CliRunner().invoke(cli, args)
     # Assert
@@ -156,9 +204,9 @@ def test_mcp_handler_defaults_to_dry_run(clean_env, tmp_path):
     client = _fake_client(tmp_path)
     os.environ["SCITEX_NOTIFICATION_AGENT_UPDATE_SEND_SCRIPT"] = str(client)
     # Act
-    result = asyncio.run(send_agent_update_handler(
-        title="mcp check", agent="w1", done=["mcp works"]
-    ))
+    result = asyncio.run(
+        send_agent_update_handler(title="mcp check", agent="w1", done=["mcp works"])
+    )
     # Assert
     assert result["status"] == "dry_run"
 
@@ -188,7 +236,11 @@ def test_local_config_precedence(tmp_path, clean_env):
     # Act
     config = load_agent_update_config(project_root=project)
     # Assert
-    assert (config.agent, config.host, config.event_prefix) == ("from-project", "user-host", "prj")
+    assert (config.agent, config.host, config.event_prefix) == (
+        "from-project",
+        "user-host",
+        "prj",
+    )
 
 
 def test_config_env_override(tmp_path, clean_env):
@@ -205,7 +257,9 @@ def test_config_env_override(tmp_path, clean_env):
 def test_config_supplies_agent_to_the_api(tmp_path, clean_env):
     # Arrange
     config_file = tmp_path / "config.yaml"
-    config_file.write_text("notification:\n  agent_update:\n    agent: configured-agent\n")
+    config_file.write_text(
+        "notification:\n  agent_update:\n    agent: configured-agent\n"
+    )
     config = load_agent_update_config(config_file)
     # Act
     data = build_agent_notice(title="from config", done=["works"], config=config)

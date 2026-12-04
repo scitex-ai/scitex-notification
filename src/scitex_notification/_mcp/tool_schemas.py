@@ -14,6 +14,8 @@ try:
 except ImportError:
     types = None  # type: ignore[no-redef]
 
+from .._notice import NOTICE_KINDS
+
 __all__ = ["get_tool_schemas"]
 
 
@@ -198,8 +200,8 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
             description=(
                 "Render structured data into an email subject and body with a "
                 "message template, validated and never sent. The built-in "
-                "`notice` template takes `kind` (NEEDS-YOU / DONE / STOPPED / "
-                "FYI), `title`, `questions` [{text, options, recommend}], "
+                "`notice` template takes `kind` (NEEDS-YOU / AWAITING-OPERATOR / "
+                "STOPPED / AWAITING-CLIENT / DONE / FYI), `title`, `questions` [{text, options, recommend}], "
                 "`done` [..], `running` [..] and `meta` {agent, host, refs}. Use "
                 "when composing a short notice a person must act on quickly. "
                 "Returns `subject`/`body`, or `violations` listing every problem."
@@ -219,7 +221,8 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
                 "Compose a scitex-notification 'notice' from simple fields and "
                 "deliver it to the operator through the fixed agent email route. "
                 "Use when an agent needs to notify the operator with a short "
-                "NEEDS-YOU / DONE / FYI update. `questions` are objects with "
+                "NEEDS-YOU / AWAITING-OPERATOR / AWAITING-CLIENT / DONE / FYI "
+                "update. `questions` are objects with "
                 "text, options and recommend; dry_run defaults to true, so a "
                 "real send requires dry_run=false and an explicit event_id. "
                 "`attachments` are file paths (images inline, PDFs attached). "
@@ -254,7 +257,13 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
                     "refs": {"type": "array", "items": {"type": "string"}},
                     "kind": {
                         "type": "string",
-                        "enum": ["NEEDS-YOU", "DONE", "STOPPED", "FYI"],
+                        "enum": list(NOTICE_KINDS),
+                        "description": (
+                            "NEEDS-YOU: decision (questions); AWAITING-OPERATOR: "
+                            "operator action needed, no question; STOPPED; "
+                            "AWAITING-CLIENT: waiting on an external reply; "
+                            "DONE; FYI"
+                        ),
                     },
                     "event_id": {"type": "string", "description": "stable dedupe key"},
                     "dry_run": {"type": "boolean", "default": True},

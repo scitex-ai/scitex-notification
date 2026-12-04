@@ -71,7 +71,7 @@ Compose an operator notice and deliver it through the fixed agent email route.
 | `done` / `running` | array of string | — | notice bullets |
 | `agent` | string | `SCITEX_CARDS_AGENT_ID` | agent identity |
 | `host` / `refs` | string / array | hostname / — | footer metadata |
-| `kind` | enum | inferred | `NEEDS-YOU`, `DONE`, `STOPPED`, `FYI` |
+| `kind` | enum | inferred | `NEEDS-YOU`, `AWAITING-OPERATOR`, `STOPPED`, `AWAITING-CLIENT`, `DONE`, `FYI` (see 09 for meanings) |
 | `event_id` | string | — | required for a real send |
 | `dry_run` | boolean | `true` | validate only; never SMTP |
 

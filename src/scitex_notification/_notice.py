@@ -17,7 +17,22 @@ from ._template_registry import MessageFormatError
 
 # ----------------------------------------------------------------- notice ---
 
-NOTICE_KINDS = ("NEEDS-YOU", "DONE", "STOPPED", "FYI")
+#: Subject KINDs, most urgent first (summaries and sorting use this order):
+#: NEEDS-YOU          a decision; the body holds numbered questions.
+#: AWAITING-OPERATOR  the agent's part is done; blocked on an operator action
+#:                    (send a prepared email, sign, review); no question.
+#: STOPPED            the agent stopped (blocked, idle, session end).
+#: AWAITING-CLIENT    blocked on an external party's reply; nothing to do.
+#: DONE               finished work, for the record.
+#: FYI                information only.
+NOTICE_KINDS = (
+    "NEEDS-YOU",
+    "AWAITING-OPERATOR",
+    "STOPPED",
+    "AWAITING-CLIENT",
+    "DONE",
+    "FYI",
+)
 NOTICE_SECTIONS = ("NEEDS YOU", "DONE", "RUNNING (no action needed)")
 #: Marker that starts every section header line: ``■ NEEDS YOU``.
 NOTICE_SECTION_MARK = "■"
