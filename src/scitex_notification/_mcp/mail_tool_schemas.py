@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from .mail_write_tool_schemas import mail_write_tool_schemas
+
 __all__ = ["mail_tool_schemas"]
 
 _READ_ONLY = (
@@ -120,7 +122,7 @@ def mail_tool_schemas(types) -> list:
             "as `email list-drafts --json`.",
             dict(_WINDOW),
         ),
-    ]
+    ] + mail_write_tool_schemas(types)
 
 
 # EOF

@@ -21,6 +21,20 @@ versions follow [Semantic Versioning](https://semver.org/).
   `notification_email_*` MCP tools and from `scitex_notification._mail_reader`.
 - `ReadOnlyIMAP4_SSL`: the guard with its archive and APPEND allowances
   sealed. Every read compares `\Seen` before and after.
+- Mailbox writer covering everything except sending and permanent deletion
+  (operator scope, 2026-12-04): `email move` (UID MOVE; UID COPY only when
+  the server lacks MOVE, reported, never `\Deleted`), `email flag
+  --set/--clear` (`\Seen`, `\Flagged`, `\Answered`, keywords), `email
+  trash` (MOVE to `\Trash`) and `email draft-create` (APPEND to `\Drafts`
+  with `\Draft`, built by `build_draft`). All are dry runs unless
+  `--apply`. MCP: `notification_email_move|trash|flag|draft_create`.
+- `WriteGuardedIMAP4_SSL` writes only inside a one-shot allowance naming
+  folder, UIDs and destination. EXPUNGE, UID EXPUNGE, CLOSE, folder
+  DELETE / RENAME / CREATE, sequence-number STORE / COPY / MOVE and any
+  `\Deleted` are always refused. Each applied write appends a 0600 audit
+  line (who, when, op, folder, uid, message-id, subject, result).
+- Attachments: ZIP, DOCX, XLSX, PPTX (ZIP container) and DOC, XLS, PPT (OLE
+  container) are accepted. The bytes must match the extension.
 - Accounts under `notification.mail_reader` in config.yaml or
   `SCITEX_NOTIFICATION_MAIL_*`. The password comes from the environment
   (removed after it is read) or a `password_command`, whose output is

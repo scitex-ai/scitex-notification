@@ -41,7 +41,8 @@ Multi-backend alerting with automatic fallback. One `alert()` covers local and r
 * [15_reply-threading](15_reply-threading.md) — In-Reply-To / References on `send_email`, `reply_subject`, notice reply subjects (`reply=True`)
 * [16_inbound-images](16_inbound-images.md) — every image in received mail: attachments, inline/cid, octet-stream, HEIC→PNG, remote https (guarded fetch)
 * [17_email-drafts](17_email-drafts.md) — place drafts in a mailbox's `\Drafts` folder (one guarded IMAP APPEND, `\Draft` flag); never sends; `drafts put|list` CLI
-* [18_mailbox-reader](18_mailbox-reader.md) — read every folder read-only (EXAMINE, BODY.PEEK): search, bodies, attachments, check-sent; `email read|search|…`
+* [18_mailbox-reader](18_mailbox-reader.md) — read all folders read-only: search, read, attachments, check-sent
+* [19_mailbox-writer](19_mailbox-writer.md) — move, flag, trash, draft-create; `--apply`; never send/expunge
 
 ### Environment
 * [20_env-vars](20_env-vars.md) — `SCITEX_NOTIFICATION_*` env vars
@@ -102,4 +103,4 @@ scitex-notification docs list         # Package documentation
 | `notification_send_agent_update` | Compose and send an operator notice (dry-run by default) |
 | `notification_skills_list` / `notification_skills_get` | List and read bundled agent-facing skills |
 
-> Note: `call()` (Twilio phone) and `sms()` (Twilio SMS) are exposed via the Python API and CLI, not as standalone MCP tools. They reach through `notify` when `backend="twilio"`.
+> `call()` and `sms()` (Twilio) are Python API and CLI only; MCP reaches them via `notify` with `backend="twilio"`.

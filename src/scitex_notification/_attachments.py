@@ -8,7 +8,8 @@ in memory) or :func:`load_attachment` (a regular file). Both enforce the same
 rules, so a message can never carry an unchecked file:
 
 * the type is sniffed from the bytes and must match the file extension
-  (PNG, JPEG, WebP, PDF; nothing else is accepted);
+  (PNG, JPEG, WebP, PDF; ZIP containers: .zip, .docx, .xlsx, .pptx; OLE
+  containers: .doc, .xls, .ppt; nothing else is accepted);
 * each file is at most :data:`MAX_ATTACHMENT_BYTES` (10 MiB) and not empty;
 * the filename is sanitised to a basename of letters/digits of any script
   and ``._-`` with the canonical extension of the sniffed type (non-ASCII
@@ -44,13 +45,27 @@ _EXTENSIONS = {
     ".jpeg": "image/jpeg",
     ".webp": "image/webp",
     ".pdf": "application/pdf",
+    ".zip": "application/zip",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".doc": "application/msword",
+    ".xls": "application/vnd.ms-excel",
+    ".ppt": "application/vnd.ms-powerpoint",
 }
 _CANONICAL_EXTENSION = {
     "image/png": ".png",
     "image/jpeg": ".jpg",
     "image/webp": ".webp",
     "application/pdf": ".pdf",
+    **{t: e for e, t in _EXTENSIONS.items() if e not in (".png", ".jpg", ".jpeg", ".webp", ".pdf")},
 }
+# Container formats: the bytes prove the container, the extension names the
+# document type inside it (a .docx is a ZIP; a .doc is an OLE compound file).
+_ZIP_MAGIC = (b"PK\x03\x04", b"PK\x05\x06")
+_OLE_MAGIC = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"
+_ZIP_TYPES = frozenset(_EXTENSIONS[e] for e in (".zip", ".docx", ".xlsx", ".pptx"))
+_OLE_TYPES = frozenset(_EXTENSIONS[e] for e in (".doc", ".xls", ".ppt"))
 INLINE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp"})
 
 
@@ -92,7 +107,20 @@ def sniff_type(data: bytes) -> Optional[str]:
         return "image/webp"
     if data.startswith(b"%PDF-"):
         return "application/pdf"
+    if data.startswith(_ZIP_MAGIC):
+        return "application/zip"
+    if data.startswith(_OLE_MAGIC):
+        return "application/x-ole-storage"
     return None
+
+
+def _matches(sniffed: Optional[str], declared: str) -> bool:
+    """Do the sniffed bytes support the type the extension declares?"""
+    if declared in _ZIP_TYPES:
+        return sniffed == "application/zip"
+    if declared in _OLE_TYPES:
+        return sniffed == "application/x-ole-storage"
+    return sniffed == declared
 
 
 def sanitize_filename(name: str, content_type: str) -> str:
@@ -152,7 +180,7 @@ def make_attachment(
             f"{label}: extension {extension or '(none)'!r} is not one of "
             f"{', '.join(sorted(_EXTENSIONS))}"
         )
-    elif data and sniffed != declared:
+    elif data and not _matches(sniffed, declared):
         violations.append(
             f"{label}: content is {sniffed or 'not a supported type'}, "
             f"but the extension says {declared}"
@@ -162,7 +190,7 @@ def make_attachment(
     if violations:
         raise AttachmentError(violations)
     return Attachment(
-        sanitize_filename(label, sniffed), sniffed, data, content_id or _content_id()
+        sanitize_filename(label, declared), declared, data, content_id or _content_id()
     )
 
 

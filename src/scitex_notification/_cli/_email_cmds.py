@@ -16,7 +16,7 @@ def _emit(payload: dict) -> None:
 
 @click.group("email")
 def email_group():
-    """Read-only email operations for agents."""
+    """Email operations for agents: read every folder; move, flag, trash and draft (dry run unless --apply). Never sends."""
 
 
 @email_group.command("check-inbox")
@@ -80,8 +80,10 @@ def show_cron_cmd(agent, minutes, command, as_json):
 
 
 from ._mail_cmds import register as _register_mail_commands  # noqa: E402
+from ._mail_write_cmds import register as _register_mail_write_commands  # noqa: E402
 
 _register_mail_commands(email_group)
+_register_mail_write_commands(email_group)
 
 COMMANDS = [email_group]
 

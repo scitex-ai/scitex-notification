@@ -19,6 +19,11 @@ MAIL_TOOL_OPERATIONS = {
     "notification_email_save_attachments": "save-attachments",
     "notification_email_check_sent": "check-sent",
     "notification_email_list_drafts": "list-drafts",
+    # Writes: dry run unless apply=true; never send, never expunge.
+    "notification_email_move": "move",
+    "notification_email_trash": "trash",
+    "notification_email_flag": "flag",
+    "notification_email_draft_create": "draft-create",
 }
 
 # MCP argument names that differ from the Python API's.

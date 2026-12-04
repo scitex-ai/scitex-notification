@@ -6,7 +6,7 @@ import asyncio
 
 import pytest
 
-from scitex_notification._mail_reader._service import OPERATIONS
+from scitex_notification._mail_reader._service import OPERATIONS, WRITE_OPERATIONS
 from scitex_notification._mcp.mail_handlers import (
     MAIL_TOOL_OPERATIONS,
     _python_kwargs,
@@ -18,7 +18,7 @@ def test_every_mail_tool_maps_to_a_service_operation():
     # Arrange
     tools = MAIL_TOOL_OPERATIONS
     # Act
-    missing = [op for op in tools.values() if op not in OPERATIONS]
+    missing = [op for op in tools.values() if op not in OPERATIONS and op not in WRITE_OPERATIONS]
     # Assert
     assert missing == []
 

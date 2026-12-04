@@ -176,8 +176,8 @@ def resolve_password(account: MailAccount, timeout: float = 40) -> str:
     return value
 
 
-def open_mail_account(account: MailAccount, timeout=30):
-    """Connect and log in read-only to ``account``; returns the client."""
+def open_mail_account(account: MailAccount, timeout=30, write: bool = False):
+    """Connect and log in to ``account`` (read-only, or write-guarded with ``write``)."""
     from ._client import connect_mail_reader
 
     password = resolve_password(account)
@@ -189,6 +189,7 @@ def open_mail_account(account: MailAccount, timeout=30):
             password,
             tls=account.tls,
             timeout=timeout,
+            write=write,
         )
     finally:
         password = None  # noqa: F841 - drop the reference promptly
