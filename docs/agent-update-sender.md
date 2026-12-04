@@ -23,6 +23,12 @@ python $S --agent paper-scitex-clew --title 'two decisions' \
   --done 'branch ready' --running 'mail watchdog on' \
   --event-id paper-scitex-clew:decisions:20261130
 
+# AWAITING-OPERATOR: your part is done, he must act (send, sign, review)
+python $S --agent paper-scitex-clew --kind AWAITING-OPERATOR \
+  --title 'reply to the client drafted in Drafts' \
+  --done 'draft saved: Re: quote request' \
+  --event-id paper-scitex-clew:awaiting-op:20261204
+
 # Validate without sending
 python $S --agent paper-scitex-clew --title 'check only' \
   --done 'nothing sent' --event-id paper-scitex-clew:check:1 --dry-run
@@ -32,6 +38,18 @@ python $S --agent paper-scitex-clew --title 'check only' \
 retry cannot send twice; the client dedupes per host. `--out PATH` keeps the
 generated notice JSON (mode 0600) for inspection. `--send-script PATH`
 overrides the installed skill client path when testing.
+
+`--kind` is inferred when omitted (questions -> NEEDS-YOU, done -> DONE,
+else FYI). Pass it to say what the operator should do, most urgent first:
+
+| KIND | Use when |
+|---|---|
+| `NEEDS-YOU` | you need a decision; give numbered `--question`s |
+| `AWAITING-OPERATOR` | you prepared something he must do (send a drafted email, sign, review); no question |
+| `STOPPED` | you stopped (blocked, idle, session end) |
+| `AWAITING-CLIENT` | you are waiting on a client or institution reply; nothing for him to do |
+| `DONE` | finished work, for the record |
+| `FYI` | information only |
 
 Questions need a `text`, two or more `options`, and a `recommend` that is one
 of the option letters or texts. The client rejects malformed notices before

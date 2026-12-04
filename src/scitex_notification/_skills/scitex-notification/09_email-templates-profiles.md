@@ -18,7 +18,7 @@ Three independent pieces that compose in `send_with_profile`:
 ## The `notice` template
 
 ```text
-Subject: [SciTeX][<agent>] <KIND>: <one line>          KIND: NEEDS-YOU | DONE | STOPPED | FYI
+Subject: [SciTeX][<agent>] <KIND>: <one line>          KIND: below
 
 ■ NEEDS YOU
 1. <question, one line>
@@ -39,6 +39,8 @@ Subject: [SciTeX][<agent>] <KIND>: <one line>          KIND: NEEDS-YOU | DONE | 
 ────────────────────────────────────────
 agent: <name> | host: <host> | card/PR: <ids>
 ```
+
+KINDs (`NOTICE_KINDS`, most urgent first): `NEEDS-YOU` a decision (numbered questions); `AWAITING-OPERATOR` operator must act (send, sign, review), no question; `STOPPED`; `AWAITING-CLIENT` waiting on an external reply, nothing to do; `DONE`; `FYI`.
 
 Rules the validator enforces (all violations are reported at once, as `MessageFormatError.violations`):
 
