@@ -1,7 +1,8 @@
 """`scitex-notification skills` — list / get / install agent-facing skills.
 
-Self-contained. No scitex-dev runtime dep — walks the package's own
-`_skills/scitex-notification/` directory directly.
+`list` and `get` walk the package's own `_skills/scitex-notification/`
+directory directly. `install` delegates to scitex-dev's one-root layout
+(`~/.scitex/skills/<pkg>/public/`) when the installed scitex-dev provides it.
 """
 
 from __future__ import annotations
@@ -22,6 +23,20 @@ def _skills_root() -> Path:
     return pkg_dir / "_skills" / PKG
 
 
+def _legacy_store() -> Path:
+    """Pre-layout store, used only when scitex-dev has no layout installer."""
+    return Path.home() / ".scitex" / "dev" / "skills"
+
+
+def _layout_installer():
+    """scitex-dev's layout installer, or None when scitex-dev predates it."""
+    try:
+        from scitex_dev.cli import install_package_skills
+    except ImportError:
+        return None
+    return install_package_skills
+
+
 def _list_skill_files(root: Path) -> list[Path]:
     """All `.md` files under `_skills/scitex-notification/` (recursive), excluding SKILL.md."""
     if not root.is_dir():
@@ -38,8 +53,8 @@ def skills_group(ctx) -> None:
     Examples:
       $ scitex-notification skills list
       $ scitex-notification skills get 01_installation
-      $ scitex-notification skills install                  # → ~/.scitex/dev/skills/scitex-notification/
-      $ scitex-notification skills install --claude-symlink # also expose to ~/.claude/skills/scitex/
+      $ scitex-notification skills install                  # → ~/.scitex/skills/notification/public/
+      $ scitex-notification skills install --dest /tmp/s    # flat copy/symlink into /tmp/s/
     """
     if ctx.invoked_subcommand is None:
         click.echo(ctx.get_help())
@@ -116,7 +131,8 @@ def skills_get(name: str, as_json: bool) -> None:
     "--dest",
     type=click.Path(),
     default=None,
-    help="Destination dir (default: ~/.scitex/dev/skills/scitex-notification/).",
+    help="Flat destination dir instead of the default "
+    "~/.scitex/skills/notification/public/ layout.",
 )
 @click.option(
     "--no-link",
@@ -127,7 +143,8 @@ def skills_get(name: str, as_json: bool) -> None:
 @click.option(
     "--claude-symlink",
     is_flag=True,
-    help="Also expose at ~/.claude/skills/scitex/ for Claude Code consumers.",
+    help="With --dest: also expose DEST at ~/.claude/skills/scitex/. "
+    "The default layout install links each skill into ~/.claude/skills/.",
 )
 @click.option("--dry-run", is_flag=True, help="Preview without copying/linking.")
 @click.option("--yes", "-y", is_flag=True, help="Skip confirmation prompt.")
@@ -138,17 +155,19 @@ def skills_install(
     dry_run: bool,
     yes: bool,
 ) -> None:
-    """Install this package's skills into a target directory.
+    """Install this package's skills.
 
     \b
-    Default: symlink the entire `_skills/scitex-notification/` dir to
-    ~/.scitex/dev/skills/scitex-notification/ so add/rename/delete in
-    source propagates immediately.
+    Default: scitex-dev's layout install into
+    ~/.scitex/skills/notification/public/, with each skill linked into
+    ~/.claude/skills/ and ~/.codex/skills/. With a scitex-dev that predates
+    the layout, falls back to the deprecated ~/.scitex/dev/skills/ store.
+    --dest symlinks (or copies) `_skills/scitex-notification/` into DEST.
 
     \b
     Example:
       $ scitex-notification skills install
-      $ scitex-notification skills install --claude-symlink
+      $ scitex-notification skills install --dry-run
       $ scitex-notification skills install --no-link --dest /tmp/scitex-notification-skills
     """
     del yes  # accepted for §2 compliance; install is non-interactive
@@ -157,9 +176,11 @@ def skills_install(
         click.echo(f"no skills directory at {src}", err=True)
         raise SystemExit(1)
 
-    base = (
-        Path(dest).expanduser() if dest else Path.home() / ".scitex" / "dev" / "skills"
-    )
+    install_layout = None if dest else _layout_installer()
+    if install_layout is not None:
+        raise SystemExit(install_layout(PKG, no_link=no_link, dry_run=dry_run))
+
+    base = Path(dest).expanduser() if dest else _legacy_store()
     target = base / PKG
 
     if dry_run:
