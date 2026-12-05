@@ -5,6 +5,35 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.3]
+
+### Added
+- Nested items in the `notice` template. A DONE or RUNNING item may carry one
+  level of sub-items. Structured data: an item is a string or a mapping
+  `{"text": ..., "sub": [...], "ordered": bool}`. Plain text: sub-items sit
+  under their item, indented four spaces, all `- ` or all `1. `, `2. ` ....
+  The HTML part renders them as a `<ul>`/`<ol>` inside the parent `<li>`.
+- A string item that starts with two spaces is a sub-item of the item before
+  it (the convention in use before this release, which rendered flat). When
+  every such line of one item is numbered `1)`/`1.` in sequence the list is
+  ordered; otherwise a leading `-`/`*`/`•` is dropped.
+- Inline code in the HTML part: text between backticks becomes a monospace
+  `<code>` element with a light background. A span of at most 32 characters
+  does not wrap; a longer one may wrap anywhere. A sub-item that is one code
+  span becomes a `<pre>` block. The plain-text part keeps the backticks.
+- The MCP tool `notification_send_agent_update` accepts the mapping form in
+  `done` and `running`.
+- Skill leaf `19_notice-sub-items.md`.
+
+### Notes
+- Line limits: an item and each of its sub-items count as one content line
+  each toward `NOTICE_MAX_LINES` (40); each line, with its indent, is at most
+  `NOTICE_MAX_LINE_CHARS` (200). Sub-items do not nest further.
+- Code text is escaped and linked by the same function as other text; no
+  notice text reaches the HTML part as markup.
+- Existing notices validate and render as before, except that a line indented
+  four spaces under an item is now a sub-item instead of a violation.
+
 ## [0.9.2]
 
 ### Added

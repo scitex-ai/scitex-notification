@@ -74,7 +74,7 @@ stxn.validate_message("notice", subject, body, agent="worker-1")  # hand-written
 data = stxn.load_message_data("notice.yaml")                     # dict, .json or .yaml
 ```
 
-HTML alternative: `stxn.render_message_html("notice", subject, body)` validates the message and returns an HTML document with the same structure (an `<h3>` per section, an ordered list of questions with their options, bullet lists, an `<hr>` before the footer). Every text is HTML-escaped; http(s) URLs and local Windows paths become links ([18_notice-file-links](18_notice-file-links.md)). Send it with `send_email(..., html_body=html)` or `send_with_profile(..., html_body=html)` (second part of `multipart/alternative`; the plain text stays first, so replies quote it).
+HTML alternative: `stxn.render_message_html("notice", subject, body)` validates and returns HTML with the same structure (an `<h3>` per section, numbered questions with options, bullet lists with [sub-items and code](19_notice-sub-items.md), an `<hr>` before the footer). Every text is HTML-escaped; http(s) URLs and local Windows paths become links ([18_notice-file-links](18_notice-file-links.md)). Send it with `send_email(..., html_body=html)` or `send_with_profile(..., html_body=html)` (second part of `multipart/alternative`; the plain text stays first, so replies quote it).
 
 Your own template: `register_template(name, render, validate, html=None, replace=False)` where `render(data) -> (subject, body)`, `validate(subject, body, **context)` raises `MessageFormatError`, and the optional `html(subject, body) -> str` renders a validated message as HTML. `render_template` always runs the validator on what it rendered. `list_templates()` lists names.
 
