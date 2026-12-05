@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# File: src/scitex_notification/_notice_html.py
+# File: src/scitex_notification/_html_part/_notice_html.py
 
 """HTML alternative of a valid ``notice``: same structure, real headings and lists."""
 
@@ -7,13 +7,8 @@ from __future__ import annotations
 
 import html as _html
 
-from ._notice import _URL, NOTICE_SECTIONS, _parse_notice
-
-
-def _inline(text: str) -> str:
-    """Escape ``text`` for HTML and link its http(s) URLs."""
-    escaped = _html.escape(text, quote=True)
-    return _URL.sub(lambda m: f'<a href="{m.group(0)}">{m.group(0)}</a>', escaped)
+from .._notice import NOTICE_SECTIONS, _parse_notice
+from ._file_links import _linkify as _inline
 
 
 def _notice_html(subject: str, body: str) -> str:

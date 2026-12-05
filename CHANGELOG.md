@@ -5,6 +5,36 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.2]
+
+### Added
+- The notice HTML part links local files and folders, so a reader opens them
+  with one click. Linked forms: a Windows path (`C:\Users\x\Downloads\dir\`,
+  `U:/home/x/a.pdf`), a UNC path (`\\server\share\dir` ->
+  `file://server/share/dir`) and a `file://` URL. The `href` is the
+  `file:///C:/...` form with spaces and non-ASCII names percent-encoded
+  (UTF-8); the link text stays the path as written. The plain-text part is
+  unchanged.
+- A bare path ends at whitespace, at `< > " ' ` | * ?`, at a full-width bracket
+  or at `、。，．；：！？`; trailing `. , ; : ! ?` and an unbalanced closing
+  `) ] }` stay outside the link. A path with spaces is written between angle
+  brackets: `<C:\My Files\a b.pdf>`.
+- `win_path_link(path) -> str`: the `file://` URL of an absolute Windows or UNC
+  path; `ValueError` for anything else.
+- Skill leaf `18_notice-file-links.md`.
+
+### Changed
+- HTML links are found in the text as written, then escaped, instead of in the
+  escaped text. An http(s) URL followed by a quote no longer takes the quote's
+  entity into its link. Relative paths, POSIX paths and other URL schemes are
+  never linked.
+
+### Notes
+- Notice validation is unchanged (one line per item, at most 200 characters).
+- Whether a mail client opens a `file:` link on click is client-dependent;
+  verify by test. Thunderbird: see Bugzilla bug 538122 (REOPENED),
+  https://bugzilla.mozilla.org/show_bug.cgi?id=538122.
+
 ## [0.9.1]
 
 ### Added
