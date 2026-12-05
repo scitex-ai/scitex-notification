@@ -100,4 +100,196 @@ def test_cli_list_shows_placed_drafts(env):
     assert [d["draft_id"] for d in json.loads(result.output)["drafts"]] == ["one"]
 
 
+def _schedule(state, at="Mon, 7 Dec 2026 08:30:00 +0900", recur="", folder="Drafts"):
+    raw = "From: o@example.org\r\nTo: bob@example.org\r\nSubject: queued\r\n"
+    raw += f"X-Send-Later-At: {at}\r\n"
+    raw += f"X-Send-Later-Recur: {recur}\r\n" if recur else ""
+    state.folders.setdefault(folder, [])
+    state.add(folder, (raw + "\r\nx\r\n").encode(), {"\\Draft"})
+
+
+def _list(variables, *extra):
+    return CliRunner().invoke(cli, ["drafts", "list", *extra], env=variables)
+
+
+def test_cli_list_marks_a_scheduled_draft_in_tokyo_time(env):
+    # Arrange
+    variables, body, state = env
+    _schedule(state, at="Sun, 6 Dec 2026 15:30:00 -0800")
+    # Act
+    result = _list(variables)
+    # Assert
+    assert "⏰ send-later 2026-12-07 08:30 JST  " in result.output
+
+
+def test_cli_list_shows_the_recurrence(env):
+    # Arrange
+    variables, body, state = env
+    _schedule(state, recur="daily / 3")
+    # Act
+    result = _list(variables)
+    # Assert
+    assert "⏰ send-later 2026-12-07 08:30 JST (recur: daily / 3)  " in result.output
+
+
+def test_cli_list_shows_an_unparseable_send_time_as_written(env):
+    # Arrange
+    variables, body, state = env
+    _schedule(state, at="next tuesday")
+    # Act
+    result = _list(variables)
+    # Assert
+    assert "⏰ send-later UNPARSED 'next tuesday'  " in result.output
+
+
+def test_cli_list_does_not_mark_an_unscheduled_draft(env):
+    # Arrange
+    variables, body, state = env
+    _put(variables, body, "--draft-id", "one")
+    # Act
+    result = _list(variables)
+    # Assert
+    assert "send-later" not in result.output.splitlines()[3]
+
+
+def test_cli_list_scheduled_keeps_only_scheduled_drafts(env):
+    # Arrange
+    variables, body, state = env
+    _put(variables, body, "--draft-id", "one")
+    _schedule(state)
+    # Act
+    result = _list(variables, "--scheduled", "--json")
+    # Assert
+    assert [d["subject"] for d in json.loads(result.output)["drafts"]] == ["queued"]
+
+
+def test_cli_list_unscheduled_keeps_only_unscheduled_drafts(env):
+    # Arrange
+    variables, body, state = env
+    _put(variables, body, "--draft-id", "one")
+    _schedule(state)
+    # Act
+    result = _list(variables, "--unscheduled", "--json")
+    # Assert
+    assert [d["draft_id"] for d in json.loads(result.output)["drafts"]] == ["one"]
+
+
+def test_cli_list_counts_the_scheduled_drafts(env):
+    # Arrange
+    variables, body, state = env
+    _put(variables, body, "--draft-id", "one")
+    _schedule(state)
+    # Act
+    result = _list(variables, "--json")
+    # Assert
+    assert json.loads(result.output)["scheduled"] == 1
+
+
+def test_cli_list_refuses_an_unknown_time_zone(env):
+    # Arrange
+    variables, body, state = env
+    # Act
+    result = _list(variables, "--tz", "Mars/Olympus")
+    # Assert
+    assert result.exit_code == 2
+
+
+def test_cli_list_names_the_mailbox_of_a_draft_in_the_subfolder(env):
+    # Arrange
+    variables, body, state = env
+    _schedule(state, folder="Drafts/Send Later")
+    # Act
+    result = _list(variables)
+    # Assert
+    assert (
+        "  [Drafts/Send Later] uid 1  ⏰ send-later 2026-12-07 08:30 JST"
+        in result.output
+    )
+
+
+def test_cli_list_names_the_folders_it_examined(env):
+    # Arrange
+    variables, body, state = env
+    _schedule(state, folder="Drafts/Send Later")
+    # Act
+    result = _list(variables)
+    # Assert
+    assert result.output.splitlines()[1:3] == [
+        "  examined: Drafts, Drafts/Send Later",
+        "  Drafts/Send Later: subscribed, 1 message(s)",
+    ]
+
+
+def test_cli_list_says_when_there_is_no_subfolder(env):
+    # Arrange
+    variables, body, state = env
+    # Act
+    result = _list(variables)
+    # Assert
+    assert "  no 'Send Later' subfolder of Drafts on the server\n" in result.output
+
+
+def test_cli_list_json_names_the_send_later_mailbox(env):
+    # Arrange
+    variables, body, state = env
+    _schedule(state, folder="Drafts/Send Later")
+    # Act
+    result = _list(variables, "--json")
+    # Assert
+    assert json.loads(result.output)["send_later_mailbox"] == "Drafts/Send Later"
+
+
+def test_cli_list_reads_a_subfolder_named_by_option(env):
+    # Arrange
+    variables, body, state = env
+    _schedule(state, folder="Drafts/Queue")
+    # Act
+    result = _list(variables, "--send-later-folder", "Queue", "--json")
+    # Assert
+    assert json.loads(result.output)["scheduled"] == 1
+
+
+def test_cli_list_reads_a_subfolder_named_by_environment(env):
+    # Arrange
+    variables, body, state = env
+    variables["SCITEX_NOTIFICATION_DRAFTS_SEND_LATER_FOLDER"] = "Queue"
+    _schedule(state, folder="Drafts/Queue")
+    # Act
+    result = _list(variables, "--json")
+    # Assert
+    assert json.loads(result.output)["scheduled"] == 1
+
+
+def test_cli_list_fails_when_the_subfolder_cannot_be_opened(env):
+    # Arrange
+    variables, body, state = env
+    _schedule(state, folder="Drafts/Send Later")
+    state.refuse_examine.add("Drafts/Send Later")
+    # Act
+    result = _list(variables)
+    # Assert
+    assert (result.exit_code, "Drafts/Send Later" in result.output) == (2, True)
+
+
+def test_cli_list_says_when_the_subfolder_is_not_subscribed(env):
+    # Arrange
+    variables, body, state = env
+    _schedule(state, folder="Drafts/Send Later")
+    state.unsubscribed.add("Drafts/Send Later")
+    # Act
+    result = _list(variables)
+    # Assert
+    assert "Drafts/Send Later: NOT subscribed (a mail client hides it)" in result.output
+
+
+def test_cli_list_names_a_folder_of_that_name_elsewhere(env):
+    # Arrange
+    variables, body, state = env
+    state.folders["Archive/Send Later"] = []
+    # Act
+    result = _list(variables)
+    # Assert
+    assert "a folder of that name elsewhere: Archive/Send Later" in result.output
+
+
 # EOF

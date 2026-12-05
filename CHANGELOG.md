@@ -5,6 +5,39 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.6]
+
+### Added
+- `drafts list` marks drafts scheduled with the Thunderbird Send Later add-on.
+  The add-on keeps a scheduled message in the Drafts folder, where it looked
+  like any other draft (operator's request, 2026-12-06). A draft carrying
+  `X-Send-Later-At` is now listed, whether this tool placed it or not, with
+  `⏰ send-later 2026-12-07 08:30 JST` (`--tz`, default `Asia/Tokyo`) and
+  `(recur: <spec>)` from `X-Send-Later-Recur`. A send time that cannot be
+  parsed is shown as written (`UNPARSED '...'`), never dropped.
+  `--scheduled` / `--unscheduled` filter the list; `--json` entries gain
+  `send_later` (`null`, or `at` in UTC, `recur`, `raw`) and the result a
+  `scheduled` count.
+- `drafts list` also reads Send Later's subfolder of Drafts. With the add-on's
+  "Store scheduled messages in subfolder" setting the scheduled messages are
+  not in Drafts itself but in a child folder (default name `Send Later`). It
+  is found in the LIST response as the Drafts folder + the delimiter the
+  server reports + the name (`--send-later-folder`, or
+  `SCITEX_NOTIFICATION_DRAFTS_SEND_LATER_FOLDER`; `''` skips it) and examined
+  read-only. The text output names the folders examined and says when the
+  server has no such subfolder; each line starts with `[mailbox]`; `--json`
+  gains `mailboxes` and `send_later_mailbox`. A subfolder that exists but
+  cannot be opened fails with exit 2 instead of reporting no scheduled
+  drafts. For the subfolder the output also says whether it is subscribed
+  (LSUB; a mail client hides an unsubscribed folder), how many messages it
+  holds, and names any folder of that name elsewhere in the hierarchy
+  (`send_later_subscribed`, `send_later_messages`, `send_later_elsewhere`).
+  New: `scan_drafts`, `find_drafts_subfolder`, `find_same_named_mailboxes`,
+  `SEND_LATER_FOLDER`.
+- `list_drafts` entries gain `send_later`; `draft_id` is `""` for a scheduled
+  draft this tool did not place. Still read-only: one more
+  `UID SEARCH HEADER`, the same `BODY.PEEK` header fetch.
+
 ## [0.9.5]
 
 ### Fixed

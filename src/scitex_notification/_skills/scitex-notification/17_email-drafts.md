@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Email Drafts (place, never send)
-  [DETAILS] Build an RFC 5322 draft with the package MIME builder and IMAP-APPEND it to the folder the server marks \Drafts, flagged \Draft; the guarded client allows exactly that one APPEND. Read-only listing by X-SciTeX-Draft-Id; 0600 append log; `drafts put|list` CLI.
+  [DETAILS] Build an RFC 5322 draft with the package MIME builder and IMAP-APPEND it to the folder the server marks \Drafts, flagged \Draft; the guarded client allows exactly that one APPEND. Read-only listing by X-SciTeX-Draft-Id, with Send Later (X-Send-Later-At) schedules marked; 0600 append log; `drafts put|list` CLI.
 tags: [scitex-notification-email-drafts]
 ---
 
@@ -56,6 +56,22 @@ client.logout()
   0700 directory; a symlinked log is refused before the APPEND.
 - **Listing.** `list_drafts` uses EXAMINE, `UID SEARCH HEADER` and
   `BODY.PEEK` header fetches only.
+- **Send Later.** A draft the owner scheduled with the Thunderbird Send
+  Later add-on carries `X-Send-Later-At` (and `X-Send-Later-Recur` when
+  recurring). `list` includes it, placed by this tool or not, with
+  `send_later` (`at` in UTC, `recur`, `raw`) and the text marker
+  `⏰ send-later 2026-12-07 08:30 JST (recur: daily)`. An unparseable time is
+  shown as written (`UNPARSED '...'`). Such a draft is queued to be sent:
+  do not replace or re-draft it.
+- **Send Later subfolder.** The add-on can keep scheduled messages in a
+  subfolder of Drafts (default name `Send Later`). `list` finds that child
+  of the Drafts folder in the LIST response (the server's delimiter, never
+  assumed), examines it too, and names the folders it read; every entry
+  has its `mailbox`, and a UID is unique within it only. A subfolder that
+  exists but cannot be opened is an error (exit 2), not an empty list.
+  `scan_drafts(client, send_later_folder)` returns `drafts`, `mailboxes`,
+  `send_later_mailbox` and, for it, `send_later_subscribed` (LSUB),
+  `send_later_messages` and `send_later_elsewhere` (same name elsewhere).
 
 ## CLI
 
@@ -74,7 +90,8 @@ it and callers supply only the content:
 scitex-notification drafts put --to a@example.org --subject 'Re: hi' \
     --body-file reply.txt [--attach quote.pdf] [--in-reply-to '<id@host>'] \
     [--references '<id@host>'] [--draft-id ID] [--from-name NAME] [--dry-run]
-scitex-notification drafts list [--json]
+scitex-notification drafts list [--json] [--scheduled | --unscheduled] [--tz Asia/Tokyo] \
+    [--send-later-folder 'Send Later']   # or SCITEX_NOTIFICATION_DRAFTS_SEND_LATER_FOLDER
 ```
 
 `put` prints JSON; `list` prints one line per draft, or JSON with `--json`. Exit 2: refused (input, duplicate, folder, configuration);

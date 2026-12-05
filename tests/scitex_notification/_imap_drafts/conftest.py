@@ -44,6 +44,9 @@ class MailState:
     next_uid: dict[str, int] = field(default_factory=dict)
     commands: list[str] = field(default_factory=list)
     refuse_append: bool = False
+    delimiter: str = "/"
+    refuse_examine: set[str] = field(default_factory=set)
+    unsubscribed: set[str] = field(default_factory=set)
 
     def add(self, folder: str, raw: bytes, flags=()) -> int:
         uid = self.next_uid.get(folder, 1)
@@ -107,12 +110,18 @@ class _Handler(socketserver.StreamRequestHandler):
     def do_LIST(self, tag, args, state):
         for name in state.folders:
             attrs = state.attributes.get(name, "\\HasNoChildren")
-            self.send(f'* LIST ({attrs}) "/" "{name}"')
+            self.send(f'* LIST ({attrs}) "{state.delimiter}" "{name}"')
+        self.send(f"{tag} OK done")
+
+    def do_LSUB(self, tag, args, state):
+        for name in state.folders:
+            if name not in state.unsubscribed:
+                self.send(f'* LSUB () "{state.delimiter}" "{name}"')
         self.send(f"{tag} OK done")
 
     def do_EXAMINE(self, tag, args, state):
         name = _unquote(args.strip())
-        if name not in state.folders:
+        if name not in state.folders or name in state.refuse_examine:
             self.send(f"{tag} NO no such mailbox")
             return
         self.selected = name

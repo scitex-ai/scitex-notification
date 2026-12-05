@@ -19,6 +19,7 @@ from scitex_notification._imap_drafts import (
     connect_drafts_imap,
     list_drafts,
     put_draft,
+    scan_drafts,
 )
 
 READ_AND_APPEND = {
@@ -314,13 +315,216 @@ def listed(mailbox, tmp_path):
     return SimpleNamespace(drafts=drafts, commands=state.commands[before:], state=state)
 
 
-def test_list_drafts_returns_only_drafts_this_tool_placed(listed):
+def test_list_drafts_leaves_out_an_unscheduled_manual_draft(listed):
     # Arrange
     drafts = listed.drafts
     # Act
     ids = [(d["draft_id"], d["subject"]) for d in drafts]
     # Assert
     assert ids == [("a", "Re: hello"), ("b", "Second")]
+
+
+SCHEDULED = (
+    b"From: o@example.org\r\nTo: bob@example.org\r\nSubject: queued\r\n"
+    b"X-Send-Later-Uuid: 5a4b3c2d-0000-4000-8000-000000000001\r\n"
+    b"X-Send-Later-At: Mon, 7 Dec 2026 08:30:00 +0900\r\n"
+    b"X-Send-Later-Recur: daily / 3\r\n\r\nx\r\n"
+)
+
+
+@pytest.fixture
+def listed_with_scheduled(mailbox, tmp_path):
+    """Drafts: one manual, one scheduled by Send Later, one placed by this tool."""
+    host, port, state = mailbox
+    state.add(
+        "Drafts", b"From: o@example.org\r\nSubject: manual\r\n\r\nx\r\n", {"\\Draft"}
+    )
+    state.add("Drafts", SCHEDULED, {"\\Draft", "\\Seen"})
+    client = _client(host, port)
+    put_draft(client, _draft("a"), log_path=tmp_path / "log.jsonl")
+    before = len(state.commands)
+    drafts = list_drafts(client)
+    client.logout()
+    return SimpleNamespace(drafts=drafts, commands=state.commands[before:], state=state)
+
+
+def test_list_drafts_includes_a_draft_scheduled_with_send_later(listed_with_scheduled):
+    # Arrange
+    drafts = listed_with_scheduled.drafts
+    # Act
+    subjects = [d["subject"] for d in drafts]
+    # Assert
+    assert subjects == ["queued", "Re: hello"]
+
+
+def test_list_drafts_reports_the_send_later_schedule(listed_with_scheduled):
+    # Arrange
+    queued = listed_with_scheduled.drafts[0]
+    # Act
+    schedule = queued["send_later"]
+    # Assert
+    assert schedule == {
+        "at": "2026-12-06T23:30:00+00:00",
+        "recur": "daily / 3",
+        "raw": "Mon, 7 Dec 2026 08:30:00 +0900",
+    }
+
+
+def test_list_drafts_marks_an_unscheduled_draft_with_none(listed_with_scheduled):
+    # Arrange
+    placed = listed_with_scheduled.drafts[1]
+    # Act
+    schedule = placed["send_later"]
+    # Assert
+    assert schedule is None
+
+
+def test_list_drafts_with_scheduled_drafts_sends_only_read_commands(
+    listed_with_scheduled,
+):
+    # Arrange
+    verbs = {
+        " ".join(c.split(" ")[1:3]).upper() for c in listed_with_scheduled.commands
+    }
+    # Act
+    first_words = {v if v.startswith("UID ") else v.split(" ")[0] for v in verbs}
+    # Assert
+    assert first_words <= {"LIST", "EXAMINE", "UID SEARCH", "UID FETCH", "LOGOUT"}
+
+
+@pytest.fixture
+def subfolder(mailbox, tmp_path):
+    """Send Later keeps its scheduled message in the subfolder of Drafts."""
+    host, port, state = mailbox
+    state.folders["Drafts/Send Later"] = []
+    state.add("Drafts/Send Later", SCHEDULED, {"\\Draft", "\\Seen"})
+    client = _client(host, port)
+    put_draft(client, _draft("a"), log_path=tmp_path / "log.jsonl")
+    return SimpleNamespace(client=client, state=state)
+
+
+def test_list_drafts_reads_the_send_later_subfolder(subfolder):
+    # Arrange
+    client = subfolder.client
+    # Act
+    found = [(d["mailbox"], d["subject"]) for d in list_drafts(client)]
+    # Assert
+    assert found == [("Drafts", "Re: hello"), ("Drafts/Send Later", "queued")]
+
+
+def test_scan_drafts_names_the_folders_it_examined(subfolder):
+    # Arrange
+    client = subfolder.client
+    # Act
+    scan = scan_drafts(client)
+    # Assert
+    assert scan["mailboxes"] == ["Drafts", "Drafts/Send Later"]
+
+
+def test_scan_drafts_reads_the_subfolder_read_only(subfolder):
+    # Arrange
+    before = len(subfolder.state.commands)
+    # Act
+    scan_drafts(subfolder.client)
+    # Assert
+    assert set(subfolder.state.verbs()[before:]) == {
+        "LIST",
+        "LSUB",
+        "EXAMINE",
+        "UID SEARCH",
+        "UID FETCH",
+    }
+
+
+def test_scan_drafts_finds_the_subfolder_under_another_delimiter(mailbox):
+    # Arrange
+    host, port, state = mailbox
+    state.delimiter = "."
+    state.folders["Drafts.Send Later"] = []
+    state.add("Drafts.Send Later", SCHEDULED, {"\\Draft"})
+    # Act
+    scan = scan_drafts(_client(host, port))
+    # Assert
+    assert scan["send_later_mailbox"] == "Drafts.Send Later"
+
+
+def test_scan_drafts_reads_a_subfolder_of_another_name(mailbox):
+    # Arrange
+    host, port, state = mailbox
+    state.folders["Drafts/Queue"] = []
+    state.add("Drafts/Queue", SCHEDULED, {"\\Draft"})
+    # Act
+    scan = scan_drafts(_client(host, port), "Queue")
+    # Assert
+    assert [d["mailbox"] for d in scan["drafts"]] == ["Drafts/Queue"]
+
+
+def test_scan_drafts_says_when_the_server_has_no_subfolder(mailbox):
+    # Arrange
+    host, port, state = mailbox
+    # Act
+    scan = scan_drafts(_client(host, port))
+    # Assert
+    assert (scan["mailboxes"], scan["send_later_mailbox"]) == (["Drafts"], None)
+
+
+def test_scan_drafts_refuses_a_subfolder_it_cannot_open(subfolder):
+    # Arrange
+    subfolder.state.refuse_examine.add("Drafts/Send Later")
+    # Act
+    call = lambda: scan_drafts(subfolder.client)  # noqa: E731
+    # Assert
+    with pytest.raises(DraftRefused, match="Drafts/Send Later"):
+        call()
+
+
+def test_scan_drafts_reports_a_subscribed_subfolder(subfolder):
+    # Arrange
+    client = subfolder.client
+    # Act
+    scan = scan_drafts(client)
+    # Assert
+    assert scan["send_later_subscribed"] is True
+
+
+def test_scan_drafts_reports_an_unsubscribed_subfolder(subfolder):
+    # Arrange
+    subfolder.state.unsubscribed.add("Drafts/Send Later")
+    # Act
+    scan = scan_drafts(subfolder.client)
+    # Assert
+    assert scan["send_later_subscribed"] is False
+
+
+def test_scan_drafts_counts_the_messages_of_the_subfolder(subfolder):
+    # Arrange
+    subfolder.state.add("Drafts/Send Later", b"Subject: stray\r\n\r\nx\r\n")
+    # Act
+    scan = scan_drafts(subfolder.client)
+    # Assert
+    assert scan["send_later_messages"] == 2
+
+
+def test_scan_drafts_names_a_folder_of_that_name_elsewhere(mailbox):
+    # Arrange
+    host, port, state = mailbox
+    state.folders["INBOX/send later"] = []
+    # Act
+    scan = scan_drafts(_client(host, port))
+    # Assert
+    assert (scan["send_later_mailbox"], scan["send_later_elsewhere"]) == (
+        None,
+        ["INBOX/send later"],
+    )
+
+
+def test_scan_drafts_skips_the_subfolder_when_asked(subfolder):
+    # Arrange
+    client = subfolder.client
+    # Act
+    scan = scan_drafts(client, "")
+    # Assert
+    assert scan["mailboxes"] == ["Drafts"]
 
 
 def test_list_drafts_sends_only_read_commands(listed):
@@ -536,7 +740,6 @@ def test_check_accepts_quoted_mailbox_bytes():
     result = check_imap_command("APPEND", *args, append_to="Drafts")
     # Assert
     assert result is None
-
 
 
 # EOF
