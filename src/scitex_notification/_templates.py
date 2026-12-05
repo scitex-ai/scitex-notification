@@ -59,6 +59,7 @@ separates sections, questions and the footer rule; nothing else is blank.
 
 from __future__ import annotations
 
+from ._html_part import _notice_html
 from ._notice import (
     NOTICE_KINDS,
     NOTICE_MAX_LINE_CHARS,
@@ -69,7 +70,6 @@ from ._notice import (
     _render_notice,
     _validate_notice,
 )
-from ._notice_html import _notice_html
 from ._template_registry import (
     MessageFormatError,
     list_templates,

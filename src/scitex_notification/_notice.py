@@ -57,7 +57,6 @@ _OPTION = re.compile(r"^ {3}([A-Z])\) (\S.*)$")
 _RECOMMEND = re.compile(r"^ {3}-> recommend: ([A-Z])$")
 _REPLY = re.compile(r'^ {3}reply: "(\d+) ([A-Z])"$')
 _BULLET = re.compile(r"^ {2}- (\S.*)$")
-_URL = re.compile(r"https?://[^\s<>\"']+")
 # Shapes of credentials that must never be mailed (best-effort, deterministic).
 _SECRET = re.compile(
     r"(-----BEGIN [A-Z ]*PRIVATE KEY-----"
