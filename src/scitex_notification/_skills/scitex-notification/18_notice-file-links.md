@@ -121,10 +121,11 @@ the same lines. A long path that does not fit goes in as its folder.
 
 ## Mail clients
 
-`scitex-open:` in Thunderbird on Windows: the first
-click asks which application opens `scitex-open` links and offers the registered
-handler; tick the "always" box and choose "Open Link". Later clicks open
-Explorer directly. On a machine or phone without a handler the link does nothing.
+`scitex-open:` in Thunderbird on Windows: Thunderbird passes an unknown scheme
+to the application Windows has registered for it. With default settings
+(`mail.external_protocol_requires_permission` false) it does so without asking;
+otherwise it shows an "Open Link" confirmation naming the handler. On a machine
+or phone without a handler the link does nothing.
 
 `file:`: whether a click opens Explorer is client-dependent, and mail clients
 commonly refuse it. For Thunderbird see Bugzilla bug 538122 ("File links doesn't
