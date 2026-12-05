@@ -12,11 +12,17 @@ from scitex_notification import (
     validate_message,
     win_path_link,
 )
-from scitex_notification._html_part import _linkify
+from scitex_notification._html_part import _linkify, local_link_scheme
 from scitex_notification._templates import NOTICE_RULE
 
 SUBJECT = "[SciTeX][worker-1] DONE: report ready"
 FOOTER = f"\n{NOTICE_RULE}\nagent: worker-1 | host: h | card/PR: -\n"
+
+
+@pytest.fixture(autouse=True)
+def file_scheme(link_scheme):
+    """These tests describe the ``file`` form unless one selects another."""
+    link_scheme("file")
 
 
 def _body(item):
@@ -375,3 +381,151 @@ def test_html_alternative_links_a_path_in_a_question_and_its_option():
     )
     # Assert
     assert hrefs == ["file:///C:/out/%E5%A0%B1%E5%91%8A.pdf", "file:///C:/out%20dir/"]
+
+
+# --- the scitex-open scheme -------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "path, expected",
+    [
+        ("C:\\Users\\x\\Downloads\\dir\\", "scitex-open:///C:/Users/x/Downloads/dir/"),
+        ("U:/home/x/a.pdf", "scitex-open:///U:/home/x/a.pdf"),
+        (r"C:\My Files\報告.pdf", "scitex-open:///C:/My%20Files/%E5%A0%B1%E5%91%8A.pdf"),
+        (r"C:\a\50% #1?.txt", "scitex-open:///C:/a/50%25%20%231%3F.txt"),
+    ],
+)
+def test_win_path_link_builds_a_scitex_open_url(path, expected):
+    # Arrange
+    written = path
+    # Act
+    url = win_path_link(written, scheme="scitex-open")
+    # Assert
+    assert url == expected
+
+
+@pytest.mark.parametrize(
+    "path, scheme",
+    [
+        (r"\\nas01\share\dir", "scitex-open"),
+        (r"C:\a", "smb"),
+        (r"C:\a", "javascript"),
+    ],
+)
+def test_win_path_link_refuses_unc_and_unknown_schemes(path, scheme):
+    # Arrange
+    call = lambda: win_path_link(path, scheme=scheme)  # noqa: E731
+    # Act
+    expected = ValueError
+    # Assert
+    with pytest.raises(expected):
+        call()
+
+
+def test_scitex_open_is_the_default_scheme_of_a_drive_path(link_scheme):
+    # Arrange
+    link_scheme(None)
+    # Act
+    page = _linkify(r"saved to C:\Users\x\Downloads\dir\ today")
+    # Assert
+    assert (
+        '<a href="scitex-open:///C:/Users/x/Downloads/dir/">'
+        "C:\\Users\\x\\Downloads\\dir\\</a>" in page
+    )
+
+
+def test_unc_paths_and_file_urls_stay_file_links_under_scitex_open(link_scheme):
+    # Arrange
+    link_scheme("scitex-open")
+    text = r"on \\nas01\share\a.pdf, file:///C:/a/dir/ and <C:\My Files\>"
+    # Act
+    hrefs = _hrefs(_linkify(text))
+    # Assert
+    assert hrefs == [
+        "file://nas01/share/a.pdf",
+        "file:///C:/a/dir/",
+        "scitex-open:///C:/My%20Files/",
+    ]
+
+
+def test_config_file_selects_the_file_scheme(link_scheme, tmp_path):
+    # Arrange
+    link_scheme(None)
+    config = tmp_path / "scitex" / "notification" / "config.yaml"
+    config.parent.mkdir(parents=True)
+    config.write_text("notification:\n  html:\n    local_link_scheme: file\n")
+    # Act
+    hrefs = _hrefs(_linkify(r"C:\out\a.pdf"))
+    # Assert
+    assert hrefs == ["file:///C:/out/a.pdf"]
+
+
+def test_environment_overrides_the_config_file(link_scheme, tmp_path):
+    # Arrange
+    config = tmp_path / "scitex" / "notification" / "config.yaml"
+    config.parent.mkdir(parents=True)
+    config.write_text("notification:\n  html:\n    local_link_scheme: file\n")
+    link_scheme("scitex-open")
+    # Act
+    scheme = local_link_scheme()
+    # Assert
+    assert scheme == "scitex-open"
+
+
+def test_unknown_configured_scheme_is_an_error(link_scheme):
+    # Arrange
+    link_scheme("smb")
+    # Act
+    call = lambda: _linkify(r"C:\out\a.pdf")  # noqa: E731
+    # Assert
+    with pytest.raises(ValueError, match="scitex-open, file"):
+        call()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '<C:\\a\\" onmouseover="alert(1)>',
+        "<C:\\My Files\\it's \"final\" & done.pdf>",
+        "C:\\a\\b#x&y=1;z",
+        "C:\\a\\b&c;d.pdf",
+    ],
+)
+def test_scitex_open_hrefs_hold_safe_characters_only(text, link_scheme):
+    # Arrange
+    link_scheme("scitex-open")
+    safe = re.compile(r"scitex-open:///[A-Za-z]:/[A-Za-z0-9_.~/%-]*")
+    # Act
+    hrefs = _hrefs(_linkify(text))
+    # Assert
+    assert hrefs and all(safe.fullmatch(href) for href in hrefs)
+
+
+DONE_NOTICE = {
+    "kind": "DONE",
+    "title": "report ready",
+    "done": [ITEMS[0]],
+    "meta": {"agent": "worker-1", "host": "h"},
+}
+
+
+def test_plain_text_part_names_no_scheme(link_scheme):
+    # Arrange
+    link_scheme(None)
+    # Act
+    _, body = render_template("notice", DONE_NOTICE)
+    # Assert
+    assert body.startswith(f"■ DONE\n  - {ITEMS[0]}\n\n") and "scitex-open" not in body
+
+
+def test_html_alternative_uses_scitex_open_by_default(link_scheme):
+    # Arrange
+    link_scheme(None)
+    subject, body = render_template("notice", DONE_NOTICE)
+    # Act
+    page = render_message_html("notice", subject, body)
+    # Assert
+    assert _hrefs(page) == [
+        "scitex-open:///C:/Users/x/Downloads/%E5%A0%B1%E5%91%8A%E6%9B%B8/"
+        "%E4%BA%88%E7%AE%97.xlsx"
+    ]

@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Clickable links to local files and folders in notices
-  [DETAILS] Which written forms the notice HTML part turns into file:// links (Windows drive paths, UNC paths, file:// URLs), where a bare path ends, the <...> form for paths with spaces, win_path_link(path), and mail-client caveats.
+  [DETAILS] Which written forms the notice HTML part turns into links (Windows drive paths -> scitex-open:, UNC paths and file:// URLs -> file:), the scheme switch, what a scitex-open handler must do, where a bare path ends, the <...> form for paths with spaces, win_path_link(path, scheme), and mail-client caveats.
 tags: [scitex-notification-notice-file-links]
 ---
 
@@ -16,15 +16,49 @@ into a link; the plain-text part is left exactly as written.
 
 | Written in the notice | `href` in the HTML part |
 |---|---|
-| `C:\Users\x\Downloads\dir\` | `file:///C:/Users/x/Downloads/dir/` |
-| `U:/home/x/report.pdf` | `file:///U:/home/x/report.pdf` |
-| `C:\Users\x\Downloads\報告書\` | `file:///C:/Users/x/Downloads/%E5%A0%B1%E5%91%8A%E6%9B%B8/` |
-| `<C:\My Files\a b.pdf>` | `file:///C:/My%20Files/a%20b.pdf` |
+| `C:\Users\x\Downloads\dir\` | `scitex-open:///C:/Users/x/Downloads/dir/` |
+| `U:/home/x/report.pdf` | `scitex-open:///U:/home/x/report.pdf` |
+| `C:\Users\x\Downloads\報告書\` | `scitex-open:///C:/Users/x/Downloads/%E5%A0%B1%E5%91%8A%E6%9B%B8/` |
+| `<C:\My Files\a b.pdf>` | `scitex-open:///C:/My%20Files/a%20b.pdf` |
 | `\\nas01\share\dir\a.pdf` | `file://nas01/share/dir/a.pdf` |
-| `file:///C:/Users/x/Downloads/dir/` | the same URL, percent-encoded where needed |
+| `file:///C:/Users/x/Downloads/dir/` | the same `file:` URL, percent-encoded where needed |
 
-The link text is the path as written. A trailing separator (a folder) is kept.
-Forward and back slashes both work; non-ASCII names are percent-encoded as UTF-8.
+The link text is the path as written, so it can still be copied. A trailing
+separator (a folder) is kept. Forward and back slashes both work; non-ASCII
+names are percent-encoded as UTF-8.
+
+## Link scheme: `scitex-open` or `file`
+
+Mail clients refuse to follow `file:` links from a message (Thunderbird: bug
+538122). A drive-letter path is therefore linked as `scitex-open:///C:/...`,
+which the reader's machine hands to a small registered handler. Without a
+handler the link does nothing; the visible path still works by copy and paste.
+
+| Setting | Value | Drive-letter path becomes |
+|---|---|---|
+| (default) | `scitex-open` | `scitex-open:///C:/...` |
+| `SCITEX_NOTIFICATION_LOCAL_LINK_SCHEME=file` | `file` | `file:///C:/...` |
+| `notification: {html: {local_link_scheme: file}}` in `config.yaml` | `file` | `file:///C:/...` |
+
+The environment variable wins over `config.yaml` (user, project,
+`SCITEX_NOTIFICATION_CONFIG`). Any other value raises `ValueError`. UNC paths
+and `file://` URLs written by the author are always `file:` links.
+
+### What a `scitex-open` handler must do
+
+The package ships no handler. One is registered per user on the reader's
+Windows machine (`HKCU\Software\Classes\scitex-open`, value `URL Protocol`,
+`shell\open\command` ending in `"%1"`). Anyone who can put a link in front of
+the reader can start it, so it must be harmless whatever the URL says:
+
+- accept `scitex-open:` + up to three `/` + a percent-encoded drive-letter path,
+  and nothing else: no query, no fragment, no options, exactly one argument;
+- refuse UNC and device paths, `.`/`..` segments, `:` after the drive, control
+  and wildcard characters, trailing dots or spaces, over-long input;
+- resolve links, junctions and drive mappings, then require the result to lie
+  inside a configured list of folders;
+- open a folder in Explorer; for a file open its folder with the file selected
+  (`explorer.exe /select,"<path>"`). Never open or run the file itself.
 
 ## Where a bare path ends
 
@@ -59,8 +93,10 @@ Use it also for a name that contains a full-width bracket, `、` or `。`.
 
 Relative paths, POSIX paths (`/home/x/a.pdf`, `~/a.pdf`), forward-slash
 `//server/share` outside `<...>`, and every scheme other than `http`, `https`
-and `file` (`javascript:`, `data:`, `smb:` ...). The `href` of a local link is
-`file://` followed only by `A-Z a-z 0-9 _ . ~ - / : %`; link text is HTML-escaped.
+and `file` (`javascript:`, `data:`, `smb:` ...); a `scitex-open:` URL typed in
+the text is not linked either, only a path is. The `href` of a local link is
+`file://` or `scitex-open:///` followed only by `A-Z a-z 0-9 _ . ~ - / : %`;
+link text is HTML-escaped.
 
 ## Python
 
@@ -69,6 +105,8 @@ import scitex_notification as stxn
 
 stxn.win_path_link(r"C:\Users\x\My Files\報告.pdf")
 # 'file:///C:/Users/x/My%20Files/%E5%A0%B1%E5%91%8A.pdf'
+stxn.win_path_link(r"C:\out\a.pdf", scheme="scitex-open")
+# 'scitex-open:///C:/out/a.pdf'   (drive-letter paths only; UNC raises ValueError)
 stxn.win_path_link(r"\\nas01\share\dir")      # 'file://nas01/share/dir'
 stxn.win_path_link("/home/x/a.pdf")           # ValueError: not a Windows path
 ```
@@ -83,12 +121,16 @@ the same lines. A long path that does not fit goes in as its folder.
 
 ## Mail clients
 
-Whether a click on a `file:` link opens Explorer is client-dependent; verify by
-test in the reader's client. Mail clients may refuse `file:` links from message
-content. For Thunderbird, Bugzilla bug 538122 ("File links doesn't works in
-e-mails", status REOPENED, https://bugzilla.mozilla.org/show_bug.cgi?id=538122)
-holds user reports of such links not opening, one with the console message
-"Security Error: Content at mailbox:///... may not load or link to file:///...".
-No Thunderbird documentation page describing a supported setting was confirmed.
-If a click does nothing, copy the link location or the visible path into
-Explorer's address bar. The plain-text part always carries the path as written.
+`scitex-open:` in Thunderbird on Windows: Thunderbird passes an unknown scheme
+to the application Windows has registered for it. With default settings
+(`mail.external_protocol_requires_permission` false) it does so without asking;
+otherwise it shows an "Open Link" confirmation naming the handler. On a machine
+or phone without a handler the link does nothing.
+
+`file:`: whether a click opens Explorer is client-dependent, and mail clients
+commonly refuse it. For Thunderbird see Bugzilla bug 538122 ("File links doesn't
+works in e-mails", REOPENED, https://bugzilla.mozilla.org/show_bug.cgi?id=538122);
+the console shows "Security Error: Content at mailbox:///... may not load or
+link to file:///...". Do not work around this with a client security setting.
+
+Either way the plain-text part and the link text carry the path as written.

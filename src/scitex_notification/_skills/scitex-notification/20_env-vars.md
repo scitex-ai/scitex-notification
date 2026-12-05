@@ -75,3 +75,10 @@ as), `SCITEX_NOTIFICATION_GCAL_CLIENT_FILE` (Desktop OAuth client JSON, 0600)
 and `SCITEX_NOTIFICATION_GCAL_TOKEN_FILE` (refresh token from `calendar
 authorize`, 0600); both files default to `$SCITEX_DIR/notification/secrets/`.
 See [10_calendar-milestones](10_calendar-milestones.md).
+
+
+## Notice HTML part
+
+`SCITEX_NOTIFICATION_LOCAL_LINK_SCHEME` (`scitex-open`, the default, or `file`)
+selects the link scheme of drive-letter paths. See
+[18_notice-file-links](18_notice-file-links.md).

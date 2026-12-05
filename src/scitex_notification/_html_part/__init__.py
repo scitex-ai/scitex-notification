@@ -3,9 +3,20 @@
 
 """The HTML alternative part of a message: notice layout, links, inline code."""
 
-from ._file_links import _linkify, win_path_link
+from ._file_links import (
+    LOCAL_LINK_SCHEMES,
+    _linkify,
+    local_link_scheme,
+    win_path_link,
+)
 from ._notice_html import _notice_html
 
-__all__ = ["_linkify", "_notice_html", "win_path_link"]
+__all__ = [
+    "LOCAL_LINK_SCHEMES",
+    "_linkify",
+    "_notice_html",
+    "local_link_scheme",
+    "win_path_link",
+]
 
 # EOF
