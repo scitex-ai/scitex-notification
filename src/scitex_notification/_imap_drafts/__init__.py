@@ -16,17 +16,26 @@ from his own mail app. This subpackage only places drafts:
   time) to a 0600 file.
 * :func:`list_drafts` lists, read-only, the drafts this tool placed, so
   agents can avoid duplicates, and the drafts the owner scheduled with the
-  Thunderbird Send Later add-on (``send_later``), so agents leave them alone.
+  Thunderbird Send Later add-on (``send_later``), in Drafts or in its Send
+  Later subfolder, so agents leave them alone.
 """
 
-from ._mailbox import DRAFTS_FALLBACK_NAMES, DraftRefused, find_drafts_mailbox
+from ._mailbox import (
+    DRAFTS_FALLBACK_NAMES,
+    DraftRefused,
+    find_drafts_mailbox,
+    find_drafts_subfolder,
+    find_same_named_mailboxes,
+)
 from ._message import DRAFT_ID_HEADER, Draft, build_draft, check_draft_id
 from ._place import (
     DRAFT_FLAGS,
+    SEND_LATER_FOLDER,
     PlacedDraft,
     connect_drafts_imap,
     list_drafts,
     put_draft,
+    scan_drafts,
 )
 
 __all__ = [
@@ -39,9 +48,13 @@ __all__ = [
     "build_draft",
     "check_draft_id",
     "connect_drafts_imap",
+    "SEND_LATER_FOLDER",
     "find_drafts_mailbox",
+    "find_drafts_subfolder",
+    "find_same_named_mailboxes",
     "list_drafts",
     "put_draft",
+    "scan_drafts",
 ]
 
 # EOF

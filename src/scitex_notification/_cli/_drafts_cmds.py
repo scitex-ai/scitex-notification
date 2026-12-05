@@ -73,6 +73,27 @@ def _send_later_marker(schedule: dict | None, zone) -> str:
     return f"⏰ send-later {when}{recur}  "
 
 
+def _subfolder_note(scan: dict, folder: str) -> str:
+    """One line on Send Later's subfolder: found or not, subscribed, how full."""
+    mailbox = scan["send_later_mailbox"]
+    elsewhere = scan["send_later_elsewhere"]
+    also = (
+        f"; a folder of that name elsewhere: {', '.join(elsewhere)}"
+        if elsewhere
+        else ""
+    )
+    if mailbox is None:
+        return f"no {folder!r} subfolder of Drafts on the server{also}"
+    subscribed = {
+        True: "subscribed",
+        False: "NOT subscribed (a mail client hides it)",
+        None: "subscription unknown",
+    }[scan["send_later_subscribed"]]
+    count = scan["send_later_messages"]
+    held = "message count unknown" if count is None else f"{count} message(s)"
+    return f"{mailbox}: {subscribed}, {held}{also}"
+
+
 def _log_path() -> Path:
     default = Path.home() / ".scitex/notification/runtime/drafts/drafts-log.jsonl"
     return Path(os.environ.get(ENV + "LOG") or default)
@@ -203,12 +224,20 @@ def put_cmd(
 @click.option(
     "--tz", default=DISPLAY_TZ, show_default=True, help="time zone of the marker"
 )
-def list_cmd(as_json, scheduled, tz):
+@click.option(
+    "--send-later-folder",
+    envvar=ENV + "SEND_LATER_FOLDER",
+    default="Send Later",
+    show_default=True,
+    help="Send Later's subfolder of Drafts, read too; '' to skip it",
+)
+def list_cmd(as_json, scheduled, tz, send_later_folder):
     """List drafts placed by this tool or scheduled with Send Later; read-only.
 
     A draft the mailbox owner scheduled with the Thunderbird Send Later add-on
     (X-Send-Later-At) is marked "⏰ send-later <time>": it is queued to be
-    sent, so leave it alone.
+    sent, so leave it alone. The Drafts folder and the add-on's subfolder of
+    it are read; the output names the folders examined.
 
     \b
     Examples:
@@ -216,7 +245,7 @@ def list_cmd(as_json, scheduled, tz):
       scitex-notification drafts list --json
       scitex-notification drafts list --scheduled
     """
-    from .._imap_drafts import DraftRefused, list_drafts
+    from .._imap_drafts import DraftRefused, scan_drafts
 
     try:
         zone = zoneinfo.ZoneInfo(tz)
@@ -226,7 +255,8 @@ def list_cmd(as_json, scheduled, tz):
     client = None
     try:
         client = _connect(ident)
-        drafts = list_drafts(client)
+        scan = scan_drafts(client, send_later_folder)
+        drafts = scan["drafts"]
     except (DraftRefused, PermissionError) as exc:
         _fail(str(exc))
     except (imaplib.IMAP4.error, OSError) as exc:
@@ -246,6 +276,11 @@ def list_cmd(as_json, scheduled, tz):
                 "success": True,
                 "count": len(drafts),
                 "scheduled": queued,
+                "mailboxes": scan["mailboxes"],
+                "send_later_mailbox": scan["send_later_mailbox"],
+                "send_later_messages": scan["send_later_messages"],
+                "send_later_subscribed": scan["send_later_subscribed"],
+                "send_later_elsewhere": scan["send_later_elsewhere"],
                 "drafts": drafts,
             }
         )
@@ -254,11 +289,14 @@ def list_cmd(as_json, scheduled, tz):
         f"{len(drafts)} draft(s) placed by this tool or scheduled with Send Later"
         f" ({queued} scheduled)"
     )
+    click.echo("  examined: " + ", ".join(scan["mailboxes"]))
+    if send_later_folder:
+        click.echo("  " + _subfolder_note(scan, send_later_folder))
     for d in drafts:
         marker = _send_later_marker(d["send_later"], zone)
         click.echo(
-            f"  uid {d['uid']}  {marker}{d['draft_id'] or NOT_PLACED}"
-            f"  to {d['to']}  | {d['subject']}"
+            f"  [{d['mailbox']}] uid {d['uid']}  {marker}"
+            f"{d['draft_id'] or NOT_PLACED}  to {d['to']}  | {d['subject']}"
         )
 
 

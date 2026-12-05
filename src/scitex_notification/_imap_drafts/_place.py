@@ -20,8 +20,17 @@ from .._imap_archiver._guard import (
     quote_mailbox,
 )
 from .._imap_archiver._move import append_archive_log
-from .._imap_archiver._trash import ArchiveRefused, decode_mailbox_name
-from ._mailbox import DraftRefused, find_drafts_mailbox
+from .._imap_archiver._trash import (
+    ArchiveRefused,
+    decode_mailbox_name,
+    list_entries,
+)
+from ._mailbox import (
+    DraftRefused,
+    find_drafts_mailbox,
+    find_drafts_subfolder,
+    find_same_named_mailboxes,
+)
 from ._message import DRAFT_ID_HEADER, Draft, check_draft_id
 from ._send_later import (
     SEND_LATER_AT_HEADER,
@@ -30,6 +39,8 @@ from ._send_later import (
 )
 
 DRAFT_FLAGS = "(\\Draft \\Seen)"
+# The Send Later add-on's default name for its subfolder of Drafts.
+SEND_LATER_FOLDER = "Send Later"
 _APPENDUID = re.compile(rb"\[APPENDUID (\d+) (\d+)\]", re.IGNORECASE)
 _FETCH_UID = re.compile(rb"\bUID (\d+)")
 _LIST_FIELDS = (
@@ -97,12 +108,16 @@ def _open_drafts(client) -> tuple[str, str, int | None]:
     if status != "OK":
         raise DraftRefused("the server did not answer LIST")
     name, how = find_drafts_mailbox(lines)
+    return name, how, _examine(client, name)
+
+
+def _examine(client, name: str) -> int | None:
+    """EXAMINE ``name`` (read-only) and return its UIDVALIDITY."""
     status, _ = client.select(quote_mailbox(name), readonly=True)  # EXAMINE
     if status != "OK":
         raise DraftRefused(f"cannot open {decode_mailbox_name(name)!r} read-only")
     _, values = client.response("UIDVALIDITY")
-    uidvalidity = int(values[0]) if values and values[0] else None
-    return name, how, uidvalidity
+    return int(values[0]) if values and values[0] else None
 
 
 def _search_draft_id(client, draft_id: str) -> list[int]:
@@ -186,21 +201,83 @@ def _parse_fetch(data) -> list[tuple[int, bytes]]:
     return out
 
 
-def list_drafts(client) -> list[dict]:
+def scan_drafts(client, send_later_folder: str = SEND_LATER_FOLDER) -> dict:
+    """List the Drafts folder and its Send Later subfolder; say what was read.
+
+    The Send Later add-on can keep scheduled messages in a subfolder of
+    Drafts (its "Store scheduled messages in subfolder" setting, default
+    name ``Send Later``). That child of the Drafts folder is found in the
+    LIST response, with the delimiter the server reports, and examined too.
+    ``send_later_folder=""`` skips it.
+
+    Returns ``drafts`` (see :func:`list_drafts`), ``mailboxes`` (the folders
+    examined) and ``send_later_mailbox`` (the subfolder, or ``None`` when the
+    server has none). For the subfolder it also returns
+    ``send_later_messages`` (how many messages it holds, scheduled or not)
+    and ``send_later_subscribed`` (from LSUB; a mail client hides a folder
+    that is not subscribed; ``None`` when LSUB gave no answer).
+    ``send_later_elsewhere`` names the other folders whose last path
+    component is that name, in any case. A subfolder that exists but cannot
+    be opened raises DraftRefused: it is never reported as empty.
+
+    Read-only: LIST, LSUB, EXAMINE, ``UID SEARCH HEADER`` and ``BODY.PEEK``
+    header fetches; flags never change.
+    """
+    _require_guard(client)
+    status, lines = client.list()
+    if status != "OK":
+        raise DraftRefused("the server did not answer LIST")
+    name, _how = find_drafts_mailbox(lines)
+    child, elsewhere, subscribed, messages = None, [], None, None
+    if send_later_folder:
+        child = find_drafts_subfolder(lines, name, send_later_folder)
+        elsewhere = [
+            decode_mailbox_name(n)
+            for n in find_same_named_mailboxes(lines, send_later_folder)
+            if n != child
+        ]
+    if child is not None:
+        status, subscriptions = client.lsub()
+        if status == "OK":
+            subscribed = child in {n for _flags, n in list_entries(subscriptions)}
+    drafts, mailboxes = [], []
+    for raw_name in (name, child):
+        if raw_name is None:
+            continue
+        client.response("EXISTS")  # drop the count of the folder read before
+        uidvalidity = _examine(client, raw_name)
+        if raw_name == child:
+            _, counts = client.response("EXISTS")
+            messages = int(counts[-1]) if counts and counts[-1] else None
+        drafts += _listed(client, decode_mailbox_name(raw_name), uidvalidity)
+        mailboxes.append(decode_mailbox_name(raw_name))
+    return {
+        "drafts": drafts,
+        "mailboxes": mailboxes,
+        "send_later_mailbox": decode_mailbox_name(child) if child else None,
+        "send_later_messages": messages,
+        "send_later_subscribed": subscribed,
+        "send_later_elsewhere": elsewhere,
+    }
+
+
+def list_drafts(client, send_later_folder: str = SEND_LATER_FOLDER) -> list[dict]:
     """Drafts this tool placed, and drafts scheduled with Send Later.
 
     A draft is listed when it carries ``X-SciTeX-Draft-Id`` (placed by this
     tool) or ``X-Send-Later-At`` (the mailbox owner scheduled it with the
     Thunderbird Send Later add-on; ``draft_id`` is ``""`` when Thunderbird
-    rewrote it). Each entry has uid, draft_id, to, subject, date and
+    rewrote it). Each entry has mailbox, uid, draft_id, to, subject, date and
     ``send_later``: ``None``, or the schedule from
-    :func:`send_later_schedule`.
-
-    Read-only: EXAMINE, ``UID SEARCH HEADER`` and ``BODY.PEEK`` header
-    fetches; flags never change.
+    :func:`send_later_schedule`. The Drafts folder and its Send Later
+    subfolder are read (:func:`scan_drafts`); a UID is unique within its
+    ``mailbox`` only.
     """
-    _require_guard(client)
-    name, _how, uidvalidity = _open_drafts(client)
+    return scan_drafts(client, send_later_folder)["drafts"]
+
+
+def _listed(client, mailbox: str, uidvalidity: int | None) -> list[dict]:
+    """The listed drafts of the examined folder, by UID."""
     uids = sorted(
         set(_search_draft_id(client, ""))
         | set(_search_header(client, SEND_LATER_AT_HEADER))
@@ -221,7 +298,7 @@ def list_drafts(client) -> list[dict]:
                 continue
             drafts.append(
                 {
-                    "mailbox": decode_mailbox_name(name),
+                    "mailbox": mailbox,
                     "uidvalidity": uidvalidity,
                     "uid": uid,
                     "draft_id": draft_id,
