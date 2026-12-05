@@ -23,11 +23,19 @@ from .._imap_archiver._move import append_archive_log
 from .._imap_archiver._trash import ArchiveRefused, decode_mailbox_name
 from ._mailbox import DraftRefused, find_drafts_mailbox
 from ._message import DRAFT_ID_HEADER, Draft, check_draft_id
+from ._send_later import (
+    SEND_LATER_AT_HEADER,
+    SEND_LATER_RECUR_HEADER,
+    send_later_schedule,
+)
 
 DRAFT_FLAGS = "(\\Draft \\Seen)"
 _APPENDUID = re.compile(rb"\[APPENDUID (\d+) (\d+)\]", re.IGNORECASE)
 _FETCH_UID = re.compile(rb"\bUID (\d+)")
-_LIST_FIELDS = "(X-SCITEX-DRAFT-ID MESSAGE-ID SUBJECT TO DATE)"
+_LIST_FIELDS = (
+    f"(X-SCITEX-DRAFT-ID {SEND_LATER_AT_HEADER.upper()} "
+    f"{SEND_LATER_RECUR_HEADER.upper()} MESSAGE-ID SUBJECT TO DATE)"
+)
 
 
 @dataclass(frozen=True)
@@ -99,7 +107,12 @@ def _open_drafts(client) -> tuple[str, str, int | None]:
 
 def _search_draft_id(client, draft_id: str) -> list[int]:
     value = '""' if draft_id == "" else f'"{check_draft_id(draft_id)}"'
-    status, data = client.uid("SEARCH", "HEADER", DRAFT_ID_HEADER, value)
+    return _search_header(client, DRAFT_ID_HEADER, value)
+
+
+def _search_header(client, header: str, value: str = '""') -> list[int]:
+    """UIDs whose ``header`` contains ``value`` (``""``: the header exists)."""
+    status, data = client.uid("SEARCH", "HEADER", header, value)
     if status != "OK":
         raise DraftRefused("the server refused SEARCH HEADER")
     words = b" ".join(d for d in data if isinstance(d, bytes)).split()
@@ -174,14 +187,24 @@ def _parse_fetch(data) -> list[tuple[int, bytes]]:
 
 
 def list_drafts(client) -> list[dict]:
-    """Drafts carrying ``X-SciTeX-Draft-Id``: uid, draft_id, to, subject, date.
+    """Drafts this tool placed, and drafts scheduled with Send Later.
+
+    A draft is listed when it carries ``X-SciTeX-Draft-Id`` (placed by this
+    tool) or ``X-Send-Later-At`` (the mailbox owner scheduled it with the
+    Thunderbird Send Later add-on; ``draft_id`` is ``""`` when Thunderbird
+    rewrote it). Each entry has uid, draft_id, to, subject, date and
+    ``send_later``: ``None``, or the schedule from
+    :func:`send_later_schedule`.
 
     Read-only: EXAMINE, ``UID SEARCH HEADER`` and ``BODY.PEEK`` header
     fetches; flags never change.
     """
     _require_guard(client)
     name, _how, uidvalidity = _open_drafts(client)
-    uids = _search_draft_id(client, "")
+    uids = sorted(
+        set(_search_draft_id(client, ""))
+        | set(_search_header(client, SEND_LATER_AT_HEADER))
+    )
     drafts = []
     for start in range(0, len(uids), 200):
         chunk = ",".join(str(u) for u in uids[start : start + 200])
@@ -193,7 +216,8 @@ def list_drafts(client) -> list[dict]:
         for uid, raw in _parse_fetch(data):
             headers = email.message_from_bytes(raw, policy=email.policy.default)
             draft_id = str(headers.get(DRAFT_ID_HEADER, "")).strip()
-            if not draft_id:
+            send_later = send_later_schedule(headers)
+            if not draft_id and send_later is None:
                 continue
             drafts.append(
                 {
@@ -201,6 +225,7 @@ def list_drafts(client) -> list[dict]:
                     "uidvalidity": uidvalidity,
                     "uid": uid,
                     "draft_id": draft_id,
+                    "send_later": send_later,
                     "to": str(headers.get("To", "")),
                     "subject": str(headers.get("Subject", "")),
                     "date": str(headers.get("Date", "")),

@@ -5,6 +5,23 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.6]
+
+### Added
+- `drafts list` marks drafts scheduled with the Thunderbird Send Later add-on.
+  The add-on keeps a scheduled message in the Drafts folder, where it looked
+  like any other draft (operator's request, 2026-12-06). A draft carrying
+  `X-Send-Later-At` is now listed, whether this tool placed it or not, with
+  `⏰ send-later 2026-12-07 08:30 JST` (`--tz`, default `Asia/Tokyo`) and
+  `(recur: <spec>)` from `X-Send-Later-Recur`. A send time that cannot be
+  parsed is shown as written (`UNPARSED '...'`), never dropped.
+  `--scheduled` / `--unscheduled` filter the list; `--json` entries gain
+  `send_later` (`null`, or `at` in UTC, `recur`, `raw`) and the result a
+  `scheduled` count.
+- `list_drafts` entries gain `send_later`; `draft_id` is `""` for a scheduled
+  draft this tool did not place. Still read-only: one more
+  `UID SEARCH HEADER`, the same `BODY.PEEK` header fetch.
+
 ## [0.9.5]
 
 ### Fixed

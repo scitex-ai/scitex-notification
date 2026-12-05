@@ -15,7 +15,8 @@ from his own mail app. This subpackage only places drafts:
   no SMTP path. Each append is logged (UID, SHA-256 of the Message-ID,
   time) to a 0600 file.
 * :func:`list_drafts` lists, read-only, the drafts this tool placed, so
-  agents can avoid duplicates.
+  agents can avoid duplicates, and the drafts the owner scheduled with the
+  Thunderbird Send Later add-on (``send_later``), so agents leave them alone.
 """
 
 from ._mailbox import DRAFTS_FALLBACK_NAMES, DraftRefused, find_drafts_mailbox

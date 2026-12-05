@@ -314,13 +314,81 @@ def listed(mailbox, tmp_path):
     return SimpleNamespace(drafts=drafts, commands=state.commands[before:], state=state)
 
 
-def test_list_drafts_returns_only_drafts_this_tool_placed(listed):
+def test_list_drafts_leaves_out_an_unscheduled_manual_draft(listed):
     # Arrange
     drafts = listed.drafts
     # Act
     ids = [(d["draft_id"], d["subject"]) for d in drafts]
     # Assert
     assert ids == [("a", "Re: hello"), ("b", "Second")]
+
+
+SCHEDULED = (
+    b"From: o@example.org\r\nTo: bob@example.org\r\nSubject: queued\r\n"
+    b"X-Send-Later-Uuid: 5a4b3c2d-0000-4000-8000-000000000001\r\n"
+    b"X-Send-Later-At: Mon, 7 Dec 2026 08:30:00 +0900\r\n"
+    b"X-Send-Later-Recur: daily / 3\r\n\r\nx\r\n"
+)
+
+
+@pytest.fixture
+def listed_with_scheduled(mailbox, tmp_path):
+    """Drafts: one manual, one scheduled by Send Later, one placed by this tool."""
+    host, port, state = mailbox
+    state.add(
+        "Drafts", b"From: o@example.org\r\nSubject: manual\r\n\r\nx\r\n", {"\\Draft"}
+    )
+    state.add("Drafts", SCHEDULED, {"\\Draft", "\\Seen"})
+    client = _client(host, port)
+    put_draft(client, _draft("a"), log_path=tmp_path / "log.jsonl")
+    before = len(state.commands)
+    drafts = list_drafts(client)
+    client.logout()
+    return SimpleNamespace(drafts=drafts, commands=state.commands[before:], state=state)
+
+
+def test_list_drafts_includes_a_draft_scheduled_with_send_later(listed_with_scheduled):
+    # Arrange
+    drafts = listed_with_scheduled.drafts
+    # Act
+    subjects = [d["subject"] for d in drafts]
+    # Assert
+    assert subjects == ["queued", "Re: hello"]
+
+
+def test_list_drafts_reports_the_send_later_schedule(listed_with_scheduled):
+    # Arrange
+    queued = listed_with_scheduled.drafts[0]
+    # Act
+    schedule = queued["send_later"]
+    # Assert
+    assert schedule == {
+        "at": "2026-12-06T23:30:00+00:00",
+        "recur": "daily / 3",
+        "raw": "Mon, 7 Dec 2026 08:30:00 +0900",
+    }
+
+
+def test_list_drafts_marks_an_unscheduled_draft_with_none(listed_with_scheduled):
+    # Arrange
+    placed = listed_with_scheduled.drafts[1]
+    # Act
+    schedule = placed["send_later"]
+    # Assert
+    assert schedule is None
+
+
+def test_list_drafts_with_scheduled_drafts_sends_only_read_commands(
+    listed_with_scheduled,
+):
+    # Arrange
+    verbs = {
+        " ".join(c.split(" ")[1:3]).upper() for c in listed_with_scheduled.commands
+    }
+    # Act
+    first_words = {v if v.startswith("UID ") else v.split(" ")[0] for v in verbs}
+    # Assert
+    assert first_words <= {"LIST", "EXAMINE", "UID SEARCH", "UID FETCH", "LOGOUT"}
 
 
 def test_list_drafts_sends_only_read_commands(listed):
@@ -536,7 +604,6 @@ def test_check_accepts_quoted_mailbox_bytes():
     result = check_imap_command("APPEND", *args, append_to="Drafts")
     # Assert
     assert result is None
-
 
 
 # EOF

@@ -15,16 +15,20 @@ it and callers can supply only the content:
 
 from __future__ import annotations
 
+import datetime as dt
 import imaplib
 import json
 import os
 import sys
+import zoneinfo
 from pathlib import Path
 
 import click
 
 ENV = "SCITEX_NOTIFICATION_DRAFTS_"
 MAX_BODY_BYTES = 1024 * 1024
+DISPLAY_TZ = "Asia/Tokyo"
+NOT_PLACED = "(not placed by this tool)"
 
 
 def _emit(payload: dict) -> None:
@@ -51,6 +55,22 @@ def _identity(need_password: bool) -> dict:
         _fail(ENV + "IMAP_PORT must be a number")
     tls = os.environ.get(ENV + "IMAP_TLS", "1").strip() != "0"
     return {"user": user, "password": password, "host": host, "port": port, "tls": tls}
+
+
+def _send_later_marker(schedule: dict | None, zone) -> str:
+    """'⏰ send-later 2026-12-07 08:30 JST (recur: daily)  ', or '' when unscheduled.
+
+    A send time that could not be parsed is shown as written, never dropped.
+    """
+    if schedule is None:
+        return ""
+    if schedule["at"] is None:
+        when = f"UNPARSED {schedule['raw']!r}"
+    else:
+        at = dt.datetime.fromisoformat(schedule["at"]).astimezone(zone)
+        when = at.strftime("%Y-%m-%d %H:%M %Z")
+    recur = f" (recur: {schedule['recur']})" if schedule["recur"] else ""
+    return f"⏰ send-later {when}{recur}  "
 
 
 def _log_path() -> Path:
@@ -174,16 +194,34 @@ def put_cmd(
 
 @drafts_group.command("list")
 @click.option("--json", "as_json", is_flag=True, help="Output as structured JSON")
-def list_cmd(as_json):
-    """List drafts placed by this tool (X-SciTeX-Draft-Id); read-only.
+@click.option(
+    "--scheduled/--unscheduled",
+    "scheduled",
+    default=None,
+    help="only drafts scheduled with Send Later / only drafts that are not",
+)
+@click.option(
+    "--tz", default=DISPLAY_TZ, show_default=True, help="time zone of the marker"
+)
+def list_cmd(as_json, scheduled, tz):
+    """List drafts placed by this tool or scheduled with Send Later; read-only.
+
+    A draft the mailbox owner scheduled with the Thunderbird Send Later add-on
+    (X-Send-Later-At) is marked "⏰ send-later <time>": it is queued to be
+    sent, so leave it alone.
 
     \b
     Examples:
       scitex-notification drafts list
       scitex-notification drafts list --json
+      scitex-notification drafts list --scheduled
     """
     from .._imap_drafts import DraftRefused, list_drafts
 
+    try:
+        zone = zoneinfo.ZoneInfo(tz)
+    except (zoneinfo.ZoneInfoNotFoundError, ValueError):
+        _fail(f"unknown time zone: {tz!r}")
     ident = _identity(need_password=True)
     client = None
     try:
@@ -199,12 +237,29 @@ def list_cmd(as_json):
                 client.logout()
             except (imaplib.IMAP4.error, OSError):
                 pass
+    if scheduled is not None:
+        drafts = [d for d in drafts if (d["send_later"] is not None) == scheduled]
+    queued = sum(d["send_later"] is not None for d in drafts)
     if as_json:
-        _emit({"success": True, "count": len(drafts), "drafts": drafts})
+        _emit(
+            {
+                "success": True,
+                "count": len(drafts),
+                "scheduled": queued,
+                "drafts": drafts,
+            }
+        )
         return
-    click.echo(f"{len(drafts)} draft(s) placed by this tool")
+    click.echo(
+        f"{len(drafts)} draft(s) placed by this tool or scheduled with Send Later"
+        f" ({queued} scheduled)"
+    )
     for d in drafts:
-        click.echo(f"  uid {d['uid']}  {d['draft_id']}  to {d['to']}  | {d['subject']}")
+        marker = _send_later_marker(d["send_later"], zone)
+        click.echo(
+            f"  uid {d['uid']}  {marker}{d['draft_id'] or NOT_PLACED}"
+            f"  to {d['to']}  | {d['subject']}"
+        )
 
 
 COMMANDS = [drafts_group]
