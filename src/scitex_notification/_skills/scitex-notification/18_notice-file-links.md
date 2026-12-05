@@ -18,14 +18,34 @@ into a link; the plain-text part is left exactly as written.
 |---|---|
 | `C:\Users\x\Downloads\dir\` | `scitex-open:///C:/Users/x/Downloads/dir/` |
 | `U:/home/x/report.pdf` | `scitex-open:///U:/home/x/report.pdf` |
-| `C:\Users\x\Downloads\報告書\` | `scitex-open:///C:/Users/x/Downloads/%E5%A0%B1%E5%91%8A%E6%9B%B8/` |
-| `<C:\My Files\a b.pdf>` | `scitex-open:///C:/My%20Files/a%20b.pdf` |
+| `C:\out\報告.pdf` | `scitex-open:///b64/Qzovb3V0L-WgseWRii5wZGY` |
+| `<C:\My Files\a b.pdf>` | `scitex-open:///b64/QzovTXkgRmlsZXMvYSBiLnBkZg` |
 | `\\nas01\share\dir\a.pdf` | `file://nas01/share/dir/a.pdf` |
 | `file:///C:/Users/x/Downloads/dir/` | the same `file:` URL, percent-encoded where needed |
 
 The link text is the path as written, so it can still be copied. A trailing
-separator (a folder) is kept. Forward and back slashes both work; non-ASCII
-names are percent-encoded as UTF-8.
+separator (a folder) is kept. Forward and back slashes both work. What you
+write does not change with the link form: always the plain Windows path.
+
+### The two `scitex-open` forms
+
+| Path | `href` |
+|---|---|
+| only `A-Z a-z 0-9 _ . ~ -` between separators | `scitex-open:///C:/dir/a.pdf` (readable) |
+| anything else: a space, a non-ASCII character, `% & , ( ) # ' ...` | `scitex-open:///b64/<payload>` |
+
+`<payload>` is the path with forward slashes (`C:/My Files/a b.pdf`), encoded
+as UTF-8, then base64url (RFC 4648 section 5) without `=` padding.
+
+Why not percent-encoding: a mail client decodes it before it starts the
+handler. Thunderbird 153 turned `%E3%82%B7` back into `シ` and handed Windows
+the raw character (measured 2026-12-05), so what the handler received was no
+longer what the sender wrote, and a literal `%41` in a file name could not be
+told from an escaped `A`. A `b64` link contains nothing a client can decode:
+the handler gets the sender's bytes exactly. A path that needs no escape keeps
+the readable form, which no client alters either. `file:` links still use
+percent-encoding (0.9.4 wrote `scitex-open:///C:/My%20Files/...`; handlers
+keep reading that form).
 
 ## Link scheme: `scitex-open` or `file`
 
@@ -51,8 +71,13 @@ Windows machine (`HKCU\Software\Classes\scitex-open`, value `URL Protocol`,
 `shell\open\command` ending in `"%1"`). Anyone who can put a link in front of
 the reader can start it, so it must be harmless whatever the URL says:
 
-- accept `scitex-open:` + up to three `/` + a percent-encoded drive-letter path,
-  and nothing else: no query, no fragment, no options, exactly one argument;
+- accept `scitex-open:` + up to three `/` + one of three spellings of a
+  drive-letter path, and nothing else (no query, no fragment, no options,
+  exactly one argument): `b64/<payload>` (strict: URL-safe alphabet, no
+  padding, canonical, valid UTF-8; the result is the path and is not decoded
+  again); a percent-encoded path; the same path after a client decoded it
+  (raw non-ASCII characters);
+- run every check below on the decoded path, whichever spelling carried it;
 - refuse UNC and device paths, `.`/`..` segments, `:` after the drive, control
   and wildcard characters, trailing dots or spaces, over-long input;
 - resolve links, junctions and drive mappings, then require the result to lie
@@ -95,8 +120,8 @@ Relative paths, POSIX paths (`/home/x/a.pdf`, `~/a.pdf`), forward-slash
 `//server/share` outside `<...>`, and every scheme other than `http`, `https`
 and `file` (`javascript:`, `data:`, `smb:` ...); a `scitex-open:` URL typed in
 the text is not linked either, only a path is. The `href` of a local link is
-`file://` or `scitex-open:///` followed only by `A-Z a-z 0-9 _ . ~ - / : %`;
-link text is HTML-escaped.
+`file://` or `scitex-open:///` followed only by `A-Z a-z 0-9 _ . ~ - / : %`
+(a `scitex-open:` link never holds `%`); link text is HTML-escaped.
 
 ## Python
 
@@ -107,6 +132,8 @@ stxn.win_path_link(r"C:\Users\x\My Files\報告.pdf")
 # 'file:///C:/Users/x/My%20Files/%E5%A0%B1%E5%91%8A.pdf'
 stxn.win_path_link(r"C:\out\a.pdf", scheme="scitex-open")
 # 'scitex-open:///C:/out/a.pdf'   (drive-letter paths only; UNC raises ValueError)
+stxn.win_path_link(r"C:\out\報告.pdf", scheme="scitex-open")
+# 'scitex-open:///b64/Qzovb3V0L-WgseWRii5wZGY'   (base64url of 'C:/out/報告.pdf')
 stxn.win_path_link(r"\\nas01\share\dir")      # 'file://nas01/share/dir'
 stxn.win_path_link("/home/x/a.pdf")           # ValueError: not a Windows path
 ```
@@ -124,8 +151,10 @@ the same lines. A long path that does not fit goes in as its folder.
 `scitex-open:` in Thunderbird on Windows: Thunderbird passes an unknown scheme
 to the application Windows has registered for it. With default settings
 (`mail.external_protocol_requires_permission` false) it does so without asking;
-otherwise it shows an "Open Link" confirmation naming the handler. On a machine
-or phone without a handler the link does nothing.
+otherwise it shows an "Open Link" confirmation naming the handler. It decodes
+the percent-escapes of non-ASCII characters first, which is why such paths are
+sent in the `b64` form. On a machine or phone without a handler the link does
+nothing.
 
 `file:`: whether a click opens Explorer is client-dependent, and mail clients
 commonly refuse it. For Thunderbird see Bugzilla bug 538122 ("File links doesn't
