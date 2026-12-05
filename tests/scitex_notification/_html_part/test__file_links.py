@@ -1,5 +1,6 @@
 """Tests for clickable local file/folder links: ``win_path_link`` and the linkifier."""
 
+import base64
 import re
 from pathlib import PureWindowsPath
 
@@ -31,6 +32,18 @@ def _body(item):
 
 def _hrefs(page):
     return re.findall(r'<a href="([^"]*)">', page)
+
+
+def _b64(path):
+    """The opaque scitex-open URL of ``path`` (written with forward slashes)."""
+    payload = base64.urlsafe_b64encode(path.encode("utf-8")).rstrip(b"=").decode()
+    return "scitex-open:///b64/" + payload
+
+
+def _b64_path(url):
+    """The path an opaque scitex-open URL carries."""
+    payload = url[len("scitex-open:///b64/") :]
+    return base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)).decode("utf-8")
 
 
 # --- win_path_link -------------------------------------------------------------
@@ -391,8 +404,11 @@ def test_html_alternative_links_a_path_in_a_question_and_its_option():
     [
         ("C:\\Users\\x\\Downloads\\dir\\", "scitex-open:///C:/Users/x/Downloads/dir/"),
         ("U:/home/x/a.pdf", "scitex-open:///U:/home/x/a.pdf"),
-        (r"C:\My Files\報告.pdf", "scitex-open:///C:/My%20Files/%E5%A0%B1%E5%91%8A.pdf"),
-        (r"C:\a\50% #1?.txt", "scitex-open:///C:/a/50%25%20%231%3F.txt"),
+        ("C:\\\\out//a-b_c.d~e\\", "scitex-open:///C:/out/a-b_c.d~e/"),
+        (
+            r"C:\Users\wyusu\Downloads\Thunderbird_ショートカット一覧_20261205.pdf",
+            "scitex-open:///b64/QzovVXNlcnMvd3l1c3UvRG93bmxvYWRzL1RodW5kZXJiaXJkX-OCt-ODp-ODvOODiOOCq-ODg-ODiOS4gOimp18yMDI2MTIwNS5wZGY",
+        ),
     ],
 )
 def test_win_path_link_builds_a_scitex_open_url(path, expected):
@@ -402,6 +418,53 @@ def test_win_path_link_builds_a_scitex_open_url(path, expected):
     url = win_path_link(written, scheme="scitex-open")
     # Assert
     assert url == expected
+
+
+@pytest.mark.parametrize(
+    "path, carried",
+    [
+        (r"C:\My Files\報告.pdf", "C:/My Files/報告.pdf"),
+        ("C:\\Users\\x\\Downloads\\報告書\\", "C:/Users/x/Downloads/報告書/"),
+        (r"C:\a\50% #1?.txt", "C:/a/50% #1?.txt"),
+        (r"C:\a\x,y (1) & z.txt", "C:/a/x,y (1) & z.txt"),
+        (r"U:\\home//x\a b", "U:/home/x/a b"),
+        ("C:/a/%41.txt", "C:/a/%41.txt"),
+    ],
+)
+def test_scitex_open_carries_a_path_that_needs_escaping_as_base64url(path, carried):
+    # Arrange
+    written = path
+    # Act
+    url = win_path_link(written, scheme="scitex-open")
+    # Assert
+    assert url == _b64(carried) and _b64_path(url) == carried
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        r"C:\My Files\報告.pdf",
+        r"C:\a\50% #1?.txt",
+        "C:\\a\\" + "あ" * 150 + "\\",
+        r"C:\a\x&y;z='q'.txt",
+    ],
+)
+def test_scitex_open_url_holds_nothing_a_mail_client_can_decode(path):
+    # Arrange
+    undecodable = re.compile(r"scitex-open:///(?:b64/[A-Za-z0-9_-]+|[A-Za-z]:/[A-Za-z0-9_.~/-]*)")
+    # Act
+    url = win_path_link(path, scheme="scitex-open")
+    # Assert
+    assert undecodable.fullmatch(url)
+
+
+def test_file_scheme_keeps_percent_encoding():
+    # Arrange
+    path = r"C:\My Files\報告.pdf"
+    # Act
+    url = win_path_link(path, scheme="file")
+    # Assert
+    assert url == "file:///C:/My%20Files/%E5%A0%B1%E5%91%8A.pdf"
 
 
 @pytest.mark.parametrize(
@@ -444,7 +507,7 @@ def test_unc_paths_and_file_urls_stay_file_links_under_scitex_open(link_scheme):
     assert hrefs == [
         "file://nas01/share/a.pdf",
         "file:///C:/a/dir/",
-        "scitex-open:///C:/My%20Files/",
+        _b64("C:/My Files/"),
     ]
 
 
@@ -494,7 +557,9 @@ def test_unknown_configured_scheme_is_an_error(link_scheme):
 def test_scitex_open_hrefs_hold_safe_characters_only(text, link_scheme):
     # Arrange
     link_scheme("scitex-open")
-    safe = re.compile(r"scitex-open:///[A-Za-z]:/[A-Za-z0-9_.~/%-]*")
+    safe = re.compile(
+        r"scitex-open:///(?:b64/[A-Za-z0-9_-]+|[A-Za-z]:/[A-Za-z0-9_.~/-]*)"
+    )
     # Act
     hrefs = _hrefs(_linkify(text))
     # Assert
@@ -525,7 +590,4 @@ def test_html_alternative_uses_scitex_open_by_default(link_scheme):
     # Act
     page = render_message_html("notice", subject, body)
     # Assert
-    assert _hrefs(page) == [
-        "scitex-open:///C:/Users/x/Downloads/%E5%A0%B1%E5%91%8A%E6%9B%B8/"
-        "%E4%BA%88%E7%AE%97.xlsx"
-    ]
+    assert _hrefs(page) == [_b64("C:/Users/x/Downloads/報告書/予算.xlsx")]

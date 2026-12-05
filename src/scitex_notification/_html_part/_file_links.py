@@ -7,7 +7,8 @@ A reader on Windows opens a folder with one click when the mail names it as a
 link. Three written forms become links (see ``_linkify``):
 
 * a Windows path: ``C:\\Users\\x\\Downloads\\dir\\`` or ``U:/home/x/a.pdf``
-  -> ``scitex-open:///C:/...`` (or ``file:///C:/...``, see ``local_link_scheme``);
+  -> ``scitex-open:///C:/...``, or ``scitex-open:///b64/...`` when the path needs
+  escaping (or ``file:///C:/...``, see ``local_link_scheme``);
 * a UNC path: ``\\\\server\\share\\dir`` -> ``file://server/share/dir``;
 * a ``file://`` URL: ``file:///C:/Users/x/Downloads/dir/`` (kept a ``file:`` link).
 
@@ -24,6 +25,7 @@ of the attribute.
 
 from __future__ import annotations
 
+import base64
 import html as _html
 import os
 import re
@@ -59,6 +61,14 @@ _TOKEN = re.compile(
 )
 _OPENING = {")": "(", "]": "[", "}": "{"}
 
+#: First path segment of the opaque ``scitex-open:`` form (no drive is named so).
+_B64_MARK = "b64"
+
+
+def _base64url(text: str) -> str:
+    """URL-safe base64 of ``text`` as UTF-8, without ``=`` padding."""
+    return base64.urlsafe_b64encode(text.encode("utf-8")).rstrip(b"=").decode("ascii")
+
 
 def local_link_scheme() -> str:
     """Scheme used for drive-letter paths: ``scitex-open`` unless configured.
@@ -90,6 +100,12 @@ def win_path_link(
 
     ``scheme="scitex-open"`` gives ``scitex-open:///C:/...``, for a reader whose
     machine has a handler for it; that scheme takes drive-letter paths only.
+    A path that would need a percent-escape there (a space, a non-ASCII
+    character, a reserved character) is written as
+    ``scitex-open:///b64/<base64url of the UTF-8 path, no padding>`` instead:
+    mail clients decode percent-escapes before they start the handler
+    (Thunderbird turns ``%E5%A0%B1`` back into ``報``), and that form holds
+    nothing a client can decode.
 
     Raises ``ValueError`` for anything that is not a drive-letter path or a UNC
     path with a share (relative paths, POSIX paths, URLs, control characters).
@@ -100,7 +116,10 @@ def win_path_link(
     if not isinstance(text, str) or _CONTROL.search(text):
         raise ValueError(f"not a Windows path: {path!r}")
     if _DRIVE_PATH.match(text):
-        rest = quote(_SLASHES.sub("/", text[2:]), safe="/")
+        plain = _SLASHES.sub("/", text[2:])
+        rest = quote(plain, safe="/")
+        if scheme == "scitex-open" and "%" in rest:
+            return f"{scheme}:///{_B64_MARK}/{_base64url(f'{text[0]}:{plain}')}"
         return f"{scheme}:///{text[0]}:{rest}"
     unc = _UNC_PATH.fullmatch(text)
     if unc and scheme != "file":

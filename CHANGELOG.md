@@ -5,6 +5,30 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.5]
+
+### Fixed
+- A `scitex-open:` link to a path with a non-ASCII name did nothing when
+  clicked in Thunderbird. Thunderbird decodes the percent-escapes of non-ASCII
+  characters before it starts the handler, so the handler received
+  `.../Thunderbird_ショートカット一覧_20261205.pdf` instead of the
+  `%E3%82%B7...` the notice carried (operator's click, 2026-12-05, Thunderbird
+  153.8.0 ESR). A path that would need any percent-escape (a space, a
+  non-ASCII character, a reserved character) is now linked as
+  `scitex-open:///b64/<base64url of the UTF-8 path, no padding>`, which holds
+  nothing a mail client can decode. A path made only of
+  `A-Z a-z 0-9 _ . ~ -` and separators keeps the readable
+  `scitex-open:///C:/dir/a.pdf`.
+
+### Changed
+- `win_path_link(path, scheme="scitex-open")` returns the `b64` form for such
+  paths. `scheme="file"` (the default of the function), UNC paths, `file://`
+  URLs, the link text and the plain-text part are unchanged. What an author
+  writes in a notice is unchanged: the plain Windows path.
+- A `scitex-open` handler must read the `b64` form
+  (contract in `18_notice-file-links.md`). Links sent by 0.9.4 are
+  percent-encoded; a handler should keep reading them.
+
 ## [0.9.4]
 
 ### Changed
