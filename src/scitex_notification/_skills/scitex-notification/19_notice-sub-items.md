@@ -2,7 +2,7 @@
 description: |
   [TOPIC] Sub-items and inline code in notices
   [DETAILS] One level of sub-items under a DONE/RUNNING item ({text, sub, ordered} or four-space indented lines), how they count toward the 40-line limit, the two-space string convention, and backtick spans rendered as <code>/<pre> in the HTML part.
-tags: [scitex-notification-notice-nested-lists-code]
+tags: [scitex-notification-notice-sub-items]
 ---
 
 # Sub-items and inline code in a notice

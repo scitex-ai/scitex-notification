@@ -23,7 +23,7 @@ versions follow [Semantic Versioning](https://semver.org/).
   span becomes a `<pre>` block. The plain-text part keeps the backticks.
 - The MCP tool `notification_send_agent_update` accepts the mapping form in
   `done` and `running`.
-- Skill leaf `19_notice-nested-lists-code.md`.
+- Skill leaf `19_notice-sub-items.md`.
 
 ### Notes
 - Line limits: an item and each of its sub-items count as one content line

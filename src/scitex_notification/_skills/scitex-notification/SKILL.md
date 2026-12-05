@@ -41,8 +41,8 @@ Multi-backend alerting with automatic fallback. One `alert()` covers local and r
 * [15_reply-threading](15_reply-threading.md) — In-Reply-To / References on `send_email`, `reply_subject`, notice reply subjects (`reply=True`)
 * [16_inbound-images](16_inbound-images.md) — every image in received mail: attachments, inline/cid, octet-stream, HEIC→PNG, remote https (guarded fetch)
 * [17_email-drafts](17_email-drafts.md) — place drafts in a mailbox's `\Drafts` folder (one guarded IMAP APPEND, `\Draft` flag); never sends; `drafts put|list` CLI
-* [18_notice-file-links](18_notice-file-links.md) — clickable local file/folder links in notices: Windows, UNC and `file://` paths, `<...>` for spaces, `win_path_link`
-* [19_notice-nested-lists-code](19_notice-nested-lists-code.md) — sub-items under a DONE/RUNNING item (`{text, sub, ordered}`), backtick code as `<code>`/`<pre>`, line counting
+* [18_notice-file-links](18_notice-file-links.md) — clickable Windows/UNC/`file://` paths; `win_path_link`
+* [19_notice-sub-items](19_notice-sub-items.md) — sub-items, code
 
 ### Environment
 * [20_env-vars](20_env-vars.md) — `SCITEX_NOTIFICATION_*` env vars
