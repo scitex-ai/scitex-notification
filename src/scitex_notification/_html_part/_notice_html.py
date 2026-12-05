@@ -8,21 +8,18 @@ from __future__ import annotations
 import html as _html
 
 from .._notice import NOTICE_SECTIONS, _parse_notice
-from ._file_links import _linkify as _inline
+from ._inline_code import _inline, _sub_item
+
+_SUB_LIST = "margin: 0.2em 0 0.4em; padding-left: 1.6em;"
 
 
 def _item_html(item) -> str:
-    """One DONE/RUNNING bullet, with its steps or sub-bullets as a nested list."""
-    children = getattr(item, "children", None)
-    if not children:
-        return f"<li>{_inline(item)}</li>"
+    """One DONE/RUNNING item: its text, then its sub-items as a nested list."""
+    if not item.sub:
+        return f"<li>{_inline(item.text)}</li>"
     tag = "ol" if item.ordered else "ul"
-    nested = "".join(f"<li>{_inline(child)}</li>" for child in children)
-    return (
-        f"<li>{_inline(item)}"
-        f'<{tag} style="margin: 0.3em 0 0.5em; padding-left: 1.8em;">{nested}</{tag}>'
-        "</li>"
-    )
+    sub = "".join(f"<li>{_sub_item(text)}</li>" for text in item.sub)
+    return f'<li>{_inline(item.text)}<{tag} style="{_SUB_LIST}">{sub}</{tag}></li>'
 
 
 def _notice_html(subject: str, body: str) -> str:
@@ -51,7 +48,7 @@ def _notice_html(subject: str, body: str) -> str:
                     f"{_inline(question.text)}"
                     f'<ul style="list-style: none; padding-left: 1em;">{options}</ul>'
                     f"recommend: <b>{_html.escape(question.recommend or '')}</b>"
-                    f" &nbsp; reply: {_inline(f'`{reply[0]} {reply[1]}`')}"
+                    f" &nbsp; reply: <code>{reply[0]} {_html.escape(reply[1])}</code>"
                     "</li>"
                 )
             out.append("</ol>")
@@ -65,5 +62,6 @@ def _notice_html(subject: str, body: str) -> str:
         "</body></html>",
     ]
     return "\n".join(out) + "\n"
+
 
 # EOF

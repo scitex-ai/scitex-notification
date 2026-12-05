@@ -42,7 +42,7 @@ Multi-backend alerting with automatic fallback. One `alert()` covers local and r
 * [16_inbound-images](16_inbound-images.md) — every image in received mail: attachments, inline/cid, octet-stream, HEIC→PNG, remote https (guarded fetch)
 * [17_email-drafts](17_email-drafts.md) — place drafts in a mailbox's `\Drafts` folder (one guarded IMAP APPEND, `\Draft` flag); never sends; `drafts put|list` CLI
 * [18_notice-file-links](18_notice-file-links.md) — file/folder links: `scitex-open:`/`file:` scheme
-* [19_notice-steps-code](19_notice-steps-code.md) — nested steps, code spans
+* [19_notice-sub-items](19_notice-sub-items.md) — sub-items, code
 
 ### Environment
 * [20_env-vars](20_env-vars.md) — `SCITEX_NOTIFICATION_*` env vars

@@ -13,6 +13,7 @@ import string
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional
 
+from ._notice_items import _bullet_line, _item_lines, _normalize_items, _one_line
 from ._template_registry import MessageFormatError
 
 # ----------------------------------------------------------------- notice ---
@@ -39,8 +40,9 @@ NOTICE_SECTION_MARK = "■"
 #: The rule printed between the content and the footer.
 NOTICE_RULE = "─" * 40
 #: Most content lines a notice may have: questions, options, recommendation
-#: and reply lines, and bullets. Blank lines, section headers, the rule and
-#: the footer are layout, not content, and are not counted.
+#: and reply lines, bullets and their sub-items (one line each). Blank lines,
+#: section headers, the rule and the footer are layout, not content, and are
+#: not counted.
 NOTICE_MAX_LINES = 40
 #: Longest single line; an item is one line, not a paragraph.
 NOTICE_MAX_LINE_CHARS = 200
@@ -56,10 +58,6 @@ _QUESTION = re.compile(r"^(\d+)\. (\S.*)$")
 _OPTION = re.compile(r"^ {3}([A-Z])\) (\S.*)$")
 _RECOMMEND = re.compile(r"^ {3}-> recommend: ([A-Z])$")
 _REPLY = re.compile(r'^ {3}reply: "(\d+) ([A-Z])"$')
-_BULLET = re.compile(r"^ {2}- (\S.*)$")
-# One level below a bullet: numbered steps or sub-bullets, never both.
-_STEP = re.compile(r"^ {4}(\d+)\. (\S.*)$")
-_SUB_BULLET = re.compile(r"^ {4}- (\S.*)$")
 # Shapes of credentials that must never be mailed (best-effort, deterministic).
 _SECRET = re.compile(
     r"(-----BEGIN [A-Z ]*PRIVATE KEY-----"
@@ -70,37 +68,6 @@ _SECRET = re.compile(
     r"|\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*\S+)",
     re.I,
 )
-
-
-def _one_line(value: Any, where: str, problems: list[str]) -> str:
-    text = "" if value is None else str(value)
-    if not text.strip():
-        problems.append(f"{where} is empty")
-    elif "\n" in text or "\r" in text:
-        problems.append(f"{where} must be a single line")
-    return " ".join(text.split())
-
-
-def _item_lines(item: Any, where: str, problems: list[str]) -> list[str]:
-    """Lines of one DONE/RUNNING item: a string, or text with ``steps``/``items``."""
-    if not isinstance(item, Mapping):
-        return [f"  - {_one_line(item, where, problems)}"]
-    lines = [f"  - {_one_line(item.get('text'), f'{where}.text', problems)}"]
-    steps, subs = item.get("steps") or [], item.get("items") or []
-    if set(item) - {"text", "steps", "items"} or (steps and subs):
-        problems.append(f"{where} takes 'text' and either 'steps' or 'items'")
-    for key, children in (("steps", steps), ("items", subs)):
-        if isinstance(children, (str, Mapping)):
-            problems.append(f"{where}.{key} must be a list of single lines")
-            continue
-        for n, child in enumerate(children, 1):
-            mark = f"{n}." if key == "steps" else "-"
-            if isinstance(child, Mapping):
-                problems.append(f"{where}.{key}[{n - 1}]: one nesting level only")
-                continue
-            text = _one_line(child, f"{where}.{key}[{n - 1}]", problems)
-            lines.append(f"    {mark} {text}")
-    return lines
 
 
 def _render_notice(data: Mapping[str, Any]) -> tuple[str, str]:
@@ -155,16 +122,9 @@ def _render_notice(data: Mapping[str, Any]) -> tuple[str, str]:
             block.insert(0, _HEADERS[0])
         blocks.append(block)
     for header, key in ((_HEADERS[1], "done"), (_HEADERS[2], "running")):
-        items = data.get(key) or []
-        if isinstance(items, str):
-            items = [items]
-        if isinstance(items, Mapping):
-            items = [items]
+        items = _normalize_items(data.get(key) or [], key, problems)
         if items:
-            block = [header]
-            for i, item in enumerate(items):
-                block += _item_lines(item, f"{key}[{i}]", problems)
-            blocks.append(block)
+            blocks.append([header] + [ln for item in items for ln in _item_lines(item)])
     blocks.append([NOTICE_RULE, f"agent: {agent} | host: {host} | card/PR: {refs}"])
     if problems:
         raise MessageFormatError("notice", problems)
@@ -179,18 +139,6 @@ class _Question:
     options: list = field(default_factory=list)  # [(letter, text)]
     recommend: Optional[str] = None
     reply: Optional[tuple] = None
-
-
-class _Item(str):
-    """A DONE/RUNNING bullet: its text, plus the lines nested under it."""
-
-    children: list  # [str]
-    ordered: bool  # numbered steps (True) or sub-bullets (False)
-
-    def __new__(cls, text: str):
-        item = super().__new__(cls, text)
-        item.children, item.ordered = [], False
-        return item
 
 
 @dataclass
@@ -339,30 +287,6 @@ def _question_line(line, blank_before, items, notice, problems) -> None:
         )
 
 
-def _bullet_line(line, blank_before, index, items, problems) -> None:
-    if blank_before:
-        problems.append(f"no blank line between bullets ({line!r})")
-    bullet, step, sub = _BULLET.match(line), _STEP.match(line), _SUB_BULLET.match(line)
-    if bullet:
-        items.append(_Item(bullet.group(1)))
-    elif (step or sub) and items:
-        parent = items[-1]
-        if parent.children and parent.ordered != bool(step):
-            problems.append(f"{line!r}: numbered steps or sub-bullets, not both")
-        elif step and int(step.group(1)) != len(parent.children) + 1:
-            problems.append(
-                f"step {line.strip()!r} should be numbered {len(parent.children) + 1}"
-            )
-        parent.ordered = bool(step)
-        parent.children.append((step or sub).group(2 if step else 1))
-    else:
-        problems.append(
-            f"{NOTICE_SECTIONS[index]} item {line!r} must be one '  - ' line "
-            "(two spaces, dash, space), or under it '    1. ' steps / '    - ' "
-            "sub-bullets (four spaces)"
-        )
-
-
 def _parse_sections(content: list[str], notice: _Notice, problems) -> None:
     if content and content[0] not in _HEADERS:
         problems.append(
@@ -395,7 +319,7 @@ def _parse_sections(content: list[str], notice: _Notice, problems) -> None:
         if index == 0:
             _question_line(line, blank_before, items, notice, problems)
         else:
-            _bullet_line(line, blank_before, index, items, problems)
+            _bullet_line(line, blank_before, NOTICE_SECTIONS[index], items, problems)
 
 
 def _check_questions(notice: _Notice, problems: list[str]) -> None:

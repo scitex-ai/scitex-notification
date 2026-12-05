@@ -190,6 +190,7 @@ def test_linkify_links_local_paths_and_urls(text, expected):
         (r"C:\a\フォルダ、次に", r"C:\a\フォルダ"),
         (r"C:\a\フォルダ。", r"C:\a\フォルダ"),
         ("C:\\a\\フォルダ\u3000次", r"C:\a\フォルダ"),
+        (r"`C:\a\b.pdf`", r"C:\a\b.pdf"),
         (r"'C:\a\b.pdf'", r"C:\a\b.pdf"),
         (r'"C:\a\b.pdf"', r"C:\a\b.pdf"),
         (r"**C:\a\b.pdf**", r"C:\a\b.pdf"),
@@ -487,7 +488,7 @@ def test_unknown_configured_scheme_is_an_error(link_scheme):
         '<C:\\a\\" onmouseover="alert(1)>',
         "<C:\\My Files\\it's \"final\" & done.pdf>",
         "C:\\a\\b#x&y=1;z",
-        "`C:\\a\\b&c;d.pdf`",
+        "C:\\a\\b&c;d.pdf",
     ],
 )
 def test_scitex_open_hrefs_hold_safe_characters_only(text, link_scheme):
@@ -503,18 +504,18 @@ def test_scitex_open_hrefs_hold_safe_characters_only(text, link_scheme):
 DONE_NOTICE = {
     "kind": "DONE",
     "title": "report ready",
-    "done": [ITEMS[0], "run `make test` first"],
+    "done": [ITEMS[0]],
     "meta": {"agent": "worker-1", "host": "h"},
 }
 
 
-def test_plain_text_part_names_no_scheme_and_keeps_backticks(link_scheme):
+def test_plain_text_part_names_no_scheme(link_scheme):
     # Arrange
     link_scheme(None)
     # Act
     _, body = render_template("notice", DONE_NOTICE)
     # Assert
-    assert body.startswith(f"■ DONE\n  - {ITEMS[0]}\n  - run `make test` first\n")
+    assert body.startswith(f"■ DONE\n  - {ITEMS[0]}\n\n") and "scitex-open" not in body
 
 
 def test_html_alternative_uses_scitex_open_by_default(link_scheme):
@@ -528,94 +529,3 @@ def test_html_alternative_uses_scitex_open_by_default(link_scheme):
         "scitex-open:///C:/Users/x/Downloads/%E5%A0%B1%E5%91%8A%E6%9B%B8/"
         "%E4%BA%88%E7%AE%97.xlsx"
     ]
-
-
-# --- code spans ------------------------------------------------------------------
-
-
-def test_backticks_become_a_code_span_without_the_backticks():
-    # Arrange
-    text = "run `ls -la  /tmp` there"
-    # Act
-    page = _linkify(text)
-    # Assert
-    assert re.fullmatch(
-        r'run <code style="[^"<>]*monospace[^"<>]*">ls -la  /tmp</code> there',
-        page,
-    )
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "`<script>alert(1)</script>`",
-        '`" onmouseover="alert(1)`',
-        "`</code><img src=x onerror=alert(1)>`",
-        "`a && b > c 'd'`",
-        '`C:\\a\\"><svg onload=alert(1)>`',
-    ],
-)
-def test_code_span_content_is_escaped(text):
-    # Arrange
-    allowed = re.compile(r'<code style="[^"<>]*">|</code>|<a href="[^"<>\']*">|</a>')
-    # Act
-    leftover = allowed.sub("", _linkify(text))
-    # Assert
-    assert not re.search(r"[<>\"']", leftover)
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "`curl https://example.org/a`",
-        r"`copy C:\in\a.csv U:\out\`",
-        r"`C:\tools\run.exe --all`",
-        "`cat file:///C:/a.txt`",
-    ],
-)
-def test_code_span_with_a_command_is_not_linked(text):
-    # Arrange
-    written = text
-    # Act
-    page = _linkify(written)
-    # Assert
-    assert "<a" not in page and "<code" in page
-
-
-@pytest.mark.parametrize(
-    "text, href",
-    [
-        (r"`C:\a\b.pdf`", "file:///C:/a/b.pdf"),
-        (r"`U:\home\x\報告書\`", "file:///U:/home/x/%E5%A0%B1%E5%91%8A%E6%9B%B8/"),
-        (r"`\\nas01\share\a.pdf`", "file://nas01/share/a.pdf"),
-    ],
-)
-def test_code_span_holding_exactly_one_path_is_linked(text, href):
-    # Arrange
-    shown = text.strip("`")
-    # Act
-    page = _linkify(text)
-    # Assert
-    assert re.fullmatch(
-        rf'<a href="{re.escape(href)}"><code style="[^"]*">{re.escape(shown)}</code></a>',
-        page,
-    )
-
-
-@pytest.mark.parametrize("text", ["a ` b", "``", "price is 5` and"])
-def test_unpaired_backticks_stay_text(text):
-    # Arrange
-    written = text
-    # Act
-    page = _linkify(written)
-    # Assert
-    assert "<code" not in page and "`" in page
-
-
-def test_html_alternative_renders_the_code_span():
-    # Arrange
-    subject, body = render_template("notice", DONE_NOTICE)
-    # Act
-    page = render_message_html("notice", subject, body)
-    # Assert
-    assert ">make test</code> first</li>" in page

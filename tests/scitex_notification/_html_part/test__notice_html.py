@@ -1,83 +1,175 @@
-"""Tests for the notice HTML part: nested lists under a DONE/RUNNING item."""
-
-import re
+"""Tests for the notice HTML part: nested lists and code, by parsed structure."""
 
 from scitex_notification import render_message_html, render_template
+from scitex_notification._templates import NOTICE_RULE
 
-META = {"agent": "worker-1", "host": "h"}
+META = {"agent": "worker-1", "host": "compute-01", "refs": ["card-7"]}
+SUBJECT = "[SciTeX][worker-1] DONE: key rotation"
+FOOTER = f"\n{NOTICE_RULE}\nagent: worker-1 | host: compute-01 | card/PR: card-7\n"
+INSTALL = "uv pip install --python ~/venv/bin/python 'scitex-notification>=1.0'"
 
 
-def _page(**sections):
-    data = {"kind": "DONE", "title": "handler installed", "meta": META, **sections}
+def _page(parse_html, **sections):
+    data = {"kind": "DONE", "title": "key rotation", "meta": META, **sections}
     subject, body = render_template("notice", data)
-    return render_message_html("notice", subject, body)
+    return parse_html(render_message_html("notice", subject, body))
 
 
-def _flat(page):
-    """The page with inline styles removed, for structural comparison."""
-    return re.sub(r' style="[^"]*"', "", page)
+def _section_list(root, name):
+    """The top-level list element that follows the ``<h3>`` named ``name``."""
+    body = root.find_all("body")[0]
+    children = [c for c in body.children if not isinstance(c, str)]
+    index = next(
+        i for i, c in enumerate(children) if c.tag == "h3" and c.text() == name
+    )
+    return children[index + 1]
 
 
-def test_steps_become_an_ordered_list_inside_their_item():
+def test_ordered_sub_items_are_an_ol_inside_the_parent_li(parse_html):
     # Arrange
-    done = [
-        {
-            "text": "ご確認の手順（ノートPCで）",
-            "steps": ["メールを開く", "リンクを押す"],
-        }
-    ]
+    item = {"text": "rotate the key:", "sub": ["export", "import"], "ordered": True}
     # Act
-    page = _flat(_page(done=done))
+    done = _section_list(_page(parse_html, done=[item, "tail"]), "DONE")
     # Assert
+    parent = done.elements("li")[0]
     assert (
-        "<ul>\n<li>ご確認の手順（ノートPCで）"
-        "<ol><li>メールを開く</li><li>リンクを押す</li></ol></li>\n</ul>"
-    ) in page
+        done.tag,
+        len(done.elements("li")),
+        parent.own_text(),
+        parent.child_tags(),
+        [li.text() for li in parent.elements("ol")[0].elements("li")],
+    ) == ("ul", 2, "rotate the key:", ["ol"], ["export", "import"])
 
 
-def test_items_become_an_unordered_list_inside_their_item():
+def test_unordered_sub_items_are_a_ul_inside_the_parent_li(parse_html):
     # Arrange
-    running = [{"text": "two jobs", "items": ["build", "upload"]}]
+    item = {"text": "hosts", "sub": ["compute-01", "compute-02"]}
     # Act
-    page = _flat(_page(running=running))
+    running = _section_list(
+        _page(parse_html, running=[item]), "RUNNING (no action needed)"
+    )
     # Assert
-    assert "<li>two jobs<ul><li>build</li><li>upload</li></ul></li>" in page
-
-
-def test_plain_items_stay_flat_list_items():
-    # Arrange
-    done = ["first", "second"]
-    # Act
-    page = _flat(_page(done=done))
-    # Assert
-    assert "<ul>\n<li>first</li>\n<li>second</li>\n</ul>" in page
-
-
-def test_nested_lines_get_links_code_spans_and_escaping():
-    # Arrange
-    done = [
-        {
-            "text": "check <b>this</b>",
-            "steps": [r"open C:\Users\x\Downloads\dir\ ", "run `make test` & wait"],
-        }
-    ]
-    # Act
-    page = _flat(_page(done=done))
-    # Assert
+    parent = running.elements("li")[0]
     assert (
-        "<li>check &lt;b&gt;this&lt;/b&gt;<ol>"
-        '<li>open <a href="scitex-open:///C:/Users/x/Downloads/dir/">'
-        "C:\\Users\\x\\Downloads\\dir\\</a></li>"
-        "<li>run <code>make test</code> &amp; wait</li></ol></li>"
-    ) in page
+        parent.child_tags(),
+        [li.text() for li in parent.elements("ul")[0].elements("li")],
+    ) == (["ul"], ["compute-01", "compute-02"])
 
 
-def test_reply_line_of_a_question_uses_the_code_style():
+def test_item_without_sub_items_has_no_nested_list(parse_html):
     # Arrange
-    questions = [{"text": "Ship it?", "options": ["yes", "no"], "recommend": "A"}]
-    data = {"kind": "NEEDS-YOU", "title": "ship", "meta": META, "questions": questions}
+    done = ["one", "two"]
+    # Act
+    section = _section_list(_page(parse_html, done=done), "DONE")
+    # Assert
+    assert [li.child_tags() for li in section.elements("li")] == [[], []]
+
+
+def test_legacy_indented_string_items_render_nested(parse_html):
+    # Arrange
+    done = ["to install:", "  1) stop the service", "  2) upgrade", "after", "  note"]
+    # Act
+    section = _section_list(_page(parse_html, done=done), "DONE")
+    # Assert
+    first, second = section.elements("li")
+    assert (
+        first.own_text(),
+        [li.text() for li in first.elements("ol")[0].elements("li")],
+        second.own_text(),
+        [li.text() for li in second.elements("ul")[0].elements("li")],
+    ) == ("to install:", ["stop the service", "upgrade"], "after", ["note"])
+
+
+def test_hand_written_nested_body_renders_nested(parse_html):
+    # Arrange
+    body = "■ DONE\n  - rotate:\n    1. export\n    2. import\n" + FOOTER
+    # Act
+    root = parse_html(render_message_html("notice", SUBJECT, body))
+    # Assert
+    parent = _section_list(root, "DONE").elements("li")[0]
+    assert [li.text() for li in parent.elements("ol")[0].elements("li")] == [
+        "export",
+        "import",
+    ]
+
+
+def test_command_on_its_own_sub_line_is_a_pre_block(parse_html):
+    # Arrange
+    item = {"text": "install:", "sub": ["stop it", f"`{INSTALL}`"], "ordered": True}
+    # Act
+    section = _section_list(_page(parse_html, done=[item]), "DONE")
+    # Assert
+    steps = section.elements("li")[0].elements("ol")[0].elements("li")
+    assert (steps[1].child_tags(), steps[1].text()) == (["pre"], INSTALL)
+
+
+def test_inline_code_in_an_item_is_a_code_element(parse_html):
+    # Arrange
+    done = ["ran `make check` on develop"]
+    # Act
+    section = _section_list(_page(parse_html, done=done), "DONE")
+    # Assert
+    item = section.elements("li")[0]
+    assert (
+        [c.text() for c in item.elements("code")],
+        item.text(),
+    ) == (["make check"], "ran make check on develop")
+
+
+def test_inline_code_in_a_question_and_its_options(parse_html):
+    # Arrange
+    data = {
+        "kind": "NEEDS-YOU",
+        "title": "upgrade?",
+        "meta": META,
+        "questions": [
+            {
+                "text": "Run `pip install -U x` now?",
+                "options": ["yes, `now`", "later"],
+                "recommend": "A",
+            }
+        ],
+    }
     subject, body = render_template("notice", data)
     # Act
-    page = render_message_html("notice", subject, body)
+    root = parse_html(render_message_html("notice", subject, body))
     # Assert
-    assert re.search(r'reply: <code style="[^"]*monospace[^"]*">1 A</code>', page)
+    question = _section_list(root, "NEEDS YOU").elements("li")[0]
+    assert [c.text() for c in question.find_all("code")][:2] == [
+        "pip install -U x",
+        "now",
+    ]
+
+
+def test_markup_in_items_and_sub_items_is_escaped(parse_html):
+    # Arrange
+    attack = "<img src=x onerror=alert(1)> `</code></li></ul><script>x()</script>`"
+    item = {"text": attack, "sub": [attack, "`</pre><script>y()</script>`"]}
+    # Act
+    root = _page(parse_html, done=[item])
+    # Assert
+    section = _section_list(root, "DONE")
+    assert (
+        root.find_all("script") + root.find_all("img"),
+        len(section.elements("li")),
+        section.elements("li")[0].own_text().strip(),
+    ) == ([], 1, "<img src=x onerror=alert(1)>")
+
+
+def test_no_element_carries_an_event_handler_or_script_url(parse_html):
+    # Arrange
+    attack = '`x" onmouseover="alert(1)` <a href="javascript:alert(1)">y</a>'
+    item = {"text": attack, "sub": [attack]}
+    # Act
+    root = _page(parse_html, done=[item])
+    # Assert
+    nodes = [n for tag in ("a", "code", "pre", "li", "ul") for n in root.find_all(tag)]
+    assert not [
+        (n.tag, key, value)
+        for n in nodes
+        for key, value in n.attrs.items()
+        if key.startswith("on") or "javascript:" in (value or "")
+    ]
+
+
+# EOF

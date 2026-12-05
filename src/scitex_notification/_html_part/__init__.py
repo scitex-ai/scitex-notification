@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # File: src/scitex_notification/_html_part/__init__.py
 
-"""The HTML alternative part of a message: notice layout, links and code spans."""
+"""The HTML alternative part of a message: notice layout, links, inline code."""
 
 from ._file_links import (
     LOCAL_LINK_SCHEMES,

@@ -16,6 +16,32 @@ except ImportError:
 
 from .._notice import NOTICE_KINDS
 
+#: DONE/RUNNING items of a notice: strings, or mappings with sub-items.
+_NOTICE_ITEMS = {
+    "type": "array",
+    "description": (
+        "one-line strings, or {text, sub: [one-line strings], "
+        "ordered: bool} for an item with sub-items"
+    ),
+    "items": {
+        "anyOf": [
+            {"type": "string"},
+            {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string"},
+                    "sub": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                    },
+                    "ordered": {"type": "boolean"},
+                },
+                "required": ["text"],
+            },
+        ]
+    },
+}
+
 __all__ = ["get_tool_schemas"]
 
 
@@ -247,8 +273,8 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
                             "required": ["text"],
                         },
                     },
-                    "done": {"type": "array", "items": {"type": "string"}},
-                    "running": {"type": "array", "items": {"type": "string"}},
+                    "done": _NOTICE_ITEMS,
+                    "running": _NOTICE_ITEMS,
                     "agent": {
                         "type": "string",
                         "description": "default SCITEX_CARDS_AGENT_ID",

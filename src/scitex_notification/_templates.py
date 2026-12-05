@@ -33,6 +33,10 @@ Built-in template ``notice`` — a short notice a person can act on at a glance:
 
     ■ DONE
       - <outcome, one line, with link>
+        - <sub-item, one line>
+      - <outcome with steps>
+        1. <step, one line>
+        2. <step>
 
     ■ RUNNING (no action needed)
       - <item>
@@ -55,6 +59,18 @@ at a glance):
 
 Sections appear in that order and empty ones are omitted. A blank line
 separates sections, questions and the footer rule; nothing else is blank.
+
+A DONE or RUNNING item may carry one level of sub-items directly under it,
+indented four spaces: all ``- `` (unordered) or all ``1. ``, ``2. `` ...
+(ordered). In structured data such an item is a mapping ``{"text": ...,
+"sub": [...], "ordered": bool}`` instead of a string; a string item starting
+with two spaces is a sub-item of the item before it. An item and each of its
+sub-items are one content line each toward ``NOTICE_MAX_LINES``
+(:mod:`scitex_notification._notice_items`).
+
+Text between backticks is code: the plain text keeps the backticks and the
+HTML part shows a ``<code>`` element; a sub-item that is one code span becomes
+a ``<pre>`` block (:mod:`scitex_notification._html_part._inline_code`).
 """
 
 from __future__ import annotations

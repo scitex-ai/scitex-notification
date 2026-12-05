@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # File: src/scitex_notification/_html_part/_file_links.py
 
-"""Inline markup of the HTML part: local file links and code spans.
+"""Clickable links to local files and folders in the HTML part of a message.
 
 A reader on Windows opens a folder with one click when the mail names it as a
 link. Three written forms become links (see ``_linkify``):
@@ -10,9 +10,6 @@ link. Three written forms become links (see ``_linkify``):
   -> ``scitex-open:///C:/...`` (or ``file:///C:/...``, see ``local_link_scheme``);
 * a UNC path: ``\\\\server\\share\\dir`` -> ``file://server/share/dir``;
 * a ``file://`` URL: ``file:///C:/Users/x/Downloads/dir/`` (kept a ``file:`` link).
-
-Text between backticks becomes a ``<code>`` span and is not searched for links;
-a span that is exactly one bare path is linked as well.
 
 A bare path ends at whitespace, at ``< > " ' ` | * ?``, at a full-width bracket
 or at ``、。，．；：！？``; trailing ``. , ; : ! ?`` and an unbalanced closing
@@ -42,11 +39,6 @@ __all__ = ["LOCAL_LINK_SCHEMES", "local_link_scheme", "win_path_link"]
 #: ``file`` needs none, but mail clients often refuse to follow it.
 LOCAL_LINK_SCHEMES = ("scitex-open", "file")
 _SCHEME_ENV = "SCITEX_NOTIFICATION_LOCAL_LINK_SCHEME"
-_CODE_STYLE = (
-    "font-family: Consolas, Menlo, monospace; font-size: 0.95em; "
-    "background-color: #f0f0f0; border: 1px solid #dddddd; border-radius: 3px; "
-    "padding: 0 3px; white-space: pre-wrap;"
-)
 
 _HOST = r"[A-Za-z0-9][A-Za-z0-9._-]*"
 _DRIVE_PATH = re.compile(r"[A-Za-z]:[\\/]")
@@ -58,16 +50,13 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 #: One character of a bare (undelimited) path or ``file://`` URL.
 _BARE = r"[^\s<>\"'`|*?（）「」『』【】〔〕［］｛｝〈〉《》、。，．；：！？]"
 _TOKEN = re.compile(
-    # `...`: a code span; its content is literal.
-    r"`(?P<code>[^`\n]+)`"
     # <...>: the explicit form, for paths with spaces or bracket characters.
-    r"|<(?P<angle>(?:[A-Za-z]:[\\/]|\\\\|//|file://)(?:[^<>]*[^<>\s])?)>"
+    r"<(?P<angle>(?:[A-Za-z]:[\\/]|\\\\|//|file://)(?:[^<>]*[^<>\s])?)>"
     r"|(?P<web>https?://[^\s<>\"']+)"
     rf"|(?P<file>(?<![A-Za-z0-9])file://{_BARE}+)"
     rf"|(?P<path>(?<![A-Za-z0-9])[A-Za-z]:[\\/]{_BARE}*"
     rf"|(?<![\\A-Za-z0-9])\\\\{_HOST}\\{_BARE}+)"
 )
-_BARE_PATH = re.compile(rf"(?:[A-Za-z]:[\\/]|\\\\{_HOST}\\|file://){_BARE}*")
 _OPENING = {")": "(", "]": "[", "}": "{"}
 
 
@@ -151,30 +140,13 @@ def _trim(token: str) -> str:
     return token
 
 
-def _code(content: str, scheme: str) -> str:
-    """A ``<code>`` span; linked when the content is exactly one bare path."""
-    code = f'<code style="{_CODE_STYLE}">{_html.escape(content, quote=True)}</code>'
-    if _BARE_PATH.fullmatch(content) and _trim(content) == content:
-        try:
-            href = _html.escape(_href(content, scheme), quote=True)
-        except ValueError:
-            return code
-        return f'<a href="{href}">{code}</a>'
-    return code
-
-
 def _linkify(text: str) -> str:
-    """Escape ``text`` for HTML; link URLs and local paths; mark up code spans."""
+    """Escape ``text`` for HTML; link http(s) URLs and local file paths."""
     scheme = local_link_scheme()
     out: list[str] = []
     position = 0
     for match in _TOKEN.finditer(text):
         kind = match.lastgroup
-        if kind == "code":
-            out.append(_html.escape(text[position : match.start()], quote=True))
-            out.append(_code(match.group(kind), scheme))
-            position = match.end()
-            continue
         start = match.start(kind)
         shown = match.group(kind)
         if kind in ("file", "path"):
