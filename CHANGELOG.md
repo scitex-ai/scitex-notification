@@ -5,6 +5,37 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.3]
+
+### Added
+- Nested lists in a notice. A `done` / `running` item may be a mapping
+  `{"text": ..., "steps": [...]}` (numbered steps) or
+  `{"text": ..., "items": [...]}` (sub-bullets), one level deep. The plain-text
+  part indents them four spaces under the item (`    1. ...` / `    - ...`);
+  the HTML part nests an `<ol>` / `<ul>` inside the item. Nested lines count
+  toward the 40-line limit and obey the 200-character line limit. Plain string
+  items render exactly as before.
+- Code spans. Text between backticks renders as a monospace `<code>` box
+  (inline CSS) in the HTML part; the plain-text part keeps the backticks. The
+  content is HTML-escaped and not searched for links, except that a span
+  holding exactly one bare path is linked like that path.
+- `win_path_link(path, scheme="scitex-open")` returns
+  `scitex-open:///C:/...` for a drive-letter path.
+- `SCITEX_NOTIFICATION_LOCAL_LINK_SCHEME` and `notification.html.
+  local_link_scheme` in `config.yaml` (`scitex-open` or `file`).
+- Skill leaf `19_notice-steps-code.md`.
+
+### Changed
+- The notice HTML part links a drive-letter path as `scitex-open:///C:/...`
+  instead of `file:///C:/...`. Mail clients refuse to follow `file:` links from
+  a message (Thunderbird bug 538122); `scitex-open:` is handed to a handler
+  registered on the reader's machine, which shows the file or folder in
+  Explorer (contract in `18_notice-file-links.md`; the package ships no
+  handler). Set the scheme to `file` to get the 0.9.2 links back. UNC paths and
+  `file://` URLs written in the text remain `file:` links. The link text and
+  the plain-text part are unchanged.
+- The `reply:` hint of a question uses the same `<code>` style.
+
 ## [0.9.2]
 
 ### Added

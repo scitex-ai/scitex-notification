@@ -35,7 +35,7 @@ Requires `SCITEX_NOTIFICATION_TWILIO_*` env vars (see `20_env-vars.md`).
 |-------------------------|--------------------------------------------------|
 | `available_backends()`  | List of backend names whose deps + creds are OK  |
 | `__version__`           | Installed package version                        |
-| `win_path_link(path)`   | `file://` URL of a Windows or UNC path (`18_notice-file-links.md`) |
+| `win_path_link(path, scheme="file")` | `file://` or `scitex-open:` URL of a Windows path (`18_notice-file-links.md`) |
 
 ## Example
 

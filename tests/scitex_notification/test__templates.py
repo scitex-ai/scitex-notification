@@ -482,7 +482,7 @@ def test_html_alternative_has_headings_lists_and_footer():
             ">NEEDS YOU</h3>",
             '<li value="1"',
             "<b>B)</b> no, prune old runs",
-            "<code>1 A</code>",
+            ">1 A</code>",
             ">RUNNING (no action needed)</h3>",
             '<a href="https://example.org/run/42">',
             "<hr>",

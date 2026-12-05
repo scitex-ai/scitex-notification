@@ -11,6 +11,20 @@ from .._notice import NOTICE_SECTIONS, _parse_notice
 from ._file_links import _linkify as _inline
 
 
+def _item_html(item) -> str:
+    """One DONE/RUNNING bullet, with its steps or sub-bullets as a nested list."""
+    children = getattr(item, "children", None)
+    if not children:
+        return f"<li>{_inline(item)}</li>"
+    tag = "ol" if item.ordered else "ul"
+    nested = "".join(f"<li>{_inline(child)}</li>" for child in children)
+    return (
+        f"<li>{_inline(item)}"
+        f'<{tag} style="margin: 0.3em 0 0.5em; padding-left: 1.8em;">{nested}</{tag}>'
+        "</li>"
+    )
+
+
 def _notice_html(subject: str, body: str) -> str:
     notice, _ = _parse_notice(subject, body, None)
     out = [
@@ -37,13 +51,13 @@ def _notice_html(subject: str, body: str) -> str:
                     f"{_inline(question.text)}"
                     f'<ul style="list-style: none; padding-left: 1em;">{options}</ul>'
                     f"recommend: <b>{_html.escape(question.recommend or '')}</b>"
-                    f" &nbsp; reply: <code>{reply[0]} {_html.escape(reply[1])}</code>"
+                    f" &nbsp; reply: {_inline(f'`{reply[0]} {reply[1]}`')}"
                     "</li>"
                 )
             out.append("</ol>")
         else:
             out.append("<ul>")
-            out += [f"<li>{_inline(item)}</li>" for item in items]
+            out += [_item_html(item) for item in items]
             out.append("</ul>")
     out += [
         "<hr>",
