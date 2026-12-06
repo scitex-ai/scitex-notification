@@ -115,6 +115,16 @@ from ._local_config import (  # noqa: E402
     AgentUpdateConfig,
     load_agent_update_config,
 )
+from ._notice_filing import (  # noqa: E402
+    FilingConfig,
+    FilingConfigError,
+    FilingPlan,
+    FilingRefused,
+    file_notices,
+    list_filing_folders,
+    load_filing_config,
+    resolve_folder,
+)
 from ._notify_legacy import notify, send_gmail  # noqa: E402
 from ._profiles import Profile, ProfileError, get_profile, send_with_profile  # noqa: E402
 from ._rate_limit import RateLimiter  # noqa: E402
@@ -158,6 +168,14 @@ __all__ = [
     "archive_processed",
     "check_imap_command",
     "describe_plan",
+    "FilingConfig",
+    "FilingConfigError",
+    "FilingPlan",
+    "FilingRefused",
+    "file_notices",
+    "list_filing_folders",
+    "load_filing_config",
+    "resolve_folder",
     "DRAFT_ID_HEADER",
     "Draft",
     "DraftRefused",

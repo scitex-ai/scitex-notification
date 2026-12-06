@@ -20,6 +20,7 @@ from ._email_cmds import COMMANDS as _EMAIL_COMMANDS
 from ._helpers import group_to_json, print_help_recursive
 from ._mcp_cmds import mcp
 from ._message_cmds import COMMANDS as _MESSAGE_COMMANDS
+from ._notices_cmds import COMMANDS as _NOTICES_COMMANDS
 from ._notify_cmds import (  # noqa: F401
     call,
     list_backends,
@@ -125,6 +126,8 @@ for _command in _MESSAGE_COMMANDS:
 for _command in _EMAIL_COMMANDS:
     cli.add_command(_command)
 for _command in _DRAFTS_COMMANDS:
+    cli.add_command(_command)
+for _command in _NOTICES_COMMANDS:
     cli.add_command(_command)
 cli.add_command(_deprecated_redirect("sms", "send-sms"))
 cli.add_command(_deprecated_redirect("backends", "list-backends"))

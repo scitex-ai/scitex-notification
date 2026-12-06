@@ -5,6 +5,43 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.9]
+
+### Added
+- Notice filing: `notices move [--dry-run] [--yes] [--message-id ID --wait N]`,
+  `notices list-folders`, `notices show-config` and `file_notices`,
+  `list_filing_folders`, `load_filing_config`, `resolve_folder`. The operator
+  keeps a folder per project under one parent folder of his mailbox and asked
+  for each agent notice to land in its folder, with the mapping adjustable
+  under `~/.scitex/notification` (2026-12-06). A notice is sent as before;
+  afterwards it is moved, in the recipient mailbox, from INBOX into the
+  subfolder the knob names for its agent (From display name) or subject.
+  Delivery never depends on it: a notice that cannot be filed stays in INBOX.
+- The knob: `notification.notice_filing` in
+  `~/.scitex/notification/notice-filing.yaml` (shared), then `config.yaml`
+  (host-private), then `$SCITEX_NOTIFICATION_CONFIG`; project scope is not
+  read. Keys `enabled` (default false), `new_mail_only` (default true, for
+  sending wrappers), `default_folder`, `backlog_days`, `max_messages`,
+  `agents` (glob -> folder) and `rules` (agent glob and/or subject regular
+  expression -> folder, first match wins). Scalars resolve as direct -> YAML
+  -> environment -> default. An unusable entry refuses the whole knob.
+- Bounds: the mailbox, the parent folder name and the sender come from the
+  environment only (`SCITEX_NOTIFICATION_FILING_*`), so a launcher pins them;
+  there is no option to name a destination. A destination must be an existing,
+  selectable subfolder of the one folder named like the parent, without a
+  special-use attribute; no folder is created. Only messages whose single
+  From is the sender and whose To/Cc names the mailbox owner move; a message
+  naming a protected address (`keeper@scitex.ai`) in any address header never
+  does. Only header fields are fetched (`BODY.PEEK`).
+- IMAP guard: `approve_move(uids, destination)` and
+  `check_imap_command(..., move_only=True)`, a narrower allowance than the
+  archive's: SELECT and `UID MOVE` of the approved UIDs into the approved
+  folder, and nothing else (no COPY, STORE, EXPUNGE). The archive and draft
+  allowances are unchanged. A server without MOVE is refused.
+- Skill leaf `21_notice-filing.md`, including the caveat that the From
+  header is not authenticated (a forged notice is filed like a real one;
+  filing only moves it to an existing subfolder).
+
 ## [0.9.8]
 
 ### Added

@@ -14,5 +14,6 @@
 nouns:
   - email
   - drafts
+  - notices
 transitive_verbs:
   - call
