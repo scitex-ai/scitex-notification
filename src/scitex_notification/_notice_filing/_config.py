@@ -232,6 +232,27 @@ def load_filing_config(
     )
 
 
+RESCUE_SECTION = "junk_rescue"
+
+
+def load_junk_rescue_enabled(
+    config_path: Path | str | None = None,
+    *,
+    environ: Mapping[str, str] | None = None,
+) -> bool:
+    """The knob ``notification.junk_rescue.enabled`` (default false).
+
+    It gates only the automatic rescue after a send (``notices rescue
+    --auto``); a rescue run by hand does not read it. Same files, in the
+    same order, as the filing knob.
+    """
+    environ = os.environ if environ is None else environ
+    merged: dict[str, Any] = {}
+    for path in filing_config_paths(config_path, environ):
+        merged.update(_read_yaml_section(path, RESCUE_SECTION))
+    return _bool(merged.get("enabled", False))
+
+
 def resolve_folder(config: FilingConfig, agent: str | None, subject: str = "") -> str:
     """The folder (relative to the filing parent) for one notice; ``""`` = INBOX.
 

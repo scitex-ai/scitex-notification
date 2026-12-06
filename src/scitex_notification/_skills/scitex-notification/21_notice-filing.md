@@ -65,6 +65,8 @@ scitex-notification notices move --yes            # UID MOVE
 scitex-notification notices move --yes --message-id '<id@host>' --wait 60
 scitex-notification notices restore                # dry run: count per subfolder
 scitex-notification notices restore --yes          # UID MOVE everything filed back to INBOX
+scitex-notification notices rescue [--all] [--why]  # dry run: our notices in the junk folder
+scitex-notification notices rescue --yes           # UID MOVE our own notices from junk to INBOX
 ```
 
 ```python

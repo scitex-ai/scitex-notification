@@ -401,4 +401,144 @@ def test_cli_restore_output_never_holds_the_password(env):
     assert "unique-secret-value" not in result.output
 
 
+def _junk(env):
+    """Add a junk folder holding one of our notices and one stranger's mail."""
+    variables, state, knob = env
+    state.folders["junk"] = []
+    verdict = (
+        "Authentication-Results: mx.example.org; dkim=pass header.d=example.org\r\n"
+    )
+    state.add("junk", Message(1, set(), notice(31, "kkj", extra=verdict), ARRIVED))
+    state.add(
+        "junk",
+        Message(2, set(), notice(32, "kkj", sender="stranger@example.org"), ARRIVED),
+    )
+    state.add("junk", Message(3, set(), notice(33, "kkj"), ARRIVED))
+    return {**variables, "SCITEX_NOTIFICATION_FILING_JUNK": "junk"}, state, knob
+
+
+def test_cli_rescue_without_yes_moves_nothing(env):
+    # Arrange
+    variables, state, _ = _junk(env)
+    # Act
+    _invoke(variables, "rescue")
+    # Assert
+    assert state.uids("junk") == [1, 2, 3]
+
+
+def test_cli_rescue_yes_moves_only_our_notice(env):
+    # Arrange
+    variables, state, _ = _junk(env)
+    # Act
+    _invoke(variables, "rescue", "--yes")
+    # Assert
+    assert state.uids("junk") == [2, 3]
+
+
+def test_cli_rescue_dry_run_wins_over_yes(env):
+    # Arrange
+    variables, state, _ = _junk(env)
+    # Act
+    _invoke(variables, "rescue", "--yes", "--dry-run")
+    # Assert
+    assert state.uids("junk") == [1, 2, 3]
+
+
+def test_cli_rescue_json_lists_our_notice(env):
+    # Arrange
+    variables, _, _ = _junk(env)
+    # Act
+    result = _invoke(variables, "rescue", "--json")
+    # Assert
+    assert [m["subject"] for m in json.loads(result.output)["ours"]] == [
+        "[SciTeX][kkj] DONE: item 31"
+    ]
+
+
+def test_cli_rescue_all_lists_the_other_mail(env):
+    # Arrange
+    variables, _, _ = _junk(env)
+    # Act
+    result = _invoke(variables, "rescue", "--all", "--json")
+    # Assert
+    assert [m["uid"] for m in json.loads(result.output)["others"]] == [2]
+
+
+def test_cli_rescue_auto_is_off_by_default(env):
+    # Arrange
+    variables, state, _ = _junk(env)
+    # Act
+    _invoke(variables, "rescue", "--yes", "--auto")
+    # Assert
+    assert state.uids("junk") == [1, 2, 3]
+
+
+def test_cli_rescue_auto_off_contacts_no_server(env):
+    # Arrange
+    variables, state, _ = _junk(env)
+    # Act
+    _invoke(variables, "rescue", "--yes", "--auto")
+    # Assert
+    assert state.commands == []
+
+
+def test_cli_rescue_auto_moves_when_the_knob_is_on(env):
+    # Arrange
+    variables, state, knob = _junk(env)
+    knob.write_text(KNOB + "  junk_rescue:\n    enabled: true\n", encoding="utf-8")
+    # Act
+    _invoke(variables, "rescue", "--yes", "--auto")
+    # Assert
+    assert state.uids("junk") == [2, 3]
+
+
+def test_cli_rescue_waits_for_the_awaited_notice_only_briefly(env):
+    # Arrange
+    variables, state, _ = _junk(env)
+    # Act
+    result = _invoke(
+        variables, "rescue", "--yes", "--json", "--message-id", "<absent@example.org>"
+    )
+    # Assert
+    assert json.loads(result.output)["moved"] == 1
+
+
+def test_cli_rescue_without_a_pinned_junk_folder_is_refused(env):
+    # Arrange
+    variables, _, _ = env
+    # Act
+    result = _invoke(variables, "rescue", "--yes")
+    # Assert
+    assert result.exit_code == 2
+
+
+def test_cli_rescue_takes_no_folder_argument(env):
+    # Arrange
+    variables, _, _ = _junk(env)
+    # Act
+    result = _invoke(variables, "rescue", "--yes", "--junk", "INBOX")
+    # Assert
+    assert result.exit_code == 2
+
+
+def test_cli_rescue_output_never_holds_the_password(env):
+    # Arrange
+    variables, _, _ = _junk(env)
+    # Act
+    result = _invoke(variables, "rescue", "--yes", "--all", "--why", "--json")
+    # Assert
+    assert "unique-secret-value" not in result.output
+
+
+def test_cli_rescue_json_marks_the_unauthenticated_notice(env):
+    # Arrange
+    variables, _, _ = _junk(env)
+    # Act
+    result = _invoke(variables, "rescue", "--json")
+    # Assert
+    assert [
+        (m["uid"], m["verified"]) for m in json.loads(result.output)["unverified"]
+    ] == [(3, False)]
+
+
 # EOF
