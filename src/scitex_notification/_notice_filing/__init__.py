@@ -18,6 +18,8 @@ subfolder the knob names for its agent or subject:
   names the mailbox owner are touched. A message naming a protected address
   (the approval keeper) is never moved.
 * A failure leaves the notice in INBOX: delivery never depends on filing.
+* :func:`restore_notices` is the way back when filing is switched off: it
+  moves what is in the subfolders to INBOX, again with ``UID MOVE`` only.
 """
 
 from ._config import (
@@ -40,6 +42,7 @@ from ._file import (
     plan_filing,
 )
 from ._parent import FilingFolders, FilingRefused, find_filing_folders
+from ._restore import RestoredFolder, RestorePlan, describe_restore, restore_notices
 
 __all__ = [
     "KEEP_IN_INBOX",
@@ -50,8 +53,11 @@ __all__ = [
     "FilingPlan",
     "FilingRefused",
     "FilingRule",
+    "RestorePlan",
+    "RestoredFolder",
     "check_folder",
     "describe_filing",
+    "describe_restore",
     "file_notices",
     "find_filing_folders",
     "list_all_folder_names",
@@ -60,6 +66,7 @@ __all__ = [
     "notice_agent",
     "plan_filing",
     "resolve_folder",
+    "restore_notices",
 ]
 
 # EOF

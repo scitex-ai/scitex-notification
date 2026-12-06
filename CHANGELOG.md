@@ -5,6 +5,21 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.12]
+
+### Added
+- `notices restore` and `restore_notices`: the way back when notice filing is
+  switched off. The operator found that filed notices did not show as new,
+  had no unread count and were not visible on his phone, and asked for them
+  in INBOX again (2026-12-06). It opens each existing subfolder of the pinned
+  parent and moves what is in it to INBOX with `UID MOVE`, which keeps the
+  flags (read stays read, unread stays unread). A dry run unless `--yes`; the
+  dry run reports the message count per subfolder. The source is only a
+  subfolder of the parent and the destination only INBOX; a message naming a
+  protected address stays where it is; no COPY, STORE or EXPUNGE; no folder
+  is created or removed; a server without MOVE is refused. It does not read
+  the filing knob, so it works with filing disabled.
+
 ## [0.9.11]
 
 ### Added
