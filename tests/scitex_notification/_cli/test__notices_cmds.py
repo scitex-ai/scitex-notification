@@ -414,7 +414,15 @@ def _junk(env):
         Message(2, set(), notice(32, "kkj", sender="stranger@example.org"), ARRIVED),
     )
     state.add("junk", Message(3, set(), notice(33, "kkj"), ARRIVED))
-    return {**variables, "SCITEX_NOTIFICATION_FILING_JUNK": "junk"}, state, knob
+    return (
+        {
+            **variables,
+            "SCITEX_NOTIFICATION_FILING_AUTHSERV": "mx.example.org",
+            "SCITEX_NOTIFICATION_FILING_JUNK": "junk",
+        },
+        state,
+        knob,
+    )
 
 
 def test_cli_rescue_without_yes_moves_nothing(env):
@@ -554,7 +562,15 @@ def _two_junk_folders(env):
     )
     state.folders["Junk"] = []
     state.add("Junk", Message(1, set(), notice(34, "kkj", extra=verdict), ARRIVED))
-    return {**variables, "SCITEX_NOTIFICATION_FILING_JUNK": "junk\nJunk"}, state, knob
+    return (
+        {
+            **variables,
+            "SCITEX_NOTIFICATION_FILING_AUTHSERV": "mx.example.org",
+            "SCITEX_NOTIFICATION_FILING_JUNK": "junk\nJunk",
+        },
+        state,
+        knob,
+    )
 
 
 def test_cli_rescue_reads_each_pinned_junk_folder(env):

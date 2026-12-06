@@ -13,6 +13,7 @@ launcher can pin them and callers can supply nothing but the run mode:
   SCITEX_NOTIFICATION_FILING_SENDER     the notice sender's address
   SCITEX_NOTIFICATION_FILING_JUNK       the junk folder(s) `rescue` reads, one exact
                                         name per line (required by it)
+  SCITEX_NOTIFICATION_FILING_AUTHSERV    trusted Authentication-Results server (required by rescue)
   SCITEX_NOTIFICATION_FILING_LOG        move log (0600); default
                                         ~/.scitex/notification/runtime/notice-filing/filing-log.jsonl
 
@@ -26,6 +27,7 @@ from __future__ import annotations
 import imaplib
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -428,7 +430,15 @@ def rescue_cmd(dry_run, yes, list_all, why, auto, message_id, wait, as_json):
     # name refuses the whole run, also for the folders named before it.
     if any(is_reserved_folder(name, (ident["PARENT"],)) for name in junk):
         _fail("a pinned junk folder name is reserved; nothing was contacted")
-    options = {"apply": yes and not dry_run, "list_all": list_all, "why": why}
+    authserv = os.environ.get(ENV + "AUTHSERV", "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9.-]{1,255}", authserv):
+        _fail("invalid or missing " + ENV + "AUTHSERV")
+    options = {
+        "authserv": authserv,
+        "apply": yes and not dry_run,
+        "list_all": list_all,
+        "why": why,
+    }
     client = None
     try:
         client = _connect(ident)

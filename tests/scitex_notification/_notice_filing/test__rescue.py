@@ -22,6 +22,7 @@ from .conftest import ARRIVED, OWNER, PARENT, SENDER, Message, connect, notice, 
 
 MUTATING = ("STORE", "COPY", "EXPUNGE", "APPEND", "CREATE", "DELETE", "CLOSE", "RENAME")
 JUNK = "junk"
+AUTHSERV = "mx.example.org"
 SPAM = (
     b"From: Prize Office <win@spam.example>\r\nTo: owner@example.org\r\n"
     b"Subject: You won\r\nMessage-ID: <spam-1@spam.example>\r\n\r\nclick\r\n"
@@ -31,7 +32,14 @@ PASS = (
     " dkim=pass header.d=example.org; dmarc=pass header.from=example.org\r\n"
 )
 _AR = "Authentication-Results: mx.example.org; "
+_SUBMISSION = "Received: from mail.example.org by mx.example.org with ESMTPSA; Sat, 6 Dec 2026 00:00:00 +0000\r\n"
 UNPROVEN = {
+    "untrusted-verifier": "Authentication-Results: other.example; dkim=pass header.d=example.org\r\n",
+    "auth-without-trace": _AR + f"auth=pass smtp.auth={SENDER}\r\n",
+    "auth-wrong-account": _SUBMISSION + _AR + "auth=pass smtp.auth=other@example.org\r\n",
+    "auth-with-dkim-fail": _SUBMISSION + _AR + f"auth=pass smtp.auth={SENDER}; dkim=fail\r\n",
+    "auth-ordinary-smtp-hop": _SUBMISSION.replace("ESMTPSA", "ESMTPS")
+    + _AR + f"auth=pass smtp.auth={SENDER}\r\n",
     "no-header": "",
     "dkim-fail": _AR + "dkim=fail header.d=example.org\r\n",
     "dmarc-fail-dkim-pass": (
@@ -90,6 +98,7 @@ def rescue(server, tmp_path, **overrides):
     client = connect(server)
     options = dict(
         junk=JUNK,
+        authserv=AUTHSERV,
         sender=SENDER,
         owner=OWNER,
         log_path=tmp_path / "logs" / "filing.jsonl",
@@ -442,7 +451,7 @@ def test_an_unguarded_client_is_refused(imap_server, tmp_path):
     client.login(OWNER, "pw")
     # Act
     with pytest.raises(FilingRefused, match="guarded"):
-        rescue_notices(client, junk=JUNK, sender=SENDER, owner=OWNER)
+        rescue_notices(client, junk=JUNK, sender=SENDER, owner=OWNER, authserv=AUTHSERV)
     # Assert
     client.logout()
 
@@ -466,6 +475,7 @@ def test_guard_is_closed_again_after_a_run(imap_server, tmp_path):
     rescue_notices(
         client,
         junk=JUNK,
+        authserv=AUTHSERV,
         sender=SENDER,
         owner=OWNER,
         apply=True,
@@ -577,6 +587,7 @@ def test_a_notice_the_server_does_not_vouch_for_is_listed(imap_server, tmp_path,
 
 
 VOUCHED = {
+    "smtp-auth": _SUBMISSION + _AR + f'auth=pass smtp.auth="{SENDER.upper()}"\r\n',
     "dkim-d": "Authentication-Results: mx.example.org; dkim=pass header.d=example.org\r\n",
     "dkim-i": "Authentication-Results: mx.example.org; dkim=pass header.i=@example.org\r\n",
     "dmarc": "Authentication-Results: mx.example.org; dmarc=pass header.from=example.org\r\n",
@@ -615,7 +626,7 @@ def test_sender_verified_reads_only_the_topmost_header():
 
     header = email.message_from_string(UNPROVEN["forged-second-header"] + "\r\n")
     # Act
-    verified = sender_verified(header, SENDER)
+    verified = sender_verified(header, SENDER, AUTHSERV)
     # Assert
     assert verified is False
 

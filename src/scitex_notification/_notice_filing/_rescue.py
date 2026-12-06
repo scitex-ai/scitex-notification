@@ -31,9 +31,17 @@ from ._parent import FilingRefused
 # As filing's FETCH_ITEMS, plus the receiving server's authentication verdict.
 RESCUE_FETCH_ITEMS = (
     "(UID FLAGS INTERNALDATE BODY.PEEK[HEADER.FIELDS "
-    "(MESSAGE-ID FROM SENDER REPLY-TO TO CC BCC SUBJECT AUTHENTICATION-RESULTS)])"
+    "(MESSAGE-ID FROM SENDER REPLY-TO TO CC BCC SUBJECT AUTHENTICATION-RESULTS"
+    " RECEIVED)])"
 )
 _VERDICT = re.compile(r"\b(spf|dkim|dmarc)\s*=\s*([a-z]+)", re.IGNORECASE)
+_AUTH_PASS = re.compile(r"^auth\s*=\s*pass(?:\s|$)", re.IGNORECASE)
+_SMTP_AUTH = re.compile(r'(?<![\w.])smtp\.auth\s*=\s*(?:"([^"\r\n]+)"|([^\s;]+))', re.I)
+_FAIL = re.compile(r"^\w[\w-]*(?:/\d+)?\s*=\s*fail(?:\s|$)", re.I)
+_TRACE = re.compile(
+    r"^(?:from\s+\S+\s+)?by\s+([A-Za-z0-9.-]+)\s+with\s+(?:ESMTPA|ESMTPSA)\b", re.I
+)
+_COMMENT = re.compile(r"\([^()]*\)")
 _DKIM_DOMAIN = re.compile(r"\bheader\.(?:d|i)\s*=\s*(?:[^\s;@]*@)?([^\s;]+)", re.I)
 _DMARC_DOMAIN = re.compile(r"\bheader\.from\s*=\s*(?:[^\s;@]*@)?([^\s;]+)", re.I)
 # Folders that can never be a junk folder, whatever a launcher pins.
@@ -184,25 +192,42 @@ def _aligned(found: str, domain: str) -> bool:
     return found == domain or found.endswith("." + domain)
 
 
-def sender_verified(header, sender: str) -> bool:
-    """True only when the receiving server vouches for ``sender``'s domain.
+def authserv_id(header) -> str:
+    """Return the first Authentication-Results header's server identifier."""
+    value = str(header.get("Authentication-Results", ""))
+    server, delimiter, _ = value.partition(";")
+    parts = server.split()
+    return parts[0].casefold() if delimiter and parts else ""
 
-    The topmost Authentication-Results header must hold no ``fail`` verdict
-    and at least one of: ``dkim=pass`` whose ``header.d`` / ``header.i`` is
-    the sender's domain (or a subdomain of it), or ``dmarc=pass`` whose
-    ``header.from`` is. No header, a failure anywhere in it, a pass for
-    another domain, or only ``spf=pass`` all give False.
-    """
-    value = header.get("Authentication-Results")
-    summary = auth_summary(header)
-    if not value or "fail" in summary:
+
+def received_submission(header, authserv: str) -> bool:
+    """Require an authenticated SMTP hop recorded by the pinned server."""
+    value = str(header.get("Received", ""))
+    while (without_comments := _COMMENT.sub(" ", value)) != value:
+        value = without_comments
+    trace = value.partition(";")[0].strip()
+    match = _TRACE.match(trace)
+    return bool(match and match[1].casefold() == authserv.casefold())
+
+
+def sender_verified(header, sender: str, authserv: str) -> bool:
+    """Require a pinned verifier and an aligned domain or authenticated sender."""
+    if authserv_id(header) != authserv.casefold():
         return False
-    # The inbox reader's check (dkim or dmarc pass); alignment is added below.
-    if not re.search(r"\b(dkim|dmarc)=pass\b", summary):
+    value = str(header.get("Authentication-Results", ""))
+    clauses = [" ".join(clause.split()) for clause in value.split(";")[1:]]
+    if any(_FAIL.match(clause) for clause in clauses):
         return False
+    if received_submission(header, authserv):
+        for clause in clauses:
+            if _AUTH_PASS.match(clause):
+                accounts = _SMTP_AUTH.findall(_COMMENT.sub(" ", clause))
+                if len(accounts) == 1:
+                    quoted, bare = accounts[0]
+                    if (quoted or bare).casefold() == sender.casefold():
+                        return True
     domain = sender.rsplit("@", 1)[-1].lower()
-    for clause in str(value).split(";"):
-        clause = " ".join(clause.split())
+    for clause in clauses:
         for method, pattern in (("dkim", _DKIM_DOMAIN), ("dmarc", _DMARC_DOMAIN)):
             if not re.search(rf"\b{method}\s*=\s*pass\b", clause, re.I):
                 continue
@@ -219,7 +244,9 @@ def _text(value) -> str:
     return " ".join(text.split())[:SUBJECT_LIMIT]
 
 
-def _describe(item: ArchiveCandidate, ours: bool, verified: bool = False) -> JunkMessage:
+def _describe(
+    item: ArchiveCandidate, ours: bool, verified: bool = False
+) -> JunkMessage:
     date = item.internaldate.isoformat() if item.internaldate else ""
     return JunkMessage(
         uid=item.uid,
@@ -241,7 +268,9 @@ def _is_ours(item: ArchiveCandidate, sender: str, owner: str) -> bool:
     return owner.lower() in _addresses(item.header, "To", "Cc")
 
 
-def _examine(client, plan: RescuePlan, sender: str, owner: str, list_all: bool) -> None:
+def _examine(
+    client, plan: RescuePlan, sender: str, owner: str, list_all: bool, authserv: str
+) -> None:
     value = (client.response("UIDVALIDITY")[1] or [b""])[-1]
     plan.uidvalidity = value.decode() if isinstance(value, bytes) else str(value)
     status, data = client.uid("SEARCH", None, "UNDELETED", "UID", "1:*")
@@ -259,8 +288,8 @@ def _examine(client, plan: RescuePlan, sender: str, owner: str, list_all: bool) 
                 plan.protected += 1  # counted; never listed, never moved
             elif _is_ours(item, sender, owner):
                 # The gate: our From and his To are not enough; the receiving
-                # server must have authenticated the sender's domain.
-                if sender_verified(item.header, sender):
+                # pinned server must have authenticated the sender.
+                if sender_verified(item.header, sender, authserv):
                     plan.ours.append(_describe(item, True, True))
                 else:
                     plan.unverified.append(_describe(item, True, False))
@@ -272,7 +301,7 @@ def _examine(client, plan: RescuePlan, sender: str, owner: str, list_all: bool) 
     plan.to_move = [m.uid for m in plan.ours][:MAX_RESCUE]
 
 
-def _why(client, plan: RescuePlan) -> None:
+def _why(client, plan: RescuePlan, authserv: str) -> None:
     """Filter-added header lines of our newest notices in junk (BODY.PEEK[HEADER])."""
     for message in (plan.ours + plan.unverified)[-MAX_WHY:]:
         status, data = client.uid("FETCH", str(message.uid), "(BODY.PEEK[HEADER])")
@@ -283,6 +312,8 @@ def _why(client, plan: RescuePlan) -> None:
         plan.why.append(
             {
                 "uid": message.uid,
+                "authserv_id": authserv_id(header),
+                "received": received_submission(header, authserv),
                 "filter_headers": [
                     {"name": name, "value": " ".join(str(value).split())[:500]}
                     for name, value in header.items()
@@ -335,6 +366,7 @@ def rescue_notices(
     junk: str,
     sender: str,
     owner: str,
+    authserv: str,
     apply: bool = False,
     list_all: bool = False,
     why: bool = False,
@@ -350,8 +382,9 @@ def rescue_notices(
     and Subject header fields are fetched with BODY.PEEK; no body is read.
 
     Only our own, authenticated notices move: the single From address is
-    ``sender``, To/Cc names ``owner``, the receiving server's
-    Authentication-Results vouches for the sender's domain
+    ``sender``, To/Cc names ``owner``, the topmost Authentication-Results
+    carries the authserv-id ``authserv`` (the receiving server's name; a run
+    without it is refused) and vouches for the sender
     (:func:`sender_verified`), no address header names a protected address
     (the approval keeper) and the message is not ``\\Deleted``. A message
     with our From that is not authenticated is listed in ``unverified`` and
@@ -378,6 +411,9 @@ def rescue_notices(
     if apply and log_path is None:
         raise FilingRefused("an applied rescue needs a log path")
     sender, owner = _check_address(sender, "sender"), _check_address(owner, "owner")
+    authserv = authserv.strip()
+    if not re.fullmatch(r"[A-Za-z0-9.-]{1,255}", authserv):
+        raise FilingRefused("no authentication server name (authserv-id) is pinned")
     try:
         capabilities = server_capabilities(client)
     except ArchiveRefused as exc:
@@ -396,9 +432,9 @@ def rescue_notices(
     try:
         if client.select(quote_mailbox(raw), readonly=not apply)[0] != "OK":
             raise FilingRefused("the junk folder could not be opened")
-        _examine(client, plan, sender, owner, list_all)
+        _examine(client, plan, sender, owner, list_all, authserv)
         if why:
-            _why(client, plan)
+            _why(client, plan, authserv)
         if apply and plan.to_move:
             _move(client, plan, Path(log_path))
     except (FilingRefused, imaplib.IMAP4.error, OSError) as exc:
