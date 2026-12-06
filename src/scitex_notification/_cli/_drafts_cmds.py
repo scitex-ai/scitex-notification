@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """CLI: place email drafts in a mailbox's Drafts folder (never send), list and show them.
 
+`drafts trash` and `drafts set-cc` are in :mod:`._drafts_edit_cmds`.
+
 The mailbox identity comes from the environment only, so a launcher can pin
 it and callers can supply only the content:
 
@@ -124,7 +126,17 @@ def drafts_group():
 
 @drafts_group.command("put")
 @click.option(
-    "--to", "to", required=True, help="recipient address(es), comma separated"
+    "--to",
+    "to",
+    required=True,
+    multiple=True,
+    help="recipient: addr@host or 'Name <addr@host>'; comma separated, repeatable",
+)
+@click.option(
+    "--cc",
+    "cc",
+    multiple=True,
+    help="Cc recipient, written like --to; comma separated, repeatable",
 )
 @click.option("--subject", required=True, help="subject line")
 @click.option(
@@ -150,6 +162,7 @@ def drafts_group():
 )
 def put_cmd(
     to,
+    cc,
     subject,
     body_file,
     attach,
@@ -167,6 +180,11 @@ def put_cmd(
           --body-file reply.txt --in-reply-to '<id@example.org>' --dry-run
       scitex-notification drafts put --to a@example.org --subject Hi \\
           --body-file body.txt --attach quote.pdf --draft-id triage-20261203-1
+      scitex-notification drafts put --to '山口 様 <a@example.org>' \\
+          --cc b@example.org --cc 'Carol <c@example.org>' --subject Hi \\
+          --body-file body.txt --dry-run
+
+    A recipient without a valid address is refused (exit 2); nothing is placed.
     """
     from .._imap_drafts import DraftRefused, build_draft, put_draft
 
@@ -174,7 +192,8 @@ def put_cmd(
     try:
         draft = build_draft(
             from_addr=ident["user"],
-            to=to,
+            to=list(to),
+            cc=list(cc) or None,
             subject=subject,
             body=_read_body(body_file),
             attachments=list(attach) or None,
@@ -188,6 +207,7 @@ def put_cmd(
     summary = {
         "draft_id": draft.draft_id,
         "to": draft.to,
+        "cc": draft.cc,
         "subject": draft.subject,
         "bytes": len(draft.raw),
         "attachments": len(attach),

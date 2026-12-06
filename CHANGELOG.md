@@ -5,6 +5,65 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.16]
+
+### Added
+- `drafts trash --mailbox <Drafts|Drafts/Send Later> --uid N [--uid N ...]
+  [--yes]` and `trash_drafts`: the mailbox owner asked that agents can move
+  and remove drafts (2026-12-06); his standing rule for mail tools is
+  everything except sending and hard deletion, Trash allowed. The named
+  messages are moved to the server's Trash folder with `UID MOVE` (without
+  MOVE: `UID COPY`, `UID STORE +FLAGS.SILENT (\Deleted)` and `UID EXPUNGE`
+  of those UIDs; with neither MOVE nor UIDPLUS the run is refused). Trash is
+  never expunged. A dry run unless `--yes`; afterwards the message must be
+  gone from the source and present in Trash by Message-ID, and the JSON
+  says so. Refused: any other source folder, an ambiguous Trash folder, a
+  draft naming the protected keeper address, and a message that changed
+  between its inspection and the move.
+- `drafts set-cc --mailbox ... --uid N --cc 'addr[, addr]' [--yes]` and
+  `set_draft_cc`: set the Cc header of an existing draft, also one already
+  scheduled with the Thunderbird Send Later add-on. Only the Cc header is
+  spliced into the raw bytes (`splice_cc`); the body, every other header
+  (all `X-Send-Later-*`, `X-Mozilla-*`, `X-Identity-Key`, `X-Account-Key`,
+  Message-ID, Date, From, To, Subject, the MIME structure), the flags and
+  the internal date are kept. The copy is appended to the same folder,
+  read back and checked, and only then is the original moved to Trash;
+  when a check fails nothing is removed. The verb never adds or changes an
+  `X-Send-Later-*` header, so it cannot schedule or reschedule a message. A
+  draft Send Later sends within 10 minutes is refused, because for a moment
+  both copies exist.
+- Guard: `approve_draft_trash(uids, source, trash)` allows SELECT of that
+  one source folder and the UID move commands for those UIDs into Trash
+  only, and only while that folder is the one the session opened with
+  SELECT. `approve_draft_append(folder, flags=...)` allows one APPEND with
+  exactly the flags of the draft being copied, never `\Deleted`. Everything
+  else stays refused before it reaches the wire.
+
+### Not verified
+- Whether the Send Later add-on on the owner's laptop picks up the
+  re-appended copy and sends it at the scheduled time. It reads the
+  `X-Send-Later-*` headers, which the copy keeps byte for byte, but this was
+  tested against a loopback IMAP server only, not his Thunderbird profile.
+  Neither verb has been run against the real mailbox.
+
+## [0.9.15]
+
+### Fixed
+- `drafts put --to 'Name <addr>'` with a non-ASCII display name wrote the
+  whole text, address included, as one RFC 2047 encoded-word: a display name
+  with no address, which Thunderbird marks as an invalid recipient
+  (`山口 様 <a@host> <>`). Recipients are now parsed into name and addr-spec,
+  the addr-spec is validated (ASCII, dotted domain), and each mailbox is
+  written separately with only the name encoded. The header is parsed back
+  and must yield exactly the validated addresses. Input without a valid
+  address is refused with exit 2; nothing is placed.
+
+### Added
+- `drafts put --cc` (repeatable, comma separated) and `build_draft(cc=...)`:
+  a `Cc` header, parsed and validated like To. `--to` is repeatable too. The
+  JSON summary reports `cc`. Nothing else changes: one APPEND into Drafts,
+  no send path.
+
 ## [0.9.14]
 
 ### Fixed
