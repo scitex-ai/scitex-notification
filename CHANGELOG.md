@@ -12,8 +12,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   some agent notices as spam, so they never reach his INBOX; he asked that
   agents can see the junk folder and move mail out of it (2026-12-06). It
   opens the one pinned junk folder (`SCITEX_NOTIFICATION_FILING_JUNK`) and
-  moves our own notices (single From is the notice sender, To/Cc is the
-  mailbox owner) to INBOX with `UID MOVE`, keeping the flags. A dry run
+  moves our own, authenticated notices to INBOX with `UID MOVE`, keeping the
+  flags: single From is the notice sender, To/Cc is the mailbox owner, and
+  the receiving server's topmost `Authentication-Results` holds no failure
+  and a `dkim=pass` or `dmarc=pass` for the sender's domain
+  (`sender_verified`, the inbox reader's check plus alignment). A message
+  with our From that is not authenticated is listed as unverified and never
+  moved: it is forged, or a fault in how we send. A dry run
   unless `--yes`. It lists date, From and Subject of our notices; `--all`
   lists the other mail in junk the same way, which never moves. `--why`
   shows the filter-added header lines (`X-*spam*`, `Authentication-Results`,

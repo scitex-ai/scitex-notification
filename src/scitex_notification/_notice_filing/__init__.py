@@ -47,10 +47,12 @@ from ._parent import FilingFolders, FilingRefused, find_filing_folders
 from ._rescue import (
     JunkMessage,
     RescuePlan,
+    auth_summary,
     describe_rescue,
     find_junk_folder,
     rescue_notices,
     rescue_wanted,
+    sender_verified,
 )
 from ._restore import RestoredFolder, RestorePlan, describe_restore, restore_notices
 
@@ -67,6 +69,7 @@ __all__ = [
     "RescuePlan",
     "RestorePlan",
     "RestoredFolder",
+    "auth_summary",
     "check_folder",
     "describe_filing",
     "describe_rescue",
@@ -83,6 +86,7 @@ __all__ = [
     "rescue_wanted",
     "resolve_folder",
     "restore_notices",
+    "sender_verified",
 ]
 
 # EOF

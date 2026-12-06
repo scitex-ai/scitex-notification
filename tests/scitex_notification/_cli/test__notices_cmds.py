@@ -405,11 +405,15 @@ def _junk(env):
     """Add a junk folder holding one of our notices and one stranger's mail."""
     variables, state, knob = env
     state.folders["junk"] = []
-    state.add("junk", Message(1, set(), notice(31, "kkj"), ARRIVED))
+    verdict = (
+        "Authentication-Results: mx.example.org; dkim=pass header.d=example.org\r\n"
+    )
+    state.add("junk", Message(1, set(), notice(31, "kkj", extra=verdict), ARRIVED))
     state.add(
         "junk",
         Message(2, set(), notice(32, "kkj", sender="stranger@example.org"), ARRIVED),
     )
+    state.add("junk", Message(3, set(), notice(33, "kkj"), ARRIVED))
     return {**variables, "SCITEX_NOTIFICATION_FILING_JUNK": "junk"}, state, knob
 
 
@@ -419,7 +423,7 @@ def test_cli_rescue_without_yes_moves_nothing(env):
     # Act
     _invoke(variables, "rescue")
     # Assert
-    assert state.uids("junk") == [1, 2]
+    assert state.uids("junk") == [1, 2, 3]
 
 
 def test_cli_rescue_yes_moves_only_our_notice(env):
@@ -428,7 +432,7 @@ def test_cli_rescue_yes_moves_only_our_notice(env):
     # Act
     _invoke(variables, "rescue", "--yes")
     # Assert
-    assert state.uids("junk") == [2]
+    assert state.uids("junk") == [2, 3]
 
 
 def test_cli_rescue_dry_run_wins_over_yes(env):
@@ -437,7 +441,7 @@ def test_cli_rescue_dry_run_wins_over_yes(env):
     # Act
     _invoke(variables, "rescue", "--yes", "--dry-run")
     # Assert
-    assert state.uids("junk") == [1, 2]
+    assert state.uids("junk") == [1, 2, 3]
 
 
 def test_cli_rescue_json_lists_our_notice(env):
@@ -466,7 +470,7 @@ def test_cli_rescue_auto_is_off_by_default(env):
     # Act
     _invoke(variables, "rescue", "--yes", "--auto")
     # Assert
-    assert state.uids("junk") == [1, 2]
+    assert state.uids("junk") == [1, 2, 3]
 
 
 def test_cli_rescue_auto_off_contacts_no_server(env):
@@ -485,7 +489,7 @@ def test_cli_rescue_auto_moves_when_the_knob_is_on(env):
     # Act
     _invoke(variables, "rescue", "--yes", "--auto")
     # Assert
-    assert state.uids("junk") == [2]
+    assert state.uids("junk") == [2, 3]
 
 
 def test_cli_rescue_waits_for_the_awaited_notice_only_briefly(env):
@@ -524,6 +528,17 @@ def test_cli_rescue_output_never_holds_the_password(env):
     result = _invoke(variables, "rescue", "--yes", "--all", "--why", "--json")
     # Assert
     assert "unique-secret-value" not in result.output
+
+
+def test_cli_rescue_json_marks_the_unauthenticated_notice(env):
+    # Arrange
+    variables, _, _ = _junk(env)
+    # Act
+    result = _invoke(variables, "rescue", "--json")
+    # Assert
+    assert [
+        (m["uid"], m["verified"]) for m in json.loads(result.output)["unverified"]
+    ] == [(3, False)]
 
 
 # EOF

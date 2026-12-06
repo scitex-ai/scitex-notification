@@ -21,7 +21,6 @@ from .._imap_drafts._place import PROTECTED_RECIPIENTS, message_id_hash
 from ._file import (
     _ADDRESS_HEADERS,
     CHUNK,
-    FETCH_ITEMS,
     INBOX,
     _addresses,
     _check_address,
@@ -29,6 +28,14 @@ from ._file import (
 )
 from ._parent import FilingRefused
 
+# As filing's FETCH_ITEMS, plus the receiving server's authentication verdict.
+RESCUE_FETCH_ITEMS = (
+    "(UID FLAGS INTERNALDATE BODY.PEEK[HEADER.FIELDS "
+    "(MESSAGE-ID FROM SENDER REPLY-TO TO CC BCC SUBJECT AUTHENTICATION-RESULTS)])"
+)
+_VERDICT = re.compile(r"\b(spf|dkim|dmarc)\s*=\s*([a-z]+)", re.IGNORECASE)
+_DKIM_DOMAIN = re.compile(r"\bheader\.(?:d|i)\s*=\s*(?:[^\s;@]*@)?([^\s;]+)", re.I)
+_DMARC_DOMAIN = re.compile(r"\bheader\.from\s*=\s*(?:[^\s;@]*@)?([^\s;]+)", re.I)
 MAX_RESCUE = 200
 MAX_WHY = 3
 SUBJECT_LIMIT = 200
@@ -50,6 +57,8 @@ class JunkMessage:
     subject: str
     unread: bool
     ours: bool
+    auth: str = "none"
+    verified: bool = False
     message_id_sha256: str = ""
 
     def as_dict(self) -> dict:
@@ -60,6 +69,8 @@ class JunkMessage:
             "subject": self.subject,
             "unread": self.unread,
             "ours": self.ours,
+            "auth": self.auth,
+            "verified": self.verified,
         }
 
 
@@ -71,7 +82,8 @@ class RescuePlan:
     uidvalidity: str = ""
     found: int = 0
     protected: int = 0
-    ours: list[JunkMessage] = field(default_factory=list)
+    ours: list[JunkMessage] = field(default_factory=list)  # authenticated: these move
+    unverified: list[JunkMessage] = field(default_factory=list)  # our From, not proven
     others: list[JunkMessage] = field(default_factory=list)  # filled for a full listing
     other_count: int = 0
     to_move: list[int] = field(default_factory=list)
@@ -88,6 +100,7 @@ class RescuePlan:
             "applied": self.applied,
             "found": self.found,
             "ours": [item.as_dict() for item in self.ours],
+            "unverified": [item.as_dict() for item in self.unverified],
             "others": [item.as_dict() for item in self.others],
             "other_count": self.other_count,
             "skipped_protected_address": self.protected,
@@ -120,6 +133,55 @@ def find_junk_folder(list_lines, junk_name: str) -> str:
     return found[0]
 
 
+def auth_summary(header) -> str:
+    """Verdicts from the receiving server's topmost Authentication-Results header.
+
+    The same reading as the inbox reader's ``auth_summary``: ``spf=``,
+    ``dkim=`` and ``dmarc=`` results of the first such header, lower-cased,
+    or ``"none"`` when the server recorded nothing.
+    """
+    value = header.get("Authentication-Results")
+    if not value:
+        return "none"
+    verdicts = [
+        f"{m.group(1).lower()}={m.group(2).lower()}"
+        for m in _VERDICT.finditer(str(value))
+    ]
+    return " ".join(dict.fromkeys(verdicts)) or "none"
+
+
+def _aligned(found: str, domain: str) -> bool:
+    found = found.strip().strip('"').rstrip(".").lower()
+    return found == domain or found.endswith("." + domain)
+
+
+def sender_verified(header, sender: str) -> bool:
+    """True only when the receiving server vouches for ``sender``'s domain.
+
+    The topmost Authentication-Results header must hold no ``fail`` verdict
+    and at least one of: ``dkim=pass`` whose ``header.d`` / ``header.i`` is
+    the sender's domain (or a subdomain of it), or ``dmarc=pass`` whose
+    ``header.from`` is. No header, a failure anywhere in it, a pass for
+    another domain, or only ``spf=pass`` all give False.
+    """
+    value = header.get("Authentication-Results")
+    summary = auth_summary(header)
+    if not value or "fail" in summary:
+        return False
+    # The inbox reader's check (dkim or dmarc pass); alignment is added below.
+    if not re.search(r"\b(dkim|dmarc)=pass\b", summary):
+        return False
+    domain = sender.rsplit("@", 1)[-1].lower()
+    for clause in str(value).split(";"):
+        clause = " ".join(clause.split())
+        for method, pattern in (("dkim", _DKIM_DOMAIN), ("dmarc", _DMARC_DOMAIN)):
+            if not re.search(rf"\b{method}\s*=\s*pass\b", clause, re.I):
+                continue
+            if any(_aligned(d, domain) for d in pattern.findall(clause)):
+                return True
+    return False
+
+
 def _text(value) -> str:
     try:
         text = str(make_header(decode_header(str(value or ""))))
@@ -128,7 +190,7 @@ def _text(value) -> str:
     return " ".join(text.split())[:SUBJECT_LIMIT]
 
 
-def _describe(item: ArchiveCandidate, ours: bool) -> JunkMessage:
+def _describe(item: ArchiveCandidate, ours: bool, verified: bool = False) -> JunkMessage:
     date = item.internaldate.isoformat() if item.internaldate else ""
     return JunkMessage(
         uid=item.uid,
@@ -137,6 +199,8 @@ def _describe(item: ArchiveCandidate, ours: bool) -> JunkMessage:
         subject=_text(item.header.get("Subject", "")),
         unread=not item.has_flag("\\Seen"),
         ours=ours,
+        auth=auth_summary(item.header),
+        verified=verified,
         message_id_sha256=item.message_id_sha256,
     )
 
@@ -157,7 +221,7 @@ def _examine(client, plan: RescuePlan, sender: str, owner: str, list_all: bool) 
     uids = sorted(int(x) for x in (data[0] or b"").split())
     for start in range(0, len(uids), CHUNK):
         chunk = ",".join(map(str, uids[start : start + CHUNK]))
-        status, data = client.uid("FETCH", chunk, FETCH_ITEMS)
+        status, data = client.uid("FETCH", chunk, RESCUE_FETCH_ITEMS)
         if status != "OK":
             raise FilingRefused("UID FETCH failed")
         for item in parse_fetch_metadata(data):
@@ -165,7 +229,12 @@ def _examine(client, plan: RescuePlan, sender: str, owner: str, list_all: bool) 
             if _addresses(item.header, *_ADDRESS_HEADERS) & PROTECTED_RECIPIENTS:
                 plan.protected += 1  # counted; never listed, never moved
             elif _is_ours(item, sender, owner):
-                plan.ours.append(_describe(item, True))
+                # The gate: our From and his To are not enough; the receiving
+                # server must have authenticated the sender's domain.
+                if sender_verified(item.header, sender):
+                    plan.ours.append(_describe(item, True, True))
+                else:
+                    plan.unverified.append(_describe(item, True, False))
             else:
                 plan.other_count += 1
                 if list_all:
@@ -176,7 +245,7 @@ def _examine(client, plan: RescuePlan, sender: str, owner: str, list_all: bool) 
 
 def _why(client, plan: RescuePlan) -> None:
     """Filter-added header lines of our newest notices in junk (BODY.PEEK[HEADER])."""
-    for message in plan.ours[-MAX_WHY:]:
+    for message in (plan.ours + plan.unverified)[-MAX_WHY:]:
         status, data = client.uid("FETCH", str(message.uid), "(BODY.PEEK[HEADER])")
         if status != "OK":
             raise FilingRefused("UID FETCH failed")
@@ -250,21 +319,27 @@ def rescue_notices(
     run, SELECT to apply) and its messages' flags and address, Message-ID
     and Subject header fields are fetched with BODY.PEEK; no body is read.
 
-    Only our own notices move: the single From address is ``sender``, To/Cc
-    names ``owner``, no address header names a protected address (the
-    approval keeper) and the message is not ``\\Deleted``. They go to INBOX
+    Only our own, authenticated notices move: the single From address is
+    ``sender``, To/Cc names ``owner``, the receiving server's
+    Authentication-Results vouches for the sender's domain
+    (:func:`sender_verified`), no address header names a protected address
+    (the approval keeper) and the message is not ``\\Deleted``. A message
+    with our From that is not authenticated is listed in ``unverified`` and
+    never moved: it is either forged or a fault in how we send, and moving
+    it would hide either. The authenticated ones go to INBOX
     with ``UID MOVE``, which keeps the flags, at most ``MAX_RESCUE`` per
     run. Everything else stays in junk whatever the options: it is counted,
     and with ``list_all`` its date, From and Subject are listed. A message
     naming a protected address is counted only, never listed.
 
     ``why`` also fetches the header block (``BODY.PEEK[HEADER]``) of at most
-    ``MAX_WHY`` of our own notices and reports the lines a mail filter adds
+    ``MAX_WHY`` of the messages with our From and reports the lines a mail filter adds
     (``X-*spam*``, ``Authentication-Results``, ...) and the other header
     names, to find why they were filed as spam.
 
-    The From header is not authenticated: a forged notice is rescued like a
-    real one. The guard refuses COPY, STORE, EXPUNGE, APPEND and any other
+    Authentication rests on the topmost Authentication-Results header, which
+    the receiving server writes; where a server adds none, nothing is
+    rescued. The guard refuses COPY, STORE, EXPUNGE, APPEND and any other
     destination; no folder is created or removed; a server without MOVE is
     refused. End the session with LOGOUT, never CLOSE.
     """
@@ -309,12 +384,18 @@ def describe_rescue(plan: RescuePlan) -> list[str]:
     count = len(plan.moved) if plan.applied else len(plan.to_move)
     lines = [
         f"junk folder: {plan.folder} -> {INBOX}",
-        f"found: {plan.found} | ours: {len(plan.ours)} | others: {plan.other_count} "
+        f"found: {plan.found} | ours: {len(plan.ours)} "
+        f"| ours-unauthenticated: {len(plan.unverified)} | others: {plan.other_count} "
         f"| protected address: {plan.protected} | {verb}: {count}",
     ]
-    for item in plan.ours + plan.others:
-        mark = "ours " if item.ours else "other"
-        lines.append(f"  {mark} | {item.date[:16]} | {item.sender} | {item.subject}")
+    for item in plan.ours + plan.unverified + plan.others:
+        mark = "other"
+        if item.ours:
+            mark = "ours " if item.verified else "UNAUTHENTICATED (not moved)"
+        lines.append(
+            f"  {mark} | {item.date[:16]} | {item.sender} | {item.subject} "
+            f"| auth: {item.auth}"
+        )
     for entry in plan.why:
         lines.append(f"  why uid {entry['uid']}:")
         for line in entry["filter_headers"]:
