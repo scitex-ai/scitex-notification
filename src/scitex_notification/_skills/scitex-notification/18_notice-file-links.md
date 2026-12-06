@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Clickable links to local files and folders in notices
-  [DETAILS] Which written forms the notice HTML part turns into links (Windows drive paths -> scitex-open:, UNC paths and file:// URLs -> file:), the scheme switch, what a scitex-open handler must do, where a bare path ends, the <...> form for paths with spaces, win_path_link(path, scheme), and mail-client caveats.
+  [DETAILS] Which written forms the notice HTML part turns into links (Windows drive paths -> scitex-open:, UNC paths and file:// URLs -> file:), the scheme switch, the path_map knob for POSIX paths, what a scitex-open handler must do, where a bare path ends, the <...> form for paths with spaces, win_path_link(path, scheme), and mail-client caveats.
 tags: [scitex-notification-notice-file-links]
 ---
 
@@ -85,6 +85,39 @@ the reader can start it, so it must be harmless whatever the URL says:
 - open a folder in Explorer; for a file open its folder with the file selected
   (`explorer.exe /select,"<path>"`). Never open or run the file itself.
 
+## POSIX paths of the sending host: `path_map`
+
+An agent on a Linux host can write the path as it sees it, when the knob
+`notification.html.path_map` covers its prefix:
+
+```yaml
+notification:
+  html:
+    path_map:
+      - {from: /home/x, to: 'U:\home\x'}
+      - {from: /data/share, to: '\\nas01\share', hosts: [compute-*]}
+```
+
+| Written in the notice | `href` |
+|---|---|
+| `/home/x/proj/a.pdf` | `scitex-open:///U:/home/x/proj/a.pdf` |
+| `~/proj/mail/` (home is `/home/x`) | `scitex-open:///U:/home/x/proj/mail/` |
+| `/home/x/報告.pdf`, `</home/x/a b.pdf>` | `scitex-open:///b64/...` |
+| `/etc/hosts`, `/home/other/a` | not linked (no prefix covers it) |
+
+- Link text and the plain-text part keep the path as written.
+- The longest `from` wins; `.` and `..` are resolved first. `hosts` (globs on
+  the sending host's name) limits an entry to those hosts.
+- `from`: absolute POSIX path; `to`: Windows path. `local_path_map()` raises
+  `ValueError` otherwise; rendering skips such an entry.
+- Files, low to high: `notice-filing.yaml`, `config.yaml` (user root), project
+  `config.yaml`, `SCITEX_NOTIFICATION_CONFIG`; a later `path_map` replaces an
+  earlier one whole.
+
+http(s) URLs end like bare paths, except that `? * |` belong to them. Not
+linked: a URL with `user:password@` or a credential-like query parameter
+(`token`, `api_key`, `signature`, ...).
+
 ## Where a bare path ends
 
 A path written without delimiters ends at the first of:
@@ -116,7 +149,7 @@ Use it also for a name that contains a full-width bracket, `、` or `。`.
 
 ## What is never linked
 
-Relative paths, POSIX paths (`/home/x/a.pdf`, `~/a.pdf`), forward-slash
+Relative paths, POSIX paths no `path_map` prefix covers, forward-slash
 `//server/share` outside `<...>`, and every scheme other than `http`, `https`
 and `file` (`javascript:`, `data:`, `smb:` ...); a `scitex-open:` URL typed in
 the text is not linked either, only a path is. The `href` of a local link is
@@ -138,7 +171,8 @@ stxn.win_path_link(r"\\nas01\share\dir")      # 'file://nas01/share/dir'
 stxn.win_path_link("/home/x/a.pdf")           # ValueError: not a Windows path
 ```
 
-There is no WSL-to-Windows path mapping: write the Windows path.
+`stxn.map_posix_path('/home/x/a.pdf', [('/home/x', r'U:\home\x')])`
+gives `U:\home\x\a.pdf`; `stxn.local_path_map()` lists this host's pairs.
 
 ## Validation
 

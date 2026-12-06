@@ -17,7 +17,15 @@ or at ``、。，．；：！？``; trailing ``. , ; : ! ?`` and an unbalanced c
 ``) ] }`` are left outside the link. A path that contains spaces or any of those
 characters is written between angle brackets: ``<C:\\My Files\\a b.pdf>``.
 
-Nothing else is linked: no relative path, no POSIX path, no other URL scheme.
+A POSIX path (``/home/x/a.pdf``, ``~/a.pdf``) is linked only when the knob
+``notification.html.path_map`` maps its prefix to a Windows path
+(:mod:`._path_map`); the link then points at that Windows path and the text
+stays as written. An http(s) URL ends like a bare path does, except that
+``? * |`` belong to it.
+
+Nothing else is linked: no relative path, no unmapped POSIX path, no other
+URL scheme, no http(s) URL that carries ``user:password@`` or a
+credential-like query parameter.
 Every local ``href`` this module builds is ``file://`` or ``scitex-open:///``
 followed only by ``A-Z a-z 0-9 _ . ~ - / : %``, so path text cannot break out
 of the attribute.
@@ -33,6 +41,7 @@ from typing import Union
 from urllib.parse import quote
 
 from .._local_config import read_config_section
+from ._path_map import local_path_map, map_posix_path
 
 __all__ = ["LOCAL_LINK_SCHEMES", "local_link_scheme", "win_path_link"]
 
@@ -51,14 +60,28 @@ _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 #: One character of a bare (undelimited) path or ``file://`` URL.
 _BARE = r"[^\s<>\"'`|*?（）「」『』【】〔〕［］｛｝〈〉《》、。，．；：！？]"
+#: One character of an http(s) URL: as above, but ``? * |`` belong to a URL.
+_WEB = _BARE.replace("|*?", "")
+#: Userinfo with a password in an http(s) URL; such a URL is never linked.
+_USERINFO = re.compile(r"https?://[^/?#\s]*:[^/?#\s]*@")
+#: A credential-like parameter in the query or fragment; never linked either.
+_SECRET_PARAM = re.compile(
+    r"[?&#;](?:[^=&#;]*[_.-])?(?:access|api|auth|private|secret)?"
+    r"(?:token|secret|password|passwd|pwd|signature|sig|key|auth|credentials?)"
+    r"(?:[_.-][^=&#;]*)?=",
+    re.IGNORECASE,
+)
 _TOKEN = re.compile(
     # <...>: the explicit form, for paths with spaces or bracket characters.
-    r"<(?P<angle>(?:[A-Za-z]:[\\/]|\\\\|//|file://)(?:[^<>]*[^<>\s])?)>"
-    r"|(?P<web>https?://[^\s<>\"']+)"
+    r"<(?P<angle>(?:[A-Za-z]:[\\/]|\\\\|//|file://|~/|/)(?:[^<>]*[^<>\s])?)>"
+    rf"|(?P<web>https?://{_WEB}+)"
     rf"|(?P<file>(?<![A-Za-z0-9])file://{_BARE}+)"
     rf"|(?P<path>(?<![A-Za-z0-9])[A-Za-z]:[\\/]{_BARE}*"
     rf"|(?<![\\A-Za-z0-9])\\\\{_HOST}\\{_BARE}+)"
+    # A POSIX path; linked only when the path map covers it.
+    rf"|(?P<posix>(?<![A-Za-z0-9:/.~_\\<-])(?:~/|/(?![/\s])){_BARE}+)"
 )
+_POSIX_START = re.compile(r"(?:~/|/(?!/))")
 _OPENING = {")": "(", "]": "[", "}": "{"}
 
 #: First path segment of the opaque ``scitex-open:`` form (no drive is named so).
@@ -162,16 +185,27 @@ def _trim(token: str) -> str:
 def _linkify(text: str) -> str:
     """Escape ``text`` for HTML; link http(s) URLs and local file paths."""
     scheme = local_link_scheme()
+    mappings = local_path_map(strict=False)
     out: list[str] = []
     position = 0
     for match in _TOKEN.finditer(text):
         kind = match.lastgroup
         start = match.start(kind)
         shown = match.group(kind)
-        if kind in ("file", "path"):
+        if kind != "angle":
             shown = _trim(shown)
         try:
-            href = shown if kind == "web" else _href(shown, scheme)
+            if kind == "web":
+                if _USERINFO.match(shown) or _SECRET_PARAM.search(shown):
+                    continue  # never a link: it carries a credential
+                href = shown
+            elif _POSIX_START.match(shown):
+                mapped = map_posix_path(shown, mappings)
+                if mapped is None:
+                    continue  # no prefix of the path map covers it
+                href = _href(mapped, scheme)
+            else:
+                href = _href(shown, scheme)
         except ValueError:
             continue  # stays plain text
         out.append(_html.escape(text[position:start], quote=True))
