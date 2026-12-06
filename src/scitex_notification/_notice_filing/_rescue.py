@@ -27,15 +27,19 @@ from ._file import (
     notice_agent,
 )
 from ._parent import FilingRefused
+from ._rescue_auth import (
+    auth_summary,
+    authserv_id,
+    received_trace,
+    sender_verified,
+)
 
 # As filing's FETCH_ITEMS, plus the receiving server's authentication verdict.
 RESCUE_FETCH_ITEMS = (
     "(UID FLAGS INTERNALDATE BODY.PEEK[HEADER.FIELDS "
-    "(MESSAGE-ID FROM SENDER REPLY-TO TO CC BCC SUBJECT AUTHENTICATION-RESULTS)])"
+    "(MESSAGE-ID FROM SENDER REPLY-TO TO CC BCC SUBJECT AUTHENTICATION-RESULTS"
+    " RECEIVED)])"
 )
-_VERDICT = re.compile(r"\b(spf|dkim|dmarc)\s*=\s*([a-z]+)", re.IGNORECASE)
-_DKIM_DOMAIN = re.compile(r"\bheader\.(?:d|i)\s*=\s*(?:[^\s;@]*@)?([^\s;]+)", re.I)
-_DMARC_DOMAIN = re.compile(r"\bheader\.from\s*=\s*(?:[^\s;@]*@)?([^\s;]+)", re.I)
 # Folders that can never be a junk folder, whatever a launcher pins.
 RESERVED_FOLDERS = frozenset({"inbox", "sent", "drafts", "trash", "archive"})
 _PATH_SEPARATORS = re.compile(r"[/.\\]+")
@@ -162,55 +166,6 @@ def find_junk_folder(list_lines, junk_name: str, reserved: tuple[str, ...] = ())
     return found[0]
 
 
-def auth_summary(header) -> str:
-    """Verdicts from the receiving server's topmost Authentication-Results header.
-
-    The same reading as the inbox reader's ``auth_summary``: ``spf=``,
-    ``dkim=`` and ``dmarc=`` results of the first such header, lower-cased,
-    or ``"none"`` when the server recorded nothing.
-    """
-    value = header.get("Authentication-Results")
-    if not value:
-        return "none"
-    verdicts = [
-        f"{m.group(1).lower()}={m.group(2).lower()}"
-        for m in _VERDICT.finditer(str(value))
-    ]
-    return " ".join(dict.fromkeys(verdicts)) or "none"
-
-
-def _aligned(found: str, domain: str) -> bool:
-    found = found.strip().strip('"').rstrip(".").lower()
-    return found == domain or found.endswith("." + domain)
-
-
-def sender_verified(header, sender: str) -> bool:
-    """True only when the receiving server vouches for ``sender``'s domain.
-
-    The topmost Authentication-Results header must hold no ``fail`` verdict
-    and at least one of: ``dkim=pass`` whose ``header.d`` / ``header.i`` is
-    the sender's domain (or a subdomain of it), or ``dmarc=pass`` whose
-    ``header.from`` is. No header, a failure anywhere in it, a pass for
-    another domain, or only ``spf=pass`` all give False.
-    """
-    value = header.get("Authentication-Results")
-    summary = auth_summary(header)
-    if not value or "fail" in summary:
-        return False
-    # The inbox reader's check (dkim or dmarc pass); alignment is added below.
-    if not re.search(r"\b(dkim|dmarc)=pass\b", summary):
-        return False
-    domain = sender.rsplit("@", 1)[-1].lower()
-    for clause in str(value).split(";"):
-        clause = " ".join(clause.split())
-        for method, pattern in (("dkim", _DKIM_DOMAIN), ("dmarc", _DMARC_DOMAIN)):
-            if not re.search(rf"\b{method}\s*=\s*pass\b", clause, re.I):
-                continue
-            if any(_aligned(d, domain) for d in pattern.findall(clause)):
-                return True
-    return False
-
-
 def _text(value) -> str:
     try:
         text = str(make_header(decode_header(str(value or ""))))
@@ -219,7 +174,9 @@ def _text(value) -> str:
     return " ".join(text.split())[:SUBJECT_LIMIT]
 
 
-def _describe(item: ArchiveCandidate, ours: bool, verified: bool = False) -> JunkMessage:
+def _describe(
+    item: ArchiveCandidate, ours: bool, verified: bool = False
+) -> JunkMessage:
     date = item.internaldate.isoformat() if item.internaldate else ""
     return JunkMessage(
         uid=item.uid,
@@ -241,7 +198,9 @@ def _is_ours(item: ArchiveCandidate, sender: str, owner: str) -> bool:
     return owner.lower() in _addresses(item.header, "To", "Cc")
 
 
-def _examine(client, plan: RescuePlan, sender: str, owner: str, list_all: bool) -> None:
+def _examine(
+    client, plan: RescuePlan, sender: str, owner: str, list_all: bool, authserv: str
+) -> None:
     value = (client.response("UIDVALIDITY")[1] or [b""])[-1]
     plan.uidvalidity = value.decode() if isinstance(value, bytes) else str(value)
     status, data = client.uid("SEARCH", None, "UNDELETED", "UID", "1:*")
@@ -259,8 +218,8 @@ def _examine(client, plan: RescuePlan, sender: str, owner: str, list_all: bool) 
                 plan.protected += 1  # counted; never listed, never moved
             elif _is_ours(item, sender, owner):
                 # The gate: our From and his To are not enough; the receiving
-                # server must have authenticated the sender's domain.
-                if sender_verified(item.header, sender):
+                # pinned server must have authenticated the sender.
+                if sender_verified(item.header, sender, authserv):
                     plan.ours.append(_describe(item, True, True))
                 else:
                     plan.unverified.append(_describe(item, True, False))
@@ -272,7 +231,7 @@ def _examine(client, plan: RescuePlan, sender: str, owner: str, list_all: bool) 
     plan.to_move = [m.uid for m in plan.ours][:MAX_RESCUE]
 
 
-def _why(client, plan: RescuePlan) -> None:
+def _why(client, plan: RescuePlan, authserv: str) -> None:
     """Filter-added header lines of our newest notices in junk (BODY.PEEK[HEADER])."""
     for message in (plan.ours + plan.unverified)[-MAX_WHY:]:
         status, data = client.uid("FETCH", str(message.uid), "(BODY.PEEK[HEADER])")
@@ -283,6 +242,9 @@ def _why(client, plan: RescuePlan) -> None:
         plan.why.append(
             {
                 "uid": message.uid,
+                "authserv_id": authserv_id(header),
+                "authserv_pinned": authserv_id(header) == authserv.casefold(),
+                "received": received_trace(header),
                 "filter_headers": [
                     {"name": name, "value": " ".join(str(value).split())[:500]}
                     for name, value in header.items()
@@ -335,6 +297,7 @@ def rescue_notices(
     junk: str,
     sender: str,
     owner: str,
+    authserv: str,
     apply: bool = False,
     list_all: bool = False,
     why: bool = False,
@@ -350,8 +313,9 @@ def rescue_notices(
     and Subject header fields are fetched with BODY.PEEK; no body is read.
 
     Only our own, authenticated notices move: the single From address is
-    ``sender``, To/Cc names ``owner``, the receiving server's
-    Authentication-Results vouches for the sender's domain
+    ``sender``, To/Cc names ``owner``, the topmost Authentication-Results
+    carries the authserv-id ``authserv`` (the receiving server's name; a run
+    without it is refused) and vouches for the sender
     (:func:`sender_verified`), no address header names a protected address
     (the approval keeper) and the message is not ``\\Deleted``. A message
     with our From that is not authenticated is listed in ``unverified`` and
@@ -378,6 +342,9 @@ def rescue_notices(
     if apply and log_path is None:
         raise FilingRefused("an applied rescue needs a log path")
     sender, owner = _check_address(sender, "sender"), _check_address(owner, "owner")
+    authserv = authserv.strip()
+    if not re.fullmatch(r"[A-Za-z0-9.-]{1,255}", authserv):
+        raise FilingRefused("no authentication server name (authserv-id) is pinned")
     try:
         capabilities = server_capabilities(client)
     except ArchiveRefused as exc:
@@ -396,9 +363,9 @@ def rescue_notices(
     try:
         if client.select(quote_mailbox(raw), readonly=not apply)[0] != "OK":
             raise FilingRefused("the junk folder could not be opened")
-        _examine(client, plan, sender, owner, list_all)
+        _examine(client, plan, sender, owner, list_all, authserv)
         if why:
-            _why(client, plan)
+            _why(client, plan, authserv)
         if apply and plan.to_move:
             _move(client, plan, Path(log_path))
     except (FilingRefused, imaplib.IMAP4.error, OSError) as exc:
@@ -428,6 +395,8 @@ def describe_rescue(plan: RescuePlan) -> list[str]:
         )
     for entry in plan.why:
         lines.append(f"  why uid {entry['uid']}:")
+        lines.append(f"    authserv-id: {entry['authserv_id']}")
+        lines.append(f"    received: {entry['received']}")
         for line in entry["filter_headers"]:
             lines.append(f"    {line['name']}: {line['value']}")
     if plan.error:

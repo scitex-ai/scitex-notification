@@ -414,7 +414,15 @@ def _junk(env):
         Message(2, set(), notice(32, "kkj", sender="stranger@example.org"), ARRIVED),
     )
     state.add("junk", Message(3, set(), notice(33, "kkj"), ARRIVED))
-    return {**variables, "SCITEX_NOTIFICATION_FILING_JUNK": "junk"}, state, knob
+    return (
+        {
+            **variables,
+            "SCITEX_NOTIFICATION_FILING_AUTHSERV": "mx.example.org",
+            "SCITEX_NOTIFICATION_FILING_JUNK": "junk",
+        },
+        state,
+        knob,
+    )
 
 
 def test_cli_rescue_without_yes_moves_nothing(env):
@@ -450,9 +458,7 @@ def test_cli_rescue_json_lists_our_notice(env):
     # Act
     result = _invoke(variables, "rescue", "--json")
     # Assert
-    assert [
-        m["subject"] for m in json.loads(result.output)["folders"][0]["ours"]
-    ] == [
+    assert [m["subject"] for m in json.loads(result.output)["folders"][0]["ours"]] == [
         "[SciTeX][kkj] DONE: item 31"
     ]
 
@@ -463,9 +469,7 @@ def test_cli_rescue_all_lists_the_other_mail(env):
     # Act
     result = _invoke(variables, "rescue", "--all", "--json")
     # Assert
-    assert [
-        m["uid"] for m in json.loads(result.output)["folders"][0]["others"]
-    ] == [2]
+    assert [m["uid"] for m in json.loads(result.output)["folders"][0]["others"]] == [2]
 
 
 def test_cli_rescue_auto_is_off_by_default(env):
@@ -554,7 +558,15 @@ def _two_junk_folders(env):
     )
     state.folders["Junk"] = []
     state.add("Junk", Message(1, set(), notice(34, "kkj", extra=verdict), ARRIVED))
-    return {**variables, "SCITEX_NOTIFICATION_FILING_JUNK": "junk\nJunk"}, state, knob
+    return (
+        {
+            **variables,
+            "SCITEX_NOTIFICATION_FILING_AUTHSERV": "mx.example.org",
+            "SCITEX_NOTIFICATION_FILING_JUNK": "junk\nJunk",
+        },
+        state,
+        knob,
+    )
 
 
 def test_cli_rescue_reads_each_pinned_junk_folder(env):
@@ -596,6 +608,46 @@ def test_cli_rescue_refuses_a_reserved_pin(env, pin):
     _invoke(variables, "rescue", "--yes")
     # Assert
     assert len(state.folders["INBOX"]) == 6
+
+
+@pytest.mark.parametrize("authserv", [None, "", "mx example.org", "mx.example.org; x"])
+def test_cli_rescue_without_a_pinned_authserv_is_refused(env, authserv):
+    # Arrange
+    variables, _, _ = _junk(env)
+    variables = dict(variables, SCITEX_NOTIFICATION_FILING_AUTHSERV=authserv)
+    # Act
+    result = _invoke(variables, "rescue", "--yes")
+    # Assert
+    assert result.exit_code == 2
+
+
+def test_cli_rescue_without_a_pinned_authserv_moves_nothing(env):
+    # Arrange
+    variables, state, _ = _junk(env)
+    del variables["SCITEX_NOTIFICATION_FILING_AUTHSERV"]
+    # Act
+    _invoke(variables, "rescue", "--yes")
+    # Assert
+    assert len(state.folders["junk"]) == 3
+
+
+def test_cli_rescue_under_another_pin_moves_nothing(env):
+    # Arrange
+    variables, state, _ = _junk(env)
+    variables["SCITEX_NOTIFICATION_FILING_AUTHSERV"] = "mx.example.com"
+    # Act
+    _invoke(variables, "rescue", "--yes")
+    # Assert
+    assert len(state.folders["junk"]) == 3
+
+
+def test_cli_rescue_why_shows_the_received_trace(env):
+    # Arrange
+    variables, _, _ = _junk(env)
+    # Act
+    result = _invoke(variables, "rescue", "--why")
+    # Assert
+    assert "received: {'by': " in result.output
 
 
 # EOF
