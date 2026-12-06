@@ -16,6 +16,7 @@ import click
 
 from ._calendar_cmds import calendar_group
 from ._drafts_cmds import COMMANDS as _DRAFTS_COMMANDS
+from . import _drafts_edit_cmds  # noqa: F401  (adds trash, set-cc to drafts)
 from ._email_cmds import COMMANDS as _EMAIL_COMMANDS
 from ._helpers import group_to_json, print_help_recursive
 from ._mcp_cmds import mcp

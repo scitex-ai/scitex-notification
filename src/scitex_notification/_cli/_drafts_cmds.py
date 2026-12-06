@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """CLI: place email drafts in a mailbox's Drafts folder (never send), list and show them.
 
+`drafts trash` and `drafts set-cc` are in :mod:`._drafts_edit_cmds`.
+
 The mailbox identity comes from the environment only, so a launcher can pin
 it and callers can supply only the content:
 

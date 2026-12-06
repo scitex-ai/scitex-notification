@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 import uuid
 from dataclasses import dataclass
-from email.header import Header
+from email.header import Header, decode_header, make_header
 from email.utils import formataddr, formatdate, getaddresses, make_msgid
 from typing import Optional, Sequence, Union
 
@@ -59,6 +59,18 @@ def _is_ascii(text: str) -> bool:
     return True
 
 
+def _has_control(text: str) -> bool:
+    return any(ord(c) < 32 or ord(c) == 127 for c in text)
+
+
+def _decoded_name(name: str) -> str:
+    """``name`` as a mail reader shows it: RFC 2047 encoded-words decoded."""
+    try:
+        return str(make_header(decode_header(name)))
+    except (ValueError, LookupError, UnicodeError):
+        return name
+
+
 def parse_recipients(value: Union[str, Sequence[str]], label: str = "to") -> list:
     """``(display name, addr-spec)`` pairs of one To or Cc option.
 
@@ -72,7 +84,7 @@ def parse_recipients(value: Union[str, Sequence[str]], label: str = "to") -> lis
     pairs = []
     for text in values:
         text = _check_line(label, text).strip()
-        if any(ord(c) < 32 or ord(c) == 127 for c in text):
+        if _has_control(text):
             raise DraftRefused(f"{label} must not contain control characters")
         if not text:
             raise DraftRefused(f"{label} names no recipient")
@@ -85,6 +97,10 @@ def parse_recipients(value: Union[str, Sequence[str]], label: str = "to") -> lis
                     f"{label} has a recipient without a valid address: "
                     f"{(name or address or text)!r} (write addr@host or "
                     f"Name <addr@host>)"
+                )
+            if _has_control(_decoded_name(name)):  # an encoded line break
+                raise DraftRefused(
+                    f"{label} has a display name with control characters"
                 )
             pairs.append((name.strip(), address))
     if len(pairs) > MAX_RECIPIENTS:
