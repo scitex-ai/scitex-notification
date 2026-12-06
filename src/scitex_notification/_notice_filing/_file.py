@@ -134,6 +134,10 @@ def plan_filing(
     ``\\Deleted``, it arrived within ``backlog_days`` (0 = no limit), the
     knob names a folder for it, and that folder exists under the parent.
     At most ``max_messages`` move per run, oldest first.
+
+    The From header is not authenticated (no SPF/DKIM/DMARC check): a
+    forged notice is filed like a real one. Filing only moves it to an
+    existing subfolder of the parent; see the skill leaf for the caveat.
     """
     now = now or dt.datetime.now(dt.timezone.utc)
     oldest = (

@@ -483,4 +483,99 @@ def test_guard_is_closed_again_after_a_run(imap_server, tmp_path):
         call()
 
 
+KEEPER_HEADERS = {
+    "from-alone": 'From: "SciTeX Agent (kkj)" <keeper@scitex.ai>\r\nTo: {owner}\r\n',
+    "from-second": (
+        'From: "SciTeX Agent (kkj)" <{sender}>, keeper@scitex.ai\r\nTo: {owner}\r\n'
+    ),
+    "sender": 'From: "SciTeX Agent (kkj)" <{sender}>\r\nSender: keeper@scitex.ai\r\nTo: {owner}\r\n',
+    "reply-to": (
+        'From: "SciTeX Agent (kkj)" <{sender}>\r\nReply-To: Keeper <keeper@scitex.ai>\r\n'
+        "To: {owner}\r\n"
+    ),
+    "to": 'From: "SciTeX Agent (kkj)" <{sender}>\r\nTo: {owner}, keeper@scitex.ai\r\n',
+    "cc": 'From: "SciTeX Agent (kkj)" <{sender}>\r\nTo: {owner}\r\nCc: keeper@scitex.ai\r\n',
+    "bcc": 'From: "SciTeX Agent (kkj)" <{sender}>\r\nTo: {owner}\r\nBcc: keeper@scitex.ai\r\n',
+    "upper-case": 'From: "SciTeX Agent (kkj)" <{sender}>\r\nTo: {owner}\r\nCc: KEEPER@SciTeX.AI\r\n',
+}
+
+
+def _keeper_mail(headers: str) -> bytes:
+    return (
+        headers.format(sender=SENDER, owner=OWNER)
+        + "Subject: [SciTeX][kkj] DONE: one-time code inside\r\n"
+        "Message-ID: <keeper-7@example.org>\r\n"
+        "Date: Sun, 06 Dec 2026 09:00:00 +0000\r\n\r\nbody 7\r\n"
+    ).encode()
+
+
+@pytest.mark.parametrize("headers", KEEPER_HEADERS.values(), ids=KEEPER_HEADERS.keys())
+def test_mail_naming_the_keeper_in_any_address_header_stays_in_inbox(
+    imap_server, tmp_path, headers
+):
+    # Arrange
+    state = imap_server[2]
+    seed(state)
+    state.add("INBOX", Message(7, set(), _keeper_mail(headers), ARRIVED))
+    # Act
+    plan = run(imap_server, tmp_path, apply=True)
+    # Assert
+    assert (7 in state.uids("INBOX"), 7 in [n.uid for n in plan.moved]) == (True, False)
+
+
+@pytest.mark.parametrize("headers", KEEPER_HEADERS.values(), ids=KEEPER_HEADERS.keys())
+def test_no_move_command_ever_names_a_keeper_message(imap_server, tmp_path, headers):
+    # Arrange
+    state = imap_server[2]
+    seed(state)
+    state.add("INBOX", Message(7, set(), _keeper_mail(headers), ARRIVED))
+    # Act
+    run(imap_server, tmp_path, apply=True)
+    # Assert
+    moves = [line for line in state.commands if " MOVE " in line.upper()]
+    named = [
+        uid
+        for line in moves
+        for uid in line.upper().split(" MOVE ")[1].split()[0].split(",")
+    ]
+    assert named and "7" not in named
+
+
+def test_a_keeper_message_is_reported_by_uid_only(imap_server, tmp_path):
+    # Arrange
+    state = imap_server[2]
+    seed(state)
+    state.add("INBOX", Message(7, set(), _keeper_mail(KEEPER_HEADERS["cc"]), ARRIVED))
+    log = tmp_path / "logs" / "filing.jsonl"
+    # Act
+    plan = run(imap_server, tmp_path, apply=True)
+    # Assert
+    shown = "\n".join(describe_filing(plan)) + repr(plan) + log.read_text()
+    assert (
+        "one-time code" in shown,
+        "keeper-7" in shown,
+        plan.skipped["protected-address"],
+    ) == (
+        False,
+        False,
+        [5, 7],
+    )
+
+
+def test_only_header_fields_are_ever_fetched(imap_server, tmp_path):
+    # Arrange
+    state = imap_server[2]
+    seed(state)
+    # Act
+    run(imap_server, tmp_path, apply=True)
+    # Assert
+    fetches = [line.upper() for line in state.commands if " FETCH " in line.upper()]
+    assert fetches and all(
+        "BODY.PEEK[HEADER.FIELDS" in line
+        and "RFC822" not in line
+        and "BODY[" not in line
+        for line in fetches
+    )
+
+
 # EOF

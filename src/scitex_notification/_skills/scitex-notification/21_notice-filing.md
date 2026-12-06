@@ -99,6 +99,15 @@ no body is read. A moved message keeps its bytes, Message-ID and flags
 the notice in INBOX and is reported (`error`, exit 1); nothing is retried,
 deleted or duplicated. Running it again moves nothing more.
 
+**The sender is not authenticated.** Eligibility is decided from the From
+header alone; SPF, DKIM and DMARC results are not consulted. A stranger who
+forges `From: "SciTeX Agent (kkj)" <SENDER>` to the owner can therefore get
+that mail filed into the `kkj` subfolder instead of INBOX. That is the whole
+effect: the mail is moved once, to an existing subfolder of the parent, never
+read beyond its address and subject headers, never deleted, answered or
+forwarded, and the receiving server's own spam and DMARC handling has already
+run. Read a notice's authenticity from its headers, not from its folder.
+
 Each move is logged (UID, UIDVALIDITY, agent, folder, SHA-256 of the
 Message-ID; no address or subject) to a 0600 file, default
 `~/.scitex/notification/runtime/notice-filing/filing-log.jsonl`.

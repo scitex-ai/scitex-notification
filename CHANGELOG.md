@@ -38,7 +38,9 @@ versions follow [Semantic Versioning](https://semver.org/).
   archive's: SELECT and `UID MOVE` of the approved UIDs into the approved
   folder, and nothing else (no COPY, STORE, EXPUNGE). The archive and draft
   allowances are unchanged. A server without MOVE is refused.
-- Skill leaf `21_notice-filing.md`.
+- Skill leaf `21_notice-filing.md`, including the caveat that the From
+  header is not authenticated (a forged notice is filed like a real one;
+  filing only moves it to an existing subfolder).
 
 ## [0.9.8]
 
