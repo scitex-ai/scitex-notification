@@ -278,6 +278,52 @@ def move_cmd(dry_run, yes, message_id, wait, as_json):
         sys.exit(1)
 
 
+@notices_group.command("restore")
+@click.option("--dry-run", is_flag=True, help="plan only; nothing moves (the default)")
+@click.option("--yes", "-y", "yes", is_flag=True, help="move; without it, a dry run")
+@click.option("--json", "as_json", is_flag=True, help="Output as structured JSON")
+def restore_cmd(dry_run, yes, as_json):
+    """Move filed mail back from the parent's subfolders into INBOX.
+
+    The way back when filing is switched off. A dry run unless --yes (and
+    --dry-run wins over it); the dry run prints how many messages each
+    subfolder holds. The only write is UID MOVE from an existing subfolder
+    of the pinned parent into INBOX, which keeps read/unread state. Mail
+    naming a protected address stays where it is. No folder is removed.
+    Exit 0 also when nothing moved; 1 when a move failed.
+
+    \b
+    Examples:
+      scitex-notification notices restore
+      scitex-notification notices restore --yes --json
+    """
+    from .._notice_filing import FilingRefused, describe_restore, restore_notices
+
+    ident = _identity()
+    client = None
+    try:
+        client = _connect(ident)
+        plan = restore_notices(
+            client,
+            parent=ident["PARENT"],
+            apply=yes and not dry_run,
+            log_path=_log_path(),
+        )
+    except (FilingRefused, PermissionError) as exc:
+        _fail(str(exc))
+    except (imaplib.IMAP4.error, OSError) as exc:
+        _fail(f"IMAP error: {type(exc).__name__}: {exc}", code=1)
+    finally:
+        _logout(client)
+    if as_json:
+        _emit({"success": plan.error is None, **plan.as_dict()})
+    else:
+        for line in describe_restore(plan):
+            click.echo(line)
+    if plan.error is not None:
+        sys.exit(1)
+
+
 COMMANDS = [notices_group]
 
 # EOF

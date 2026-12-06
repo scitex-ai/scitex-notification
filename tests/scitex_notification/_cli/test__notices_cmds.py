@@ -9,10 +9,13 @@ from click.testing import CliRunner
 
 from scitex_notification._cli._main import cli
 from tests.scitex_notification._notice_filing.conftest import (  # noqa: F401
+    ARRIVED,
     OWNER,
     PARENT,
     SENDER,
+    Message,
     imap_server,
+    notice,
     seed,
 )
 
@@ -313,6 +316,89 @@ def test_cli_show_config_reports_new_mail_only(env):
     result = _invoke(variables, "show-config", "--json")
     # Assert
     assert json.loads(result.output)["new_mail_only"] is True
+
+
+def _file_two(state):
+    """Two notices already filed under the parent: kkj unread, affairs read."""
+    for folder, number, agent, flags in (
+        (f"{PARENT}/kkj", 11, "kkj", set()),
+        (f"{PARENT}/affairs", 12, "affairs", {"\\Seen"}),
+    ):
+        state.add(folder, Message(1, flags, notice(number, agent), ARRIVED))
+
+
+def test_cli_restore_without_yes_moves_nothing(env):
+    # Arrange
+    variables, state, _ = env
+    _file_two(state)
+    # Act
+    _invoke(variables, "restore")
+    # Assert
+    assert len(state.folders["INBOX"]) == 6
+
+
+def test_cli_restore_dry_run_reports_the_counts(env):
+    # Arrange
+    variables, state, _ = env
+    _file_two(state)
+    # Act
+    result = _invoke(variables, "restore", "--json")
+    # Assert
+    assert [
+        (f["folder"], f["found"], f["unread"])
+        for f in json.loads(result.output)["folders"]
+    ] == [("affairs", 1, 0), ("kkj", 1, 1), ("scitex ecosystem", 0, 0)]
+
+
+def test_cli_restore_yes_moves_the_filed_mail_to_inbox(env):
+    # Arrange
+    variables, state, _ = env
+    _file_two(state)
+    # Act
+    _invoke(variables, "restore", "--yes")
+    # Assert
+    assert len(state.folders["INBOX"]) == 8
+
+
+def test_cli_restore_dry_run_wins_over_yes(env):
+    # Arrange
+    variables, state, _ = env
+    _file_two(state)
+    # Act
+    _invoke(variables, "restore", "--yes", "--dry-run")
+    # Assert
+    assert len(state.folders["INBOX"]) == 6
+
+
+def test_cli_restore_works_with_filing_disabled(env):
+    # Arrange
+    variables, state, knob = env
+    knob.write_text(KNOB.replace("enabled: true", "enabled: false"), encoding="utf-8")
+    _file_two(state)
+    # Act
+    result = _invoke(variables, "restore", "--yes", "--json")
+    # Assert
+    assert json.loads(result.output)["moved"] == 2
+
+
+def test_cli_restore_takes_no_folder_argument(env):
+    # Arrange
+    variables, state, _ = env
+    _file_two(state)
+    # Act
+    result = _invoke(variables, "restore", "--yes", "--folder", "Trash")
+    # Assert
+    assert result.exit_code == 2
+
+
+def test_cli_restore_output_never_holds_the_password(env):
+    # Arrange
+    variables, state, _ = env
+    _file_two(state)
+    # Act
+    result = _invoke(variables, "restore", "--yes", "--json")
+    # Assert
+    assert "unique-secret-value" not in result.output
 
 
 # EOF

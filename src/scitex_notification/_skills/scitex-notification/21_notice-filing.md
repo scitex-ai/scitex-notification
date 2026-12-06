@@ -63,6 +63,8 @@ scitex-notification notices list-folders --all-names   # every folder name, raw 
 scitex-notification notices move --dry-run        # plan only (EXAMINE); also the default
 scitex-notification notices move --yes            # UID MOVE
 scitex-notification notices move --yes --message-id '<id@host>' --wait 60
+scitex-notification notices restore                # dry run: count per subfolder
+scitex-notification notices restore --yes          # UID MOVE everything filed back to INBOX
 ```
 
 ```python
