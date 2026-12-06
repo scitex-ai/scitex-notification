@@ -11,7 +11,8 @@ launcher can pin them and callers can supply nothing but the run mode:
   SCITEX_NOTIFICATION_FILING_IMAP_TLS   "0" allowed only for a loopback host (tests)
   SCITEX_NOTIFICATION_FILING_PARENT     the one folder notices are filed under
   SCITEX_NOTIFICATION_FILING_SENDER     the notice sender's address
-  SCITEX_NOTIFICATION_FILING_JUNK       the junk folder `rescue` reads (required by it)
+  SCITEX_NOTIFICATION_FILING_JUNK       the junk folder(s) `rescue` reads, one exact
+                                        name per line (required by it)
   SCITEX_NOTIFICATION_FILING_LOG        move log (0600); default
                                         ~/.scitex/notification/runtime/notice-filing/filing-log.jsonl
 
@@ -325,29 +326,36 @@ def restore_cmd(dry_run, yes, as_json):
         sys.exit(1)
 
 
-def _rescue_until_seen(client, ident, junk, options, wanted, wait):
-    """Run the rescue; with ``wanted`` repeat until that notice was in junk."""
+def _rescue_until_seen(client, ident, junk_names, options, wanted, wait):
+    """Rescue from each junk folder; with ``wanted`` repeat until it was seen."""
     from .._notice_filing import rescue_notices, rescue_wanted
 
     deadline = time.monotonic() + wait
-    moved = []
+    moved = {name: [] for name in junk_names}
     while True:
-        plan = rescue_notices(
-            client,
-            junk=junk,
-            sender=ident["SENDER"],
-            owner=ident["USER"],
-            log_path=_log_path(),
-            **options,
-        )
-        moved += plan.moved
-        if rescue_wanted(plan, wanted) or plan.error:
+        plans = [
+            rescue_notices(
+                client,
+                junk=name,
+                sender=ident["SENDER"],
+                owner=ident["USER"],
+                log_path=_log_path(),
+                reserved=(ident["PARENT"],),
+                **options,
+            )
+            for name in junk_names
+        ]
+        for name, plan in zip(junk_names, plans):
+            moved[name] += plan.moved
+        seen = any(rescue_wanted(plan, wanted) for plan in plans)
+        if seen or any(plan.error for plan in plans):
             break
         if time.monotonic() + POLL_SECONDS > deadline:
             break
         time.sleep(POLL_SECONDS)
-    plan.moved = moved
-    return plan
+    for name, plan in zip(junk_names, plans):
+        plan.moved = moved[name]
+    return plans
 
 
 @notices_group.command("rescue")
@@ -398,33 +406,53 @@ def rescue_cmd(dry_run, yes, list_all, why, auto, message_id, wait, as_json):
       scitex-notification notices rescue --all --json
       scitex-notification notices rescue --yes --message-id '<id@host>' --wait 60
     """
-    from .._notice_filing import FilingRefused, describe_rescue
+    from .._notice_filing import (
+        FilingRefused,
+        describe_rescue,
+        is_reserved_folder,
+    )
     from .._notice_filing._config import load_junk_rescue_enabled
 
     if auto and not load_junk_rescue_enabled():
         _emit({"success": True, "enabled": False, "moved": 0})
         return
     ident = _identity()
-    junk = os.environ.get(ENV + "JUNK", "").strip()
+    junk = [
+        name.strip()
+        for name in os.environ.get(ENV + "JUNK", "").splitlines()
+        if name.strip()
+    ]
     if not junk:
         _fail("not configured: " + ENV + "JUNK")
+    # Every pinned name is judged before anything is contacted: one reserved
+    # name refuses the whole run, also for the folders named before it.
+    if any(is_reserved_folder(name, (ident["PARENT"],)) for name in junk):
+        _fail("a pinned junk folder name is reserved; nothing was contacted")
     options = {"apply": yes and not dry_run, "list_all": list_all, "why": why}
     client = None
     try:
         client = _connect(ident)
-        plan = _rescue_until_seen(client, ident, junk, options, message_id, wait)
+        plans = _rescue_until_seen(client, ident, junk, options, message_id, wait)
     except (FilingRefused, PermissionError) as exc:
         _fail(str(exc))
     except (imaplib.IMAP4.error, OSError) as exc:
         _fail(f"IMAP error: {type(exc).__name__}: {exc}", code=1)
     finally:
         _logout(client)
+    failed = any(plan.error is not None for plan in plans)
     if as_json:
-        _emit({"success": plan.error is None, **plan.as_dict()})
+        _emit(
+            {
+                "success": not failed,
+                "folders": [plan.as_dict() for plan in plans],
+                "moved": sum(len(plan.moved) for plan in plans),
+            }
+        )
     else:
-        for line in describe_rescue(plan):
-            click.echo(line)
-    if plan.error is not None:
+        for plan in plans:
+            for line in describe_rescue(plan):
+                click.echo(line)
+    if failed:
         sys.exit(1)
 
 

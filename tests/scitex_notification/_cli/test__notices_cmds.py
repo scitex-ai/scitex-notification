@@ -450,7 +450,9 @@ def test_cli_rescue_json_lists_our_notice(env):
     # Act
     result = _invoke(variables, "rescue", "--json")
     # Assert
-    assert [m["subject"] for m in json.loads(result.output)["ours"]] == [
+    assert [
+        m["subject"] for m in json.loads(result.output)["folders"][0]["ours"]
+    ] == [
         "[SciTeX][kkj] DONE: item 31"
     ]
 
@@ -461,7 +463,9 @@ def test_cli_rescue_all_lists_the_other_mail(env):
     # Act
     result = _invoke(variables, "rescue", "--all", "--json")
     # Assert
-    assert [m["uid"] for m in json.loads(result.output)["others"]] == [2]
+    assert [
+        m["uid"] for m in json.loads(result.output)["folders"][0]["others"]
+    ] == [2]
 
 
 def test_cli_rescue_auto_is_off_by_default(env):
@@ -537,8 +541,61 @@ def test_cli_rescue_json_marks_the_unauthenticated_notice(env):
     result = _invoke(variables, "rescue", "--json")
     # Assert
     assert [
-        (m["uid"], m["verified"]) for m in json.loads(result.output)["unverified"]
+        (m["uid"], m["verified"])
+        for m in json.loads(result.output)["folders"][0]["unverified"]
     ] == [(3, False)]
+
+
+def _two_junk_folders(env):
+    """junk (as _junk) plus a second folder "Junk" holding one verified notice."""
+    variables, state, knob = _junk(env)
+    verdict = (
+        "Authentication-Results: mx.example.org; dkim=pass header.d=example.org\r\n"
+    )
+    state.folders["Junk"] = []
+    state.add("Junk", Message(1, set(), notice(34, "kkj", extra=verdict), ARRIVED))
+    return {**variables, "SCITEX_NOTIFICATION_FILING_JUNK": "junk\nJunk"}, state, knob
+
+
+def test_cli_rescue_reads_each_pinned_junk_folder(env):
+    # Arrange
+    variables, _, _ = _two_junk_folders(env)
+    # Act
+    result = _invoke(variables, "rescue", "--json")
+    # Assert
+    assert [
+        (f["folder"], f["to_move"]) for f in json.loads(result.output)["folders"]
+    ] == [("junk", 1), ("Junk", 1)]
+
+
+def test_cli_rescue_yes_moves_from_each_pinned_junk_folder(env):
+    # Arrange
+    variables, state, _ = _two_junk_folders(env)
+    # Act
+    _invoke(variables, "rescue", "--yes")
+    # Assert
+    assert (state.uids("junk"), state.uids("Junk")) == ([2, 3], [])
+
+
+def test_cli_rescue_refuses_a_name_in_the_wrong_case(env):
+    # Arrange
+    variables, state, _ = _two_junk_folders(env)
+    variables = {**variables, "SCITEX_NOTIFICATION_FILING_JUNK": "JUNK"}
+    # Act
+    result = _invoke(variables, "rescue", "--yes")
+    # Assert
+    assert result.exit_code == 2
+
+
+@pytest.mark.parametrize("pin", ["INBOX", "Inbox", "Sent ", "junk\nInbox", PARENT])
+def test_cli_rescue_refuses_a_reserved_pin(env, pin):
+    # Arrange
+    variables, state, _ = _junk(env)
+    variables = {**variables, "SCITEX_NOTIFICATION_FILING_JUNK": pin}
+    # Act
+    _invoke(variables, "rescue", "--yes")
+    # Assert
+    assert len(state.folders["INBOX"]) == 6
 
 
 # EOF
