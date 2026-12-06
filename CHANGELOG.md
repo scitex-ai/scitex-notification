@@ -5,6 +5,28 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.8]
+
+### Added
+- The `notice` validator warns (`NoticeWarning`, never a rejection) about
+  a relative path with two or more separators (`03_programs\x\a.pdf`,
+  `company/10_operations/mail/`): only a full path becomes a link.
+  `notice_warnings(body)` returns the advice as text.
+- Notice HTML part: a POSIX path of the sending host (`/home/x/a.pdf`,
+  `~/a.pdf`) becomes a link to the Windows path the reader sees, when the
+  new knob `notification.html.path_map` (`from`, `to`, optional `hosts`
+  globs) covers its prefix; the visible text and the plain-text part are
+  unchanged (operator's request, 2026-12-06: every path in a notice is a
+  link). `map_posix_path` and `local_path_map` are exported.
+- `~/.scitex/notification/notice-filing.yaml` is read as the shared,
+  lowest-precedence local config file, below the host-private `config.yaml`.
+
+### Changed
+- An http(s) URL in a notice now ends like a bare path does: a trailing
+  `.` `,` `)` or a following `。` `）` `」` is no longer part of the link.
+- An http(s) URL with `user:password@` or a credential-like query
+  parameter is not linked.
+
 ## [0.9.7]
 
 ### Added

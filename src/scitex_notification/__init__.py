@@ -73,7 +73,12 @@ from ._calendar import (  # noqa: E402
     list_calendars,
     load_credentials,
 )
-from ._html_part import win_path_link  # noqa: E402
+from ._html_part import (  # noqa: E402
+    local_path_map,
+    map_posix_path,
+    win_path_link,
+)
+from ._html_part._path_advice import NoticeWarning, notice_warnings  # noqa: E402
 from ._imap_archiver import (  # noqa: E402
     ArchivePlan,
     ArchiveRefused,
@@ -187,6 +192,10 @@ __all__ = [
     "send_with_profile",
     "validate_message",
     "win_path_link",
+    "local_path_map",
+    "NoticeWarning",
+    "notice_warnings",
+    "map_posix_path",
     "MessageImage",
     "RemoteImageRefused",
     "extract_message_images",
