@@ -18,7 +18,8 @@ import scitex_notification as stxn
 
 draft = stxn.build_draft(
     from_addr="owner@example.org",            # always the mailbox owner
-    to="Alice <alice@example.org>",
+    to="Alice <alice@example.org>",           # or a list; commas separate several
+    cc=["bob@example.org", "山口 様 <y@example.org>"],   # optional Cc header
     subject="Re: quote",
     body=text,
     attachments=["quote.pdf"],                # images inline, PDFs attached
@@ -49,6 +50,16 @@ client.logout()
   `multipart/mixed` > `alternative` > `related`), plus `Message-ID` on the
   sender's domain, `Date` and `X-SciTeX-Draft-Id`. CR/LF in To or Subject,
   malformed addresses, bad draft ids and mislabelled attachments are refused.
+- **Recipients (To, Cc).** Each is `addr@host` or `Name <addr@host>`;
+  several are separated by commas or given as repeated options. Every one
+  is written as a real RFC 5322 mailbox: a non-ASCII display name is
+  RFC 2047 encoded on its own, never together with the address (before
+  0.9.15 `山口 様 <a@host>` became one encoded name with no address, which
+  Thunderbird shows as an invalid recipient). The addr-spec must be ASCII
+  with a dotted domain; a name containing a comma must be quoted. Input
+  without a valid address is refused (exit 2) and nothing is placed. The
+  header is parsed back before use and must yield exactly the validated
+  addresses. `cc` only adds a `Cc` header: there is still no send path.
 - **Duplicates.** `put_draft` searches the folder for the draft id first
   (`UID SEARCH HEADER`) and refuses a second copy before any write.
 - **Log.** One JSON line per append (UID, UIDVALIDITY, SHA-256 of the
@@ -94,7 +105,8 @@ it and callers supply only the content:
 | `SCITEX_NOTIFICATION_DRAFTS_LOG` | log path; default `~/.scitex/notification/runtime/drafts/drafts-log.jsonl` |
 
 ```bash
-scitex-notification drafts put --to a@example.org --subject 'Re: hi' \
+scitex-notification drafts put --to 'Name <a@example.org>' [--to ...] \
+    [--cc 'b@example.org, Carol <c@example.org>'] [--cc ...] --subject 'Re: hi' \
     --body-file reply.txt [--attach quote.pdf] [--in-reply-to '<id@host>'] \
     [--references '<id@host>'] [--draft-id ID] [--from-name NAME] [--dry-run]
 scitex-notification drafts show --mailbox 'Drafts/Send Later' --uid 2 [--json]

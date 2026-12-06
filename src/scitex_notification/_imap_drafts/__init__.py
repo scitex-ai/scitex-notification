@@ -6,7 +6,10 @@ from his own mail app. This subpackage only places drafts:
 
 * :func:`build_draft` builds an RFC 5322 message with the package's MIME
   builder (plain text, optional HTML, inline images, attached PDFs) and a
-  ``X-SciTeX-Draft-Id`` header.
+  ``X-SciTeX-Draft-Id`` header. ``to`` and ``cc`` take ``addr@host`` or
+  ``Name <addr@host>``; each is written as a real RFC 5322 mailbox (a
+  non-ASCII name RFC 2047 encoded), and input without a valid address is
+  refused.
 * :func:`put_draft` IMAP-APPENDs it to the folder the server marks
   ``\\Drafts`` (RFC 6154 SPECIAL-USE; else one unique well-known name),
   flagged ``\\Draft``. The guarded client allows exactly that one APPEND
@@ -30,7 +33,13 @@ from ._mailbox import (
     find_drafts_subfolder,
     find_same_named_mailboxes,
 )
-from ._message import DRAFT_ID_HEADER, Draft, build_draft, check_draft_id
+from ._message import (
+    DRAFT_ID_HEADER,
+    Draft,
+    build_draft,
+    check_draft_id,
+    parse_recipients,
+)
 from ._place import (
     DRAFT_FLAGS,
     SEND_LATER_FOLDER,
@@ -57,6 +66,7 @@ __all__ = [
     "find_drafts_subfolder",
     "find_same_named_mailboxes",
     "list_drafts",
+    "parse_recipients",
     "put_draft",
     "scan_drafts",
     "show_draft",
