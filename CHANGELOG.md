@@ -5,9 +5,13 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.9.8]
 
 ### Added
+- The `notice` validator warns (`NoticeWarning`, never a rejection) about
+  a relative path with two or more separators (`03_programs\x\a.pdf`,
+  `company/10_operations/mail/`): only a full path becomes a link.
+  `notice_warnings(body)` returns the advice as text.
 - Notice HTML part: a POSIX path of the sending host (`/home/x/a.pdf`,
   `~/a.pdf`) becomes a link to the Windows path the reader sees, when the
   new knob `notification.html.path_map` (`from`, `to`, optional `hosts`

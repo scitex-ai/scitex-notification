@@ -176,7 +176,8 @@ gives `U:\home\x\a.pdf`; `stxn.local_path_map()` lists this host's pairs.
 
 ## Validation
 
-Unchanged. A path line is an ordinary item: one line, at most
+A relative path (two or more separators) only draws a `NoticeWarning`: write
+the full path so it becomes a link. A path line is an ordinary item: one line, at most
 `NOTICE_MAX_LINE_CHARS` (200) characters, no tab; `reply=True` threads accept
 the same lines. A long path that does not fit goes in as its folder.
 
