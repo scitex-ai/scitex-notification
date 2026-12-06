@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 import string
+import warnings
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional
 
@@ -397,6 +398,11 @@ def _validate_notice(
     _, problems = _parse_notice(subject, body, agent, reply)
     if problems:
         raise MessageFormatError("notice", problems)
+    # Advice only: the notice is valid and is sent as written.
+    from ._html_part._path_advice import NoticeWarning, notice_warnings
+
+    for advice in notice_warnings(body):
+        warnings.warn(advice, NoticeWarning, stacklevel=2)
 
 
 # EOF
