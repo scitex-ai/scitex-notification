@@ -17,6 +17,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   read; any other folder is refused. One `UID FETCH` with
   `RFC822.SIZE BODY.PEEK[]<0.1048576>`: no flag changes, attachments are named
   and never decoded, a longer message is marked `truncated`. No guard change.
+- `show_draft` refuses, whole, a draft whose To, Cc or Bcc names a
+  protected recipient (`PROTECTED_RECIPIENTS`, a package constant with no
+  option or variable to change it): a half-written reply to the approval
+  keeper carries a one-time code and must not be readable by an agent.
 
 ## [0.9.6]
 

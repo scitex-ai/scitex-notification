@@ -842,6 +842,22 @@ def test_show_draft_refused_folder_is_never_examined(subfolder):
     assert "EXAMINE" not in subfolder.state.verbs()[before:]
 
 
+@pytest.mark.parametrize(
+    "header",
+    ["To: Keeper <KEEPER@scitex.ai>", "Cc: a@example.org, keeper@scitex.ai"],
+    ids=["to", "cc"],
+)
+def test_show_draft_refuses_a_draft_addressed_to_the_keeper(subfolder, header):
+    # Arrange
+    raw = f"Subject: OK\r\n{header}\r\n\r\nOK abc 123456\r\n".encode()
+    uid = subfolder.state.add("Drafts", raw, {"\\Draft"})
+    # Act
+    call = lambda: show_draft(subfolder.client, "Drafts", uid)  # noqa: E731
+    # Assert
+    with pytest.raises(DraftRefused, match="protected recipient; not shown$"):
+        call()
+
+
 def test_show_draft_says_when_the_uid_does_not_exist(subfolder):
     # Arrange
     client = subfolder.client

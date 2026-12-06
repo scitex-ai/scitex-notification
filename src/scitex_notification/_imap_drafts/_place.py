@@ -11,6 +11,7 @@ import ipaddress
 import re
 import ssl
 from dataclasses import asdict, dataclass
+from email.utils import getaddresses
 from pathlib import Path
 
 from .._imap_archiver._guard import (
@@ -43,6 +44,11 @@ DRAFT_FLAGS = "(\\Draft \\Seen)"
 SEND_LATER_FOLDER = "Send Later"
 # show_draft reads at most this much of one message.
 MAX_SHOW_BYTES = 1024 * 1024
+# show_draft never shows a draft addressed to one of these. A reply to the
+# approval keeper carries a one-time authenticator code, and a mail client
+# autosaves a half-written reply to the server: whoever could read it could
+# spend the code. A constant on purpose: no option or variable changes it.
+PROTECTED_RECIPIENTS = frozenset({"keeper@scitex.ai"})
 _APPENDUID = re.compile(rb"\[APPENDUID (\d+) (\d+)\]", re.IGNORECASE)
 _FETCH_UID = re.compile(rb"\bUID (\d+)")
 _LIST_FIELDS = (
@@ -314,6 +320,21 @@ def _listed(client, mailbox: str, uidvalidity: int | None) -> list[dict]:
     return sorted(drafts, key=lambda d: d["uid"])
 
 
+def _refuse_protected(message) -> None:
+    """Raise DraftRefused when To, Cc or Bcc names a protected recipient.
+
+    Nothing of the draft is returned: no header, no text.
+    """
+    fields = []
+    for header in ("To", "Cc", "Bcc"):
+        fields += [str(value) for value in message.get_all(header, [])]
+    addressed = {address.strip().lower() for _name, address in getaddresses(fields)}
+    if addressed & PROTECTED_RECIPIENTS:
+        raise DraftRefused(
+            "this draft is addressed to a protected recipient; not shown"
+        )
+
+
 def _text_of(part) -> str:
     """The text of a body part with LF line ends; "" when there is none."""
     if part is None:
@@ -337,6 +358,9 @@ def show_draft(
     Cc, Subject and Date headers, ``draft_id``, ``send_later``, ``text``
     (the plain-text part, else the HTML part as written) and
     ``attachments`` (file name and type only; nothing is decoded or saved).
+
+    A draft whose To, Cc or Bcc names one of ``PROTECTED_RECIPIENTS`` is
+    refused whole (DraftRefused), before any header or text is returned.
 
     Read-only: LIST, EXAMINE and one ``UID FETCH`` with ``BODY.PEEK[]``;
     ``\\Seen`` and every other flag stay as they are.
@@ -367,6 +391,7 @@ def show_draft(
     size = re.search(rb"RFC822\.SIZE (\d+)", envelope)
     size = int(size.group(1)) if size else len(raw)
     message = email.message_from_bytes(raw, policy=email.policy.default)
+    _refuse_protected(message)
     body = message.get_body(preferencelist=("plain", "html"))
     return {
         "mailbox": mailbox,
