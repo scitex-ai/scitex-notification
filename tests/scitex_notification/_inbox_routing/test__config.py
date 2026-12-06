@@ -1,0 +1,91 @@
+"""load_routing_config: the knob under ~/.scitex/notification."""
+
+from __future__ import annotations
+
+import pytest
+
+from scitex_notification._inbox_routing import RoutingConfigError, load_routing_config
+
+KNOB = """
+notification:
+  inbox_routing:
+    enabled: true
+    dispatcher: affairs
+    claim_wait_minutes: 20
+    agents:
+      kkj: [入札, AIST]
+      affairs: [融資]
+"""
+
+
+def _load(tmp_path, text, name="inbox-routing.yaml"):
+    folder = tmp_path / "scitex" / "notification"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / name).write_text(text, encoding="utf-8")
+    return load_routing_config(environ={"SCITEX_DIR": str(tmp_path / "scitex")})
+
+
+def test_the_knob_file_is_read(tmp_path):
+    # Arrange
+    # Act
+    config = _load(tmp_path, KNOB)
+    # Assert
+    assert config.agents["kkj"] == ("入札", "AIST")
+
+
+def test_the_fallback_owner_defaults_to_the_dispatcher(tmp_path):
+    # Arrange
+    # Act
+    config = _load(tmp_path, KNOB)
+    # Assert
+    assert config.fallback_owner == "affairs"
+
+
+def test_without_a_knob_routing_is_disabled(tmp_path):
+    # Arrange
+    # Act
+    config = load_routing_config(environ={"SCITEX_DIR": str(tmp_path / "none")})
+    # Assert
+    assert config.enabled is False
+
+
+def test_the_host_config_overrides_the_knob_file(tmp_path):
+    # Arrange
+    _load(tmp_path, KNOB)
+    override = "notification:\n  inbox_routing:\n    claim_wait_minutes: 5\n"
+    # Act
+    config = _load(tmp_path, override, name="config.yaml")
+    # Assert
+    assert config.claim_wait_minutes == 5
+
+
+def test_claims_default_under_the_notification_runtime(tmp_path):
+    # Arrange
+    # Act
+    config = _load(tmp_path, KNOB)
+    # Assert
+    assert config.claims_dir == str(
+        tmp_path / "scitex" / "notification" / "runtime" / "inbox-claims"
+    )
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "enabled: true",
+        "enabled: true\n    dispatcher: 'not a name'",
+        "dispatcher: affairs\n    claim_wait_minutes: 0",
+        "dispatcher: affairs\n    claim_wait_minutes: soon",
+        "dispatcher: affairs\n    agents: [kkj]",
+        "dispatcher: affairs\n    agents: {kkj: AIST}",
+        "dispatcher: affairs\n    agents: {kkj: [a]}",
+    ],
+)
+def test_an_unusable_knob_is_refused(tmp_path, bad):
+    # Arrange
+    text = "notification:\n  inbox_routing:\n    " + bad + "\n"
+    # Act
+    call = lambda: _load(tmp_path, text)
+    # Assert
+    with pytest.raises(RoutingConfigError):
+        call()
