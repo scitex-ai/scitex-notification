@@ -113,6 +113,16 @@ read beyond its address and subject headers, never deleted, answered or
 forwarded, and the receiving server's own spam and DMARC handling has already
 run. Read a notice's authenticity from its headers, not from its folder.
 
+**`rescue` does authenticate (0.9.17).** It moves a notice from the pinned
+junk folder to INBOX only when the topmost Authentication-Results header
+carries exactly the pinned authserv-id (`SCITEX_NOTIFICATION_FILING_AUTHSERV`;
+no pin, no run), holds no `fail` anywhere, and has either an aligned
+`dkim=pass` / `dmarc=pass`, or `auth=pass` with `smtp.auth` equal to
+`SENDER` while the topmost Received is that server's own authenticated hop
+(`with ESMTPA` / `ESMTPSA`). The second way is only as strong as `SENDER`'s
+password. Anything else with our From is listed as unauthenticated and
+stays. `--why` shows the authserv-id and the Received `by` / `with`.
+
 Each move is logged (UID, UIDVALIDITY, agent, folder, SHA-256 of the
 Message-ID; no address or subject) to a 0600 file, default
 `~/.scitex/notification/runtime/notice-filing/filing-log.jsonl`.

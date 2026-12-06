@@ -5,6 +5,30 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.17]
+
+### Changed
+- `notices rescue` (junk folder to INBOX) now needs a pinned authentication
+  server: `SCITEX_NOTIFICATION_FILING_AUTHSERV` / `rescue_notices(...,
+  authserv=...)`. The topmost Authentication-Results header must carry
+  exactly that authserv-id; any other server's header, or none, verifies
+  nothing, and a run without the pin is refused before the server is
+  contacted. Any `fail` anywhere in that header (softfail and permfail
+  included) disqualifies the message.
+- A second way to be verified, beside the unchanged aligned `dkim=pass` /
+  `dmarc=pass`: `auth=pass` together with `smtp.auth` equal to the sender's
+  whole address (quotes stripped, case folded; `auth=pass` alone, no
+  `smtp.auth`, or any other login gives nothing), and only when the topmost
+  Received header was written by the pinned server for an authenticated
+  session (`with ESMTPA` / `ESMTPSA`, RFC 3848). This is how the mail server
+  records notices our own sender submits to it. It is only as strong as
+  that sender's password.
+- `--why` also reports the topmost header's authserv-id, whether it is the
+  pinned one, and the topmost Received header's `by` host, `with` protocol
+  and whether that marks an authenticated session. Comments are dropped, so
+  no client address is shown.
+- The reading of these headers moved to `_notice_filing/_rescue_auth.py`.
+
 ## [0.9.16]
 
 ### Added

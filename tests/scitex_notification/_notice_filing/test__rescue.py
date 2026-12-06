@@ -36,10 +36,15 @@ _SUBMISSION = "Received: from mail.example.org by mx.example.org with ESMTPSA; S
 UNPROVEN = {
     "untrusted-verifier": "Authentication-Results: other.example; dkim=pass header.d=example.org\r\n",
     "auth-without-trace": _AR + f"auth=pass smtp.auth={SENDER}\r\n",
-    "auth-wrong-account": _SUBMISSION + _AR + "auth=pass smtp.auth=other@example.org\r\n",
-    "auth-with-dkim-fail": _SUBMISSION + _AR + f"auth=pass smtp.auth={SENDER}; dkim=fail\r\n",
+    "auth-wrong-account": _SUBMISSION
+    + _AR
+    + "auth=pass smtp.auth=other@example.org\r\n",
+    "auth-with-dkim-fail": _SUBMISSION
+    + _AR
+    + f"auth=pass smtp.auth={SENDER}; dkim=fail\r\n",
     "auth-ordinary-smtp-hop": _SUBMISSION.replace("ESMTPSA", "ESMTPS")
-    + _AR + f"auth=pass smtp.auth={SENDER}\r\n",
+    + _AR
+    + f"auth=pass smtp.auth={SENDER}\r\n",
     "no-header": "",
     "dkim-fail": _AR + "dkim=fail header.d=example.org\r\n",
     "dmarc-fail-dkim-pass": (
@@ -239,9 +244,7 @@ def test_apply_keeps_unread_mail_unread(imap_server, tmp_path):
     # Act
     rescue(imap_server, tmp_path, apply=True)
     # Assert
-    assert [m.flags for m in state.folders["INBOX"] if m.raw == ours(21)] == [
-        set()
-    ]
+    assert [m.flags for m in state.folders["INBOX"] if m.raw == ours(21)] == [set()]
 
 
 def test_apply_keeps_read_mail_read(imap_server, tmp_path):
@@ -751,6 +754,42 @@ def test_source_matching_stays_case_sensitive(imap_server, tmp_path):
     message = refusal(imap_server, tmp_path, junk="JUNK")
     # Assert
     assert "found 0" in message
+
+
+@pytest.mark.parametrize(
+    "authserv", ["", "  ", "mx example", "mx.example.org;x", "a" * 256]
+)
+def test_a_run_without_a_usable_pin_is_refused(imap_server, tmp_path, authserv):
+    # Arrange
+    seed_junk(imap_server[2])
+    # Act
+    message = refusal(imap_server, tmp_path, apply=True, authserv=authserv)
+    # Assert
+    assert "authserv-id" in message
+
+
+def test_a_notice_vouched_for_by_another_server_is_not_moved(imap_server, tmp_path):
+    # Arrange
+    seed_junk(imap_server[2])
+    # Act
+    plan = rescue(imap_server, tmp_path, apply=True, authserv="mx.example.com")
+    # Assert
+    assert plan.moved == []
+
+
+def test_why_reports_the_received_trace_and_the_pin(imap_server, tmp_path):
+    # Arrange
+    seed_junk(imap_server[2])
+    # Act
+    plan = rescue(imap_server, tmp_path, why=True)
+    # Assert
+    assert {
+        (e["authserv_id"], e["authserv_pinned"], tuple(sorted(e["received"])))
+        for e in plan.why
+    } <= {
+        ("mx.example.org", True, ("authenticated", "by", "with")),
+        ("", False, ("authenticated", "by", "with")),
+    }
 
 
 # EOF

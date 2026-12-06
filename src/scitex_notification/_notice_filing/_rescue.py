@@ -27,6 +27,12 @@ from ._file import (
     notice_agent,
 )
 from ._parent import FilingRefused
+from ._rescue_auth import (
+    auth_summary,
+    authserv_id,
+    received_trace,
+    sender_verified,
+)
 
 # As filing's FETCH_ITEMS, plus the receiving server's authentication verdict.
 RESCUE_FETCH_ITEMS = (
@@ -34,16 +40,6 @@ RESCUE_FETCH_ITEMS = (
     "(MESSAGE-ID FROM SENDER REPLY-TO TO CC BCC SUBJECT AUTHENTICATION-RESULTS"
     " RECEIVED)])"
 )
-_VERDICT = re.compile(r"\b(spf|dkim|dmarc)\s*=\s*([a-z]+)", re.IGNORECASE)
-_AUTH_PASS = re.compile(r"^auth\s*=\s*pass(?:\s|$)", re.IGNORECASE)
-_SMTP_AUTH = re.compile(r'(?<![\w.])smtp\.auth\s*=\s*(?:"([^"\r\n]+)"|([^\s;]+))', re.I)
-_FAIL = re.compile(r"^\w[\w-]*(?:/\d+)?\s*=\s*fail(?:\s|$)", re.I)
-_TRACE = re.compile(
-    r"^(?:from\s+\S+\s+)?by\s+([A-Za-z0-9.-]+)\s+with\s+(?:ESMTPA|ESMTPSA)\b", re.I
-)
-_COMMENT = re.compile(r"\([^()]*\)")
-_DKIM_DOMAIN = re.compile(r"\bheader\.(?:d|i)\s*=\s*(?:[^\s;@]*@)?([^\s;]+)", re.I)
-_DMARC_DOMAIN = re.compile(r"\bheader\.from\s*=\s*(?:[^\s;@]*@)?([^\s;]+)", re.I)
 # Folders that can never be a junk folder, whatever a launcher pins.
 RESERVED_FOLDERS = frozenset({"inbox", "sent", "drafts", "trash", "archive"})
 _PATH_SEPARATORS = re.compile(r"[/.\\]+")
@@ -170,72 +166,6 @@ def find_junk_folder(list_lines, junk_name: str, reserved: tuple[str, ...] = ())
     return found[0]
 
 
-def auth_summary(header) -> str:
-    """Verdicts from the receiving server's topmost Authentication-Results header.
-
-    The same reading as the inbox reader's ``auth_summary``: ``spf=``,
-    ``dkim=`` and ``dmarc=`` results of the first such header, lower-cased,
-    or ``"none"`` when the server recorded nothing.
-    """
-    value = header.get("Authentication-Results")
-    if not value:
-        return "none"
-    verdicts = [
-        f"{m.group(1).lower()}={m.group(2).lower()}"
-        for m in _VERDICT.finditer(str(value))
-    ]
-    return " ".join(dict.fromkeys(verdicts)) or "none"
-
-
-def _aligned(found: str, domain: str) -> bool:
-    found = found.strip().strip('"').rstrip(".").lower()
-    return found == domain or found.endswith("." + domain)
-
-
-def authserv_id(header) -> str:
-    """Return the first Authentication-Results header's server identifier."""
-    value = str(header.get("Authentication-Results", ""))
-    server, delimiter, _ = value.partition(";")
-    parts = server.split()
-    return parts[0].casefold() if delimiter and parts else ""
-
-
-def received_submission(header, authserv: str) -> bool:
-    """Require an authenticated SMTP hop recorded by the pinned server."""
-    value = str(header.get("Received", ""))
-    while (without_comments := _COMMENT.sub(" ", value)) != value:
-        value = without_comments
-    trace = value.partition(";")[0].strip()
-    match = _TRACE.match(trace)
-    return bool(match and match[1].casefold() == authserv.casefold())
-
-
-def sender_verified(header, sender: str, authserv: str) -> bool:
-    """Require a pinned verifier and an aligned domain or authenticated sender."""
-    if authserv_id(header) != authserv.casefold():
-        return False
-    value = str(header.get("Authentication-Results", ""))
-    clauses = [" ".join(clause.split()) for clause in value.split(";")[1:]]
-    if any(_FAIL.match(clause) for clause in clauses):
-        return False
-    if received_submission(header, authserv):
-        for clause in clauses:
-            if _AUTH_PASS.match(clause):
-                accounts = _SMTP_AUTH.findall(_COMMENT.sub(" ", clause))
-                if len(accounts) == 1:
-                    quoted, bare = accounts[0]
-                    if (quoted or bare).casefold() == sender.casefold():
-                        return True
-    domain = sender.rsplit("@", 1)[-1].lower()
-    for clause in clauses:
-        for method, pattern in (("dkim", _DKIM_DOMAIN), ("dmarc", _DMARC_DOMAIN)):
-            if not re.search(rf"\b{method}\s*=\s*pass\b", clause, re.I):
-                continue
-            if any(_aligned(d, domain) for d in pattern.findall(clause)):
-                return True
-    return False
-
-
 def _text(value) -> str:
     try:
         text = str(make_header(decode_header(str(value or ""))))
@@ -313,7 +243,8 @@ def _why(client, plan: RescuePlan, authserv: str) -> None:
             {
                 "uid": message.uid,
                 "authserv_id": authserv_id(header),
-                "received": received_submission(header, authserv),
+                "authserv_pinned": authserv_id(header) == authserv.casefold(),
+                "received": received_trace(header),
                 "filter_headers": [
                     {"name": name, "value": " ".join(str(value).split())[:500]}
                     for name, value in header.items()
@@ -464,6 +395,8 @@ def describe_rescue(plan: RescuePlan) -> list[str]:
         )
     for entry in plan.why:
         lines.append(f"  why uid {entry['uid']}:")
+        lines.append(f"    authserv-id: {entry['authserv_id']}")
+        lines.append(f"    received: {entry['received']}")
         for line in entry["filter_headers"]:
             lines.append(f"    {line['name']}: {line['value']}")
     if plan.error:

@@ -458,9 +458,7 @@ def test_cli_rescue_json_lists_our_notice(env):
     # Act
     result = _invoke(variables, "rescue", "--json")
     # Assert
-    assert [
-        m["subject"] for m in json.loads(result.output)["folders"][0]["ours"]
-    ] == [
+    assert [m["subject"] for m in json.loads(result.output)["folders"][0]["ours"]] == [
         "[SciTeX][kkj] DONE: item 31"
     ]
 
@@ -471,9 +469,7 @@ def test_cli_rescue_all_lists_the_other_mail(env):
     # Act
     result = _invoke(variables, "rescue", "--all", "--json")
     # Assert
-    assert [
-        m["uid"] for m in json.loads(result.output)["folders"][0]["others"]
-    ] == [2]
+    assert [m["uid"] for m in json.loads(result.output)["folders"][0]["others"]] == [2]
 
 
 def test_cli_rescue_auto_is_off_by_default(env):
@@ -612,6 +608,46 @@ def test_cli_rescue_refuses_a_reserved_pin(env, pin):
     _invoke(variables, "rescue", "--yes")
     # Assert
     assert len(state.folders["INBOX"]) == 6
+
+
+@pytest.mark.parametrize("authserv", [None, "", "mx example.org", "mx.example.org; x"])
+def test_cli_rescue_without_a_pinned_authserv_is_refused(env, authserv):
+    # Arrange
+    variables, _, _ = _junk(env)
+    variables = dict(variables, SCITEX_NOTIFICATION_FILING_AUTHSERV=authserv)
+    # Act
+    result = _invoke(variables, "rescue", "--yes")
+    # Assert
+    assert result.exit_code == 2
+
+
+def test_cli_rescue_without_a_pinned_authserv_moves_nothing(env):
+    # Arrange
+    variables, state, _ = _junk(env)
+    del variables["SCITEX_NOTIFICATION_FILING_AUTHSERV"]
+    # Act
+    _invoke(variables, "rescue", "--yes")
+    # Assert
+    assert len(state.folders["junk"]) == 3
+
+
+def test_cli_rescue_under_another_pin_moves_nothing(env):
+    # Arrange
+    variables, state, _ = _junk(env)
+    variables["SCITEX_NOTIFICATION_FILING_AUTHSERV"] = "mx.example.com"
+    # Act
+    _invoke(variables, "rescue", "--yes")
+    # Assert
+    assert len(state.folders["junk"]) == 3
+
+
+def test_cli_rescue_why_shows_the_received_trace(env):
+    # Arrange
+    variables, _, _ = _junk(env)
+    # Act
+    result = _invoke(variables, "rescue", "--why")
+    # Assert
+    assert "received: {'by': " in result.output
 
 
 # EOF
