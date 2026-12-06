@@ -14,6 +14,7 @@ from .._imap_archiver._guard import is_guarded, quote_mailbox
 from .._imap_archiver._move import append_archive_log, server_capabilities
 from .._imap_archiver._select import ArchiveCandidate, parse_fetch_metadata
 from .._imap_archiver._trash import ArchiveRefused, decode_mailbox_name
+from .._imap_drafts._mailbox import _entries_with_delimiter
 from .._imap_drafts._place import PROTECTED_RECIPIENTS, message_id_hash
 from ._config import KEEP_IN_INBOX, FilingConfig, resolve_folder
 from ._parent import FilingFolders, FilingRefused, find_filing_folders
@@ -186,6 +187,25 @@ def list_filing_folders(client, parent_name: str) -> FilingFolders:
     if not is_guarded(client):
         raise FilingRefused("filing needs the guarded IMAP client")
     return _list_folders(client, parent_name)
+
+
+def list_all_folder_names(client) -> list[dict]:
+    """Every folder name the server lists: one ``LIST "" "*"`` and nothing else.
+
+    For finding how the server spells the filing parent before it is pinned.
+    Each entry is the name as the server sent it (``raw``: modified UTF-7,
+    with the hierarchy delimiter in it) and its decoded form (``name``). No
+    folder is opened and no count, flag or message is asked for.
+    """
+    if not is_guarded(client):
+        raise FilingRefused("filing needs the guarded IMAP client")
+    status, lines = client.list()
+    if status != "OK":
+        raise FilingRefused("the server did not answer LIST")
+    return [
+        {"name": decode_mailbox_name(raw), "raw": raw}
+        for _flags, _delimiter, raw in _entries_with_delimiter(lines)
+    ]
 
 
 def _candidates(client, sender: str, backlog_days: int, now) -> list[ArchiveCandidate]:
