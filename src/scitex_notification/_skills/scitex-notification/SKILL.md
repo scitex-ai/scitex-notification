@@ -33,17 +33,18 @@ Multi-backend alerting with automatic fallback. One `alert()` covers local and r
 * [07_mcp-tools](07_mcp-tools.md) — MCP tool schemas
 * [08_configuration](08_configuration.md) — YAML config, `UIConfig`, level-based routing
 * [09_email-templates-profiles](09_email-templates-profiles.md) — `notice` template + validation, env-configured email profiles, repeat suppression, `send_email(from_name=)`
-* [10_calendar-milestones](10_calendar-milestones.md) — zero-duration Free/Private Google Calendar milestones: `calendar add-milestone`, account + duplicate checks, owner OAuth setup
+* [10_calendar-milestones](10_calendar-milestones.md) — Free/Private Google Calendar milestones: `calendar add-milestone`, duplicate checks, OAuth setup
 * [11_agent-update-sender](11_agent-update-sender.md) — operator notices from the Python API, `send-agent-update` CLI, and `notification_send_agent_update` MCP tool
 * [12_agent-inbox-watch](12_agent-inbox-watch.md) — read-only operator-reply checks, cron lines, trust rules and private local config
-* [13_email-attachments](13_email-attachments.md) — images inline via Content-ID, PDFs attached; type, size, count and filename checks; `--attach`
+* [13_email-attachments](13_email-attachments.md) — inline images, attached PDFs; type/size/count/name checks; `--attach`
 * [14_imap-archive](14_imap-archive.md) — opt-in move of read mail to `\Trash`; IMAP guard, dry run, 0600 log
 * [15_reply-threading](15_reply-threading.md) — In-Reply-To / References on `send_email`, `reply_subject`, notice reply subjects (`reply=True`)
-* [16_inbound-images](16_inbound-images.md) — every image in received mail: attachments, inline/cid, octet-stream, HEIC→PNG, remote https (guarded fetch)
+* [16_inbound-images](16_inbound-images.md) — every image in received mail: attachments, inline/cid, octet-stream, HEIC→PNG, remote https
 * [17_email-drafts](17_email-drafts.md) — place drafts in a mailbox's `\Drafts` folder (one guarded IMAP APPEND, `\Draft` flag); never sends; `drafts` CLI
 * [18_notice-file-links](18_notice-file-links.md) — file/folder links: `scitex-open:`/`file:` scheme
 * [19_notice-sub-items](19_notice-sub-items.md) — sub-items, code
-* [21_notice-filing](21_notice-filing.md) — notices into subfolders
+* [21_notice-filing](21_notice-filing.md) — notices to subfolders
+* [22_inbox-routing](22_inbox-routing.md) — one owner per untagged mail
 
 ### Environment
 * [20_env-vars](20_env-vars.md) — `SCITEX_NOTIFICATION_*` env vars

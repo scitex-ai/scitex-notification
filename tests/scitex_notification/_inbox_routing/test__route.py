@@ -1,0 +1,113 @@
+"""route_mail: one agent per mail, from the mail and the knob alone."""
+
+from __future__ import annotations
+
+import pytest
+
+from scitex_notification._inbox_routing import named_agent, route_mail
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [
+        "[kkj] 見積の件",
+        "@kkj 見積の件",
+        "kkj: 見積の件",
+        "KKJ：見積の件",
+        "Re: [kkj] x",
+    ],
+)
+def test_a_tag_at_the_start_of_the_subject_names_the_agent(config, subject):
+    # Arrange
+    # Act
+    route = route_mail(subject, "", config)
+    # Assert
+    assert (route.agent, route.how) == ("kkj", "tag")
+
+
+def test_a_tag_on_the_first_body_line_names_the_agent(config):
+    # Arrange
+    # Act
+    route = route_mail("お願い", "\n\n@paper-scitex-clew\n図を直して", config)
+    # Assert
+    assert (route.agent, route.how) == ("paper-scitex-clew", "tag")
+
+
+def test_a_tag_wins_over_keywords(config):
+    # Arrange
+    # Act
+    route = route_mail("[affairs] AIST の入札", "", config)
+    # Assert
+    assert route.agent == "affairs"
+
+
+def test_an_unknown_tag_is_not_a_tag(config):
+    # Arrange
+    # Act
+    agent = named_agent("[urgent] AIST", config)
+    # Assert
+    assert agent is None
+
+
+def test_a_name_in_the_middle_of_a_line_is_not_a_tag(config):
+    # Arrange
+    # Act
+    agent = named_agent("please ask kkj: about it", config)
+    # Assert
+    assert agent is None
+
+
+def test_keywords_name_the_agent(config):
+    # Arrange
+    # Act
+    route = route_mail("相談", "AIST の入札説明書を読んでください", config)
+    # Assert
+    assert (route.agent, route.how) == ("kkj", "keyword")
+
+
+def test_keywords_ignore_case(config):
+    # Arrange
+    # Act
+    route = route_mail("CLEW の Manuscript", "", config)
+    # Assert
+    assert route.agent == "paper-scitex-clew"
+
+
+def test_more_matching_keywords_win(config):
+    # Arrange
+    # Act
+    route = route_mail("", "invoice と AIST の入札", config)
+    # Assert
+    assert route.agent == "kkj"
+
+
+def test_a_tie_goes_to_the_dispatcher_marked_ambiguous(config):
+    # Arrange
+    # Act
+    route = route_mail("", "clew と AIST", config)
+    # Assert
+    assert (route.agent, route.how) == ("affairs", "ambiguous")
+
+
+def test_a_tie_reports_the_candidates(config):
+    # Arrange
+    # Act
+    route = route_mail("", "clew と AIST", config)
+    # Assert
+    assert set(route.candidates) == {"kkj", "paper-scitex-clew"}
+
+
+def test_no_match_goes_to_the_dispatcher(config):
+    # Arrange
+    # Act
+    route = route_mail("こんにちは", "元気ですか", config)
+    # Assert
+    assert (route.agent, route.how) == ("affairs", "no-match")
+
+
+def test_the_same_mail_gets_the_same_agent_every_time(config):
+    # Arrange
+    # Act
+    routes = {route_mail("相談", "官公需の件", config).agent for _ in range(20)}
+    # Assert
+    assert routes == {"kkj"}

@@ -5,6 +5,25 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.11]
+
+### Added
+- Inbox routing: `inbox show-config|route|claim|assign|show-claim` and
+  `_inbox_routing` (`route_mail`, `decide`, `ClaimStore`, `mail_key`,
+  `load_routing_config`). The operator asked to write a new, untagged mail to
+  the agents' shared mailbox and have the best-suited agent answer while the
+  others ignore it (2026-12-06). Until now every agent's inbox tool listed
+  such a mail and none owned it. A pure function names one agent (a tag, else
+  keywords, else the dispatcher), and the owner is recorded once with an
+  atomic create, so simultaneous claims have one winner and everyone else is
+  told who owns the mail. A fallback owner takes a mail left unclaimed for
+  `claim_wait_minutes`; only the owner can hand a mail on.
+- The knob: `notification.inbox_routing` in
+  `~/.scitex/notification/inbox-routing.yaml`, then `config.yaml`, then
+  `$SCITEX_NOTIFICATION_CONFIG`. Disabled unless the knob enables it.
+- No mailbox is read and nothing is sent by this code. Routing does not
+  authenticate: an unthreaded mail remains untrusted data for its owner.
+
 ## [0.9.10]
 
 ### Added
