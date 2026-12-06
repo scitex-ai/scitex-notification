@@ -20,6 +20,7 @@ from scitex_notification._imap_drafts import (
     list_drafts,
     put_draft,
     scan_drafts,
+    show_draft,
 )
 
 READ_AND_APPEND = {
@@ -740,6 +741,154 @@ def test_check_accepts_quoted_mailbox_bytes():
     result = check_imap_command("APPEND", *args, append_to="Drafts")
     # Assert
     assert result is None
+
+
+@pytest.fixture
+def shown(subfolder):
+    """What show_draft returns for the scheduled message, and what it sent."""
+    before = len(subfolder.state.commands)
+    result = show_draft(subfolder.client, "Drafts/Send Later", 1)
+    return SimpleNamespace(
+        result=result,
+        commands=subfolder.state.commands[before:],
+        verbs=subfolder.state.verbs()[before:],
+        state=subfolder.state,
+    )
+
+
+def test_show_draft_returns_the_text_body(shown):
+    # Arrange
+    result = shown.result
+    # Act
+    text = result["text"]
+    # Assert
+    assert text == "x\n"
+
+
+def test_show_draft_returns_the_schedule(shown):
+    # Arrange
+    result = shown.result
+    # Act
+    at = result["send_later"]["at"]
+    # Assert
+    assert at == "2026-12-06T23:30:00+00:00"
+
+
+def test_show_draft_returns_the_recipient_and_subject(shown):
+    # Arrange
+    result = shown.result
+    # Act
+    seen = (result["to"], result["subject"])
+    # Assert
+    assert seen == ("bob@example.org", "queued")
+
+
+def test_show_draft_sends_only_read_commands(shown):
+    # Arrange
+    verbs = shown.verbs
+    # Act
+    sent = set(verbs)
+    # Assert
+    assert sent == {"LIST", "EXAMINE", "UID FETCH"}
+
+
+def test_show_draft_fetches_with_body_peek(shown):
+    # Arrange
+    fetches = [c for c in shown.commands if " UID FETCH " in c.upper()]
+    # Act
+    peeks = [c for c in fetches if "BODY.PEEK[]" in c and "BODY[" not in c]
+    # Assert
+    assert fetches and peeks == fetches
+
+
+def test_show_draft_leaves_the_flags_as_they_were(shown):
+    # Arrange
+    (message,) = shown.state.folders["Drafts/Send Later"]
+    # Act
+    flags = message.flags
+    # Assert
+    assert flags == {"\\Draft", "\\Seen"}
+
+
+def test_show_draft_reads_a_draft_this_tool_placed(subfolder):
+    # Arrange
+    client = subfolder.client
+    # Act
+    result = show_draft(client, "Drafts", 1)
+    # Assert
+    assert (result["draft_id"], result["text"]) == ("a", "Thank you.\n")
+
+
+@pytest.mark.parametrize("folder", ["INBOX", "Trash", "Drafts/Other", "drafts"])
+def test_show_draft_refuses_a_folder_outside_the_drafts_tree(subfolder, folder):
+    # Arrange
+    subfolder.state.folders.setdefault("Drafts/Other", [])
+    # Act
+    call = lambda: show_draft(subfolder.client, folder, 1)  # noqa: E731
+    # Assert
+    with pytest.raises(DraftRefused, match="not readable here"):
+        call()
+
+
+def test_show_draft_refused_folder_is_never_examined(subfolder):
+    # Arrange
+    before = len(subfolder.state.commands)
+    # Act
+    try:
+        show_draft(subfolder.client, "INBOX", 1)
+    except DraftRefused:
+        pass
+    # Assert
+    assert "EXAMINE" not in subfolder.state.verbs()[before:]
+
+
+@pytest.mark.parametrize(
+    "header",
+    ["To: Keeper <KEEPER@scitex.ai>", "Cc: a@example.org, keeper@scitex.ai"],
+    ids=["to", "cc"],
+)
+def test_show_draft_refuses_a_draft_addressed_to_the_keeper(subfolder, header):
+    # Arrange
+    raw = f"Subject: OK\r\n{header}\r\n\r\nOK abc 123456\r\n".encode()
+    uid = subfolder.state.add("Drafts", raw, {"\\Draft"})
+    # Act
+    call = lambda: show_draft(subfolder.client, "Drafts", uid)  # noqa: E731
+    # Assert
+    with pytest.raises(DraftRefused, match="protected recipient; not shown$"):
+        call()
+
+
+def test_show_draft_says_when_the_uid_does_not_exist(subfolder):
+    # Arrange
+    client = subfolder.client
+    # Act
+    call = lambda: show_draft(client, "Drafts/Send Later", 99)  # noqa: E731
+    # Assert
+    with pytest.raises(DraftRefused, match="no message with UID 99"):
+        call()
+
+
+def test_show_draft_marks_a_message_longer_than_the_limit(subfolder):
+    # Arrange
+    client = subfolder.client
+    # Act
+    result = show_draft(client, "Drafts/Send Later", 1, max_bytes=40)
+    # Assert
+    assert result["truncated"] is True
+
+
+def test_show_draft_names_attachments_without_their_content(subfolder, tmp_path):
+    # Arrange
+    pdf = tmp_path / "quote.pdf"
+    pdf.write_bytes(b"%PDF-1.4\n%%EOF\n")
+    draft = _draft("with-pdf", attachments=[str(pdf)])
+    placed = put_draft(subfolder.client, draft, log_path=tmp_path / "log.jsonl")
+    # Act
+    result = show_draft(subfolder.client, "Drafts", placed.uid)
+    # Assert
+    assert result["attachments"] == [
+        {"filename": "quote.pdf", "type": "application/pdf"}
+    ]
 
 
 # EOF
