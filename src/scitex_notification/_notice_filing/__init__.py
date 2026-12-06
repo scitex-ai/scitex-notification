@@ -18,6 +18,8 @@ subfolder the knob names for its agent or subject:
   names the mailbox owner are touched. A message naming a protected address
   (the approval keeper) is never moved.
 * A failure leaves the notice in INBOX: delivery never depends on filing.
+* :func:`rescue_notices` brings our own notices back from the junk folder,
+  where the mail server files some of them on arrival.
 * :func:`restore_notices` is the way back when filing is switched off: it
   moves what is in the subfolders to INBOX, again with ``UID MOVE`` only.
 """
@@ -42,6 +44,14 @@ from ._file import (
     plan_filing,
 )
 from ._parent import FilingFolders, FilingRefused, find_filing_folders
+from ._rescue import (
+    JunkMessage,
+    RescuePlan,
+    describe_rescue,
+    find_junk_folder,
+    rescue_notices,
+    rescue_wanted,
+)
 from ._restore import RestoredFolder, RestorePlan, describe_restore, restore_notices
 
 __all__ = [
@@ -53,18 +63,24 @@ __all__ = [
     "FilingPlan",
     "FilingRefused",
     "FilingRule",
+    "JunkMessage",
+    "RescuePlan",
     "RestorePlan",
     "RestoredFolder",
     "check_folder",
     "describe_filing",
+    "describe_rescue",
     "describe_restore",
     "file_notices",
     "find_filing_folders",
+    "find_junk_folder",
     "list_all_folder_names",
     "list_filing_folders",
     "load_filing_config",
     "notice_agent",
     "plan_filing",
+    "rescue_notices",
+    "rescue_wanted",
     "resolve_folder",
     "restore_notices",
 ]

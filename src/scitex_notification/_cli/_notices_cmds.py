@@ -11,6 +11,7 @@ launcher can pin them and callers can supply nothing but the run mode:
   SCITEX_NOTIFICATION_FILING_IMAP_TLS   "0" allowed only for a loopback host (tests)
   SCITEX_NOTIFICATION_FILING_PARENT     the one folder notices are filed under
   SCITEX_NOTIFICATION_FILING_SENDER     the notice sender's address
+  SCITEX_NOTIFICATION_FILING_JUNK       the junk folder `rescue` reads (required by it)
   SCITEX_NOTIFICATION_FILING_LOG        move log (0600); default
                                         ~/.scitex/notification/runtime/notice-filing/filing-log.jsonl
 
@@ -319,6 +320,109 @@ def restore_cmd(dry_run, yes, as_json):
         _emit({"success": plan.error is None, **plan.as_dict()})
     else:
         for line in describe_restore(plan):
+            click.echo(line)
+    if plan.error is not None:
+        sys.exit(1)
+
+
+def _rescue_until_seen(client, ident, junk, options, wanted, wait):
+    """Run the rescue; with ``wanted`` repeat until that notice was in junk."""
+    from .._notice_filing import rescue_notices, rescue_wanted
+
+    deadline = time.monotonic() + wait
+    moved = []
+    while True:
+        plan = rescue_notices(
+            client,
+            junk=junk,
+            sender=ident["SENDER"],
+            owner=ident["USER"],
+            log_path=_log_path(),
+            **options,
+        )
+        moved += plan.moved
+        if rescue_wanted(plan, wanted) or plan.error:
+            break
+        if time.monotonic() + POLL_SECONDS > deadline:
+            break
+        time.sleep(POLL_SECONDS)
+    plan.moved = moved
+    return plan
+
+
+@notices_group.command("rescue")
+@click.option("--dry-run", is_flag=True, help="plan only; nothing moves (the default)")
+@click.option("--yes", "-y", "yes", is_flag=True, help="move; without it, a dry run")
+@click.option(
+    "--all",
+    "list_all",
+    is_flag=True,
+    help="also list date, From and Subject of the other mail in junk (never moved)",
+)
+@click.option(
+    "--why",
+    is_flag=True,
+    help="show the filter-added header lines of up to 3 of our notices in junk",
+)
+@click.option(
+    "--auto",
+    is_flag=True,
+    help="do nothing unless notification.junk_rescue.enabled is true (the send hook)",
+)
+@click.option(
+    "--message-id",
+    default=None,
+    help="Message-ID of a notice just sent; with --wait, poll until it is in junk",
+)
+@click.option(
+    "--wait",
+    type=click.IntRange(0, MAX_WAIT_SECONDS),
+    default=0,
+    show_default=True,
+    help="seconds to keep polling for --message-id",
+)
+@click.option("--json", "as_json", is_flag=True, help="Output as structured JSON")
+def rescue_cmd(dry_run, yes, list_all, why, auto, message_id, wait, as_json):
+    """Move our own notices out of the junk folder into INBOX.
+
+    The mail server files some agent notices as spam. A dry run unless
+    --yes (and --dry-run wins over it). Only notices from the pinned sender
+    to the mailbox owner move, with UID MOVE, which keeps read/unread
+    state; everything else stays in junk. Listed per message: date, From
+    and Subject; no body is read. Mail naming a protected address is
+    counted only. Exit 0 also when nothing moved; 1 when a move failed.
+
+    \b
+    Examples:
+      scitex-notification notices rescue
+      scitex-notification notices rescue --all --json
+      scitex-notification notices rescue --yes --message-id '<id@host>' --wait 60
+    """
+    from .._notice_filing import FilingRefused, describe_rescue
+    from .._notice_filing._config import load_junk_rescue_enabled
+
+    if auto and not load_junk_rescue_enabled():
+        _emit({"success": True, "enabled": False, "moved": 0})
+        return
+    ident = _identity()
+    junk = os.environ.get(ENV + "JUNK", "").strip()
+    if not junk:
+        _fail("not configured: " + ENV + "JUNK")
+    options = {"apply": yes and not dry_run, "list_all": list_all, "why": why}
+    client = None
+    try:
+        client = _connect(ident)
+        plan = _rescue_until_seen(client, ident, junk, options, message_id, wait)
+    except (FilingRefused, PermissionError) as exc:
+        _fail(str(exc))
+    except (imaplib.IMAP4.error, OSError) as exc:
+        _fail(f"IMAP error: {type(exc).__name__}: {exc}", code=1)
+    finally:
+        _logout(client)
+    if as_json:
+        _emit({"success": plan.error is None, **plan.as_dict()})
+    else:
+        for line in describe_rescue(plan):
             click.echo(line)
     if plan.error is not None:
         sys.exit(1)

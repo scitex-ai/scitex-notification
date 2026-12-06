@@ -1,0 +1,332 @@
+#!/usr/bin/env python3
+"""Move our own notices out of the junk folder into INBOX (UID MOVE only)."""
+
+from __future__ import annotations
+
+import datetime as dt
+import email
+import email.policy
+import imaplib
+import re
+from dataclasses import dataclass, field
+from email.header import decode_header, make_header
+from pathlib import Path
+
+from .._imap_archiver._guard import is_guarded, quote_mailbox
+from .._imap_archiver._move import append_archive_log, server_capabilities
+from .._imap_archiver._select import ArchiveCandidate, parse_fetch_metadata
+from .._imap_archiver._trash import ArchiveRefused, decode_mailbox_name
+from .._imap_drafts._mailbox import _entries_with_delimiter
+from .._imap_drafts._place import PROTECTED_RECIPIENTS, message_id_hash
+from ._file import (
+    _ADDRESS_HEADERS,
+    CHUNK,
+    FETCH_ITEMS,
+    INBOX,
+    _addresses,
+    _check_address,
+    notice_agent,
+)
+from ._parent import FilingRefused
+
+MAX_RESCUE = 200
+MAX_WHY = 3
+SUBJECT_LIMIT = 200
+# Header lines a mail filter adds; only these values are shown by ``why``.
+_FILTER_HEADER = re.compile(
+    r"^(x-.*(spam|junk|virus|filter|score|scan).*|authentication-results"
+    r"|arc-authentication-results|received-spf|dkim-signature)$",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class JunkMessage:
+    """One message of the junk folder: envelope facts only, never a body."""
+
+    uid: int
+    date: str
+    sender: str
+    subject: str
+    unread: bool
+    ours: bool
+    message_id_sha256: str = ""
+
+    def as_dict(self) -> dict:
+        return {
+            "uid": self.uid,
+            "date": self.date,
+            "from": self.sender,
+            "subject": self.subject,
+            "unread": self.unread,
+            "ours": self.ours,
+        }
+
+
+@dataclass
+class RescuePlan:
+    """What a rescue run found in junk, would move, and (when applied) moved."""
+
+    folder: str = ""
+    uidvalidity: str = ""
+    found: int = 0
+    protected: int = 0
+    ours: list[JunkMessage] = field(default_factory=list)
+    others: list[JunkMessage] = field(default_factory=list)  # filled for a full listing
+    other_count: int = 0
+    to_move: list[int] = field(default_factory=list)
+    moved: list[int] = field(default_factory=list)
+    seen: frozenset[str] = frozenset()  # Message-ID hashes of our notices in junk
+    why: list[dict] = field(default_factory=list)
+    applied: bool = False
+    error: str | None = None
+    log_path: str | None = None
+
+    def as_dict(self) -> dict:
+        return {
+            "folder": self.folder,
+            "applied": self.applied,
+            "found": self.found,
+            "ours": [item.as_dict() for item in self.ours],
+            "others": [item.as_dict() for item in self.others],
+            "other_count": self.other_count,
+            "skipped_protected_address": self.protected,
+            "to_move": len(self.to_move),
+            "moved": len(self.moved),
+            "why": self.why,
+            "error": self.error,
+        }
+
+
+def find_junk_folder(list_lines, junk_name: str) -> str:
+    """Raw name of the one folder called ``junk_name`` (case ignored).
+
+    The whole decoded name must match, so a folder elsewhere in the tree
+    that merely ends in the same word is not taken. Zero or several matches
+    raise FilingRefused, without naming any other folder of the mailbox.
+    """
+    wanted = (junk_name or "").strip().casefold()
+    if not wanted or wanted == INBOX.casefold():
+        raise FilingRefused("no junk folder is configured")
+    found = [
+        raw
+        for flags, _delimiter, raw in _entries_with_delimiter(list_lines)
+        if decode_mailbox_name(raw).casefold() == wanted and "\\noselect" not in flags
+    ]
+    if len(found) != 1:
+        raise FilingRefused(
+            f"expected exactly one folder named {junk_name!r}, found {len(found)}"
+        )
+    return found[0]
+
+
+def _text(value) -> str:
+    try:
+        text = str(make_header(decode_header(str(value or ""))))
+    except (ValueError, LookupError):
+        text = str(value or "")
+    return " ".join(text.split())[:SUBJECT_LIMIT]
+
+
+def _describe(item: ArchiveCandidate, ours: bool) -> JunkMessage:
+    date = item.internaldate.isoformat() if item.internaldate else ""
+    return JunkMessage(
+        uid=item.uid,
+        date=date,
+        sender=_text(item.header.get("From", "")),
+        subject=_text(item.header.get("Subject", "")),
+        unread=not item.has_flag("\\Seen"),
+        ours=ours,
+        message_id_sha256=item.message_id_sha256,
+    )
+
+
+def _is_ours(item: ArchiveCandidate, sender: str, owner: str) -> bool:
+    """Single From is the notice sender and To/Cc names the mailbox owner."""
+    if notice_agent(item.header, sender) is None:
+        return False
+    return owner.lower() in _addresses(item.header, "To", "Cc")
+
+
+def _examine(client, plan: RescuePlan, sender: str, owner: str, list_all: bool) -> None:
+    value = (client.response("UIDVALIDITY")[1] or [b""])[-1]
+    plan.uidvalidity = value.decode() if isinstance(value, bytes) else str(value)
+    status, data = client.uid("SEARCH", None, "UNDELETED", "UID", "1:*")
+    if status != "OK":
+        raise FilingRefused("UID SEARCH failed")
+    uids = sorted(int(x) for x in (data[0] or b"").split())
+    for start in range(0, len(uids), CHUNK):
+        chunk = ",".join(map(str, uids[start : start + CHUNK]))
+        status, data = client.uid("FETCH", chunk, FETCH_ITEMS)
+        if status != "OK":
+            raise FilingRefused("UID FETCH failed")
+        for item in parse_fetch_metadata(data):
+            plan.found += 1
+            if _addresses(item.header, *_ADDRESS_HEADERS) & PROTECTED_RECIPIENTS:
+                plan.protected += 1  # counted; never listed, never moved
+            elif _is_ours(item, sender, owner):
+                plan.ours.append(_describe(item, True))
+            else:
+                plan.other_count += 1
+                if list_all:
+                    plan.others.append(_describe(item, False))
+    plan.seen = frozenset(m.message_id_sha256 for m in plan.ours if m.message_id_sha256)
+    plan.to_move = [m.uid for m in plan.ours][:MAX_RESCUE]
+
+
+def _why(client, plan: RescuePlan) -> None:
+    """Filter-added header lines of our newest notices in junk (BODY.PEEK[HEADER])."""
+    for message in plan.ours[-MAX_WHY:]:
+        status, data = client.uid("FETCH", str(message.uid), "(BODY.PEEK[HEADER])")
+        if status != "OK":
+            raise FilingRefused("UID FETCH failed")
+        raw = next((x[1] for x in data or [] if isinstance(x, tuple)), b"")
+        header = email.message_from_bytes(raw or b"", policy=email.policy.compat32)
+        plan.why.append(
+            {
+                "uid": message.uid,
+                "filter_headers": [
+                    {"name": name, "value": " ".join(str(value).split())[:500]}
+                    for name, value in header.items()
+                    if _FILTER_HEADER.match(name)
+                ],
+                "header_names": sorted({name.lower() for name in header.keys()}),
+            }
+        )
+
+
+def _records(plan: RescuePlan, uids, status: str) -> list[dict]:
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
+    return [
+        {
+            "at": now,
+            "action": "rescue-notice",
+            "status": status,
+            "mailbox": plan.folder,
+            "uidvalidity": plan.uidvalidity,
+            "uid": uid,
+            "folder": INBOX,
+        }
+        for uid in uids
+    ]
+
+
+def _move(client, plan: RescuePlan, log_path: Path) -> None:
+    append_archive_log(log_path, _records(plan, plan.to_move, "moving"))
+    try:
+        for start in range(0, len(plan.to_move), CHUNK):
+            uids = plan.to_move[start : start + CHUNK]
+            client.approve_move(uids, INBOX)
+            status, _ = client.uid(
+                "MOVE", ",".join(map(str, uids)), quote_mailbox(INBOX)
+            )
+            if status != "OK":
+                raise FilingRefused("UID MOVE from the junk folder to INBOX failed")
+            plan.moved.extend(uids)
+    finally:
+        rest = [uid for uid in plan.to_move if uid not in set(plan.moved)]
+        append_archive_log(
+            log_path,
+            _records(plan, plan.moved, "moved") + _records(plan, rest, "not-moved"),
+        )
+
+
+def rescue_notices(
+    client,
+    *,
+    junk: str,
+    sender: str,
+    owner: str,
+    apply: bool = False,
+    list_all: bool = False,
+    why: bool = False,
+    log_path: Path | None = None,
+) -> RescuePlan:
+    """Plan (and with ``apply=True`` perform) moving our notices from junk to INBOX.
+
+    The mail server files some agent notices as spam on arrival. ``client``
+    must be the guarded client; ``junk`` names the one junk folder (see
+    :func:`find_junk_folder`). That folder is opened (EXAMINE for a dry
+    run, SELECT to apply) and its messages' flags and address, Message-ID
+    and Subject header fields are fetched with BODY.PEEK; no body is read.
+
+    Only our own notices move: the single From address is ``sender``, To/Cc
+    names ``owner``, no address header names a protected address (the
+    approval keeper) and the message is not ``\\Deleted``. They go to INBOX
+    with ``UID MOVE``, which keeps the flags, at most ``MAX_RESCUE`` per
+    run. Everything else stays in junk whatever the options: it is counted,
+    and with ``list_all`` its date, From and Subject are listed. A message
+    naming a protected address is counted only, never listed.
+
+    ``why`` also fetches the header block (``BODY.PEEK[HEADER]``) of at most
+    ``MAX_WHY`` of our own notices and reports the lines a mail filter adds
+    (``X-*spam*``, ``Authentication-Results``, ...) and the other header
+    names, to find why they were filed as spam.
+
+    The From header is not authenticated: a forged notice is rescued like a
+    real one. The guard refuses COPY, STORE, EXPUNGE, APPEND and any other
+    destination; no folder is created or removed; a server without MOVE is
+    refused. End the session with LOGOUT, never CLOSE.
+    """
+    if not is_guarded(client):
+        raise FilingRefused("rescuing needs the guarded IMAP client")
+    if apply and log_path is None:
+        raise FilingRefused("an applied rescue needs a log path")
+    sender, owner = _check_address(sender, "sender"), _check_address(owner, "owner")
+    try:
+        capabilities = server_capabilities(client)
+    except ArchiveRefused as exc:
+        raise FilingRefused(str(exc)) from None
+    if apply and "MOVE" not in capabilities:
+        raise FilingRefused("the server does not offer MOVE; nothing is moved")
+    status, lines = client.list()
+    if status != "OK":
+        raise FilingRefused("the server did not answer LIST")
+    raw = find_junk_folder(lines, junk)
+    plan = RescuePlan(folder=decode_mailbox_name(raw), applied=apply)
+    if apply:
+        plan.log_path = str(log_path)
+        append_archive_log(Path(log_path), [])  # fail before any change
+        client.approve_move((), INBOX)  # a write session: SELECT, no UID yet
+    try:
+        if client.select(quote_mailbox(raw), readonly=not apply)[0] != "OK":
+            raise FilingRefused("the junk folder could not be opened")
+        _examine(client, plan, sender, owner, list_all)
+        if why:
+            _why(client, plan)
+        if apply and plan.to_move:
+            _move(client, plan, Path(log_path))
+    except (FilingRefused, imaplib.IMAP4.error, OSError) as exc:
+        plan.error = f"{type(exc).__name__}: {exc}"
+    finally:
+        client.revoke_move()
+    return plan
+
+
+def describe_rescue(plan: RescuePlan) -> list[str]:
+    """Human-readable lines: date, From and Subject of the listed messages."""
+    verb = "moved" if plan.applied else "would move (dry run)"
+    count = len(plan.moved) if plan.applied else len(plan.to_move)
+    lines = [
+        f"junk folder: {plan.folder} -> {INBOX}",
+        f"found: {plan.found} | ours: {len(plan.ours)} | others: {plan.other_count} "
+        f"| protected address: {plan.protected} | {verb}: {count}",
+    ]
+    for item in plan.ours + plan.others:
+        mark = "ours " if item.ours else "other"
+        lines.append(f"  {mark} | {item.date[:16]} | {item.sender} | {item.subject}")
+    for entry in plan.why:
+        lines.append(f"  why uid {entry['uid']}:")
+        for line in entry["filter_headers"]:
+            lines.append(f"    {line['name']}: {line['value']}")
+    if plan.error:
+        lines.append(f"error: {plan.error} (unmoved mail stays in the junk folder)")
+    return lines
+
+
+def rescue_wanted(plan: RescuePlan, message_id: str | None) -> bool:
+    """True when no Message-ID is awaited or that notice was in junk this run."""
+    return not message_id or message_id_hash(message_id) in plan.seen
+
+
+# EOF

@@ -5,6 +5,25 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.13]
+
+### Added
+- `notices rescue` and `rescue_notices`: the operator's mail server files
+  some agent notices as spam, so they never reach his INBOX; he asked that
+  agents can see the junk folder and move mail out of it (2026-12-06). It
+  opens the one pinned junk folder (`SCITEX_NOTIFICATION_FILING_JUNK`) and
+  moves our own notices (single From is the notice sender, To/Cc is the
+  mailbox owner) to INBOX with `UID MOVE`, keeping the flags. A dry run
+  unless `--yes`. It lists date, From and Subject of our notices; `--all`
+  lists the other mail in junk the same way, which never moves. `--why`
+  shows the filter-added header lines (`X-*spam*`, `Authentication-Results`,
+  ...) of up to three of our own notices. No body is read; mail naming a
+  protected address is counted only; no COPY, STORE or EXPUNGE; no folder is
+  created or removed.
+- The knob `notification.junk_rescue.enabled` (default false) and `--auto`,
+  for running the rescue after each send: with `--auto` nothing is contacted
+  unless the knob is true.
+
 ## [0.9.12]
 
 ### Added
