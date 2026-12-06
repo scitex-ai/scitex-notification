@@ -197,6 +197,97 @@ def test_cli_list_folders_names_no_folder_outside_the_parent(env):
     assert ("Trash" in result.output, "Other" in result.output) == (False, False)
 
 
+def _verbs(state):
+    """The IMAP command words the server received, in order."""
+    return [line.split(" ", 2)[1].upper() for line in state.commands]
+
+
+def test_cli_list_folders_all_names_lists_every_folder(env):
+    # Arrange
+    variables, state, _ = env
+    # Act
+    result = _invoke(variables, "list-folders", "--all-names", "--json")
+    # Assert
+    assert [entry["raw"] for entry in json.loads(result.output)["names"]] == list(
+        state.folders
+    )
+
+
+def test_cli_list_folders_all_names_issues_one_list_and_no_other_mailbox_command(env):
+    # Arrange
+    variables, state, _ = env
+    # Act
+    _invoke(variables, "list-folders", "--all-names", "--json")
+    # Assert
+    assert [v for v in _verbs(state) if v not in ("CAPABILITY", "LOGIN", "LOGOUT")] == [
+        "LIST"
+    ]
+
+
+@pytest.mark.parametrize("verb", ["SELECT", "EXAMINE", "STATUS", "FETCH", "UID"])
+def test_cli_list_folders_all_names_never_opens_or_reads_a_folder(env, verb):
+    # Arrange
+    variables, state, _ = env
+    # Act
+    _invoke(variables, "list-folders", "--all-names")
+    # Assert
+    assert verb not in _verbs(state)
+
+
+def test_cli_list_folders_all_names_prints_names_only(env):
+    # Arrange
+    variables, state, _ = env
+    # Act
+    result = _invoke(variables, "list-folders", "--all-names", "--json")
+    # Assert
+    assert {key for entry in json.loads(result.output)["names"] for key in entry} == {
+        "name",
+        "raw",
+    }
+
+
+def test_cli_list_folders_all_names_keeps_the_server_spelling(env):
+    # Arrange: a non-ASCII name (modified UTF-7 on the wire) with a trailing space
+    variables, state, _ = env
+    state.folders["&MKgw,DC4MKcw8zDI- "] = []
+    # Act
+    result = _invoke(variables, "list-folders", "--all-names", "--json")
+    # Assert
+    assert json.loads(result.output)["names"][-1] == {
+        "name": "エージェント ",
+        "raw": "&MKgw,DC4MKcw8zDI- ",
+    }
+
+
+def test_cli_list_folders_all_names_works_without_the_pinned_parent(env):
+    # Arrange
+    variables, state, _ = env
+    variables["SCITEX_NOTIFICATION_FILING_PARENT"] = "Not on the server"
+    # Act
+    result = _invoke(variables, "list-folders", "--all-names", "--json")
+    # Assert
+    assert json.loads(result.output)["success"] is True
+
+
+def test_cli_list_folders_without_all_names_still_refuses_a_missing_parent(env):
+    # Arrange
+    variables, state, _ = env
+    variables["SCITEX_NOTIFICATION_FILING_PARENT"] = "Not on the server"
+    # Act
+    result = _invoke(variables, "list-folders", "--json")
+    # Assert
+    assert json.loads(result.output)["success"] is False
+
+
+def test_cli_list_folders_all_names_never_prints_the_password(env):
+    # Arrange
+    variables, state, _ = env
+    # Act
+    result = _invoke(variables, "list-folders", "--all-names")
+    # Assert
+    assert "unique-secret-value" not in result.output
+
+
 def test_cli_show_config_resolves_an_agents_folder(env):
     # Arrange
     variables, state, _ = env

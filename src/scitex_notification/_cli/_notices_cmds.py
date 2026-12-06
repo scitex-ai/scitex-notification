@@ -129,29 +129,52 @@ def show_config_cmd(agent, subject, as_json):
 
 @notices_group.command("list-folders")
 @click.option("--json", "as_json", is_flag=True, help="Output as structured JSON")
-def list_folders_cmd(as_json):
+@click.option(
+    "--all-names",
+    is_flag=True,
+    help="Print every folder name of the mailbox instead (one LIST, names only)",
+)
+def list_folders_cmd(as_json, all_names):
     """List the filing parent folder and its subfolders; read-only (LIST).
 
-    No other folder of the mailbox is named and no folder is opened.
+    No other folder of the mailbox is named and no folder is opened. With
+    --all-names every folder name the server lists is printed instead, as the
+    server spells it and decoded, so the parent can be pinned by its real
+    name: one LIST, no folder opened, no counts.
 
     \b
     Examples:
       scitex-notification notices list-folders
       scitex-notification notices list-folders --json
+      scitex-notification notices list-folders --all-names --json
     """
-    from .._notice_filing import FilingRefused, list_filing_folders
+    from .._notice_filing import (
+        FilingRefused,
+        list_all_folder_names,
+        list_filing_folders,
+    )
 
     ident = _identity()
     client = None
     try:
         client = _connect(ident)
-        folders = list_filing_folders(client, ident["PARENT"])
+        if all_names:
+            entries = list_all_folder_names(client)
+        else:
+            folders = list_filing_folders(client, ident["PARENT"])
     except (FilingRefused, PermissionError) as exc:
         _fail(str(exc))
     except (imaplib.IMAP4.error, OSError) as exc:
         _fail(f"IMAP error: {type(exc).__name__}: {exc}", code=1)
     finally:
         _logout(client)
+    if all_names:
+        if as_json:
+            _emit({"success": True, "names": entries})
+            return
+        for entry in entries:
+            click.echo(json.dumps(entry, ensure_ascii=False))
+        return
     names = sorted(folders.children)
     if as_json:
         _emit(

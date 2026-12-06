@@ -59,6 +59,7 @@ destination.
 
 ```bash
 scitex-notification notices list-folders          # parent and its subfolders (LIST only)
+scitex-notification notices list-folders --all-names   # every folder name, raw and decoded (one LIST; to pin the parent)
 scitex-notification notices move --dry-run        # plan only (EXAMINE); also the default
 scitex-notification notices move --yes            # UID MOVE
 scitex-notification notices move --yes --message-id '<id@host>' --wait 60

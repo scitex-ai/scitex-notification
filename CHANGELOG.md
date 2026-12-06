@@ -5,6 +5,17 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.10]
+
+### Added
+- `notices list-folders --all-names` and `list_all_folder_names`: every folder
+  name the server lists, as the server spells it (`raw`, modified UTF-7) and
+  decoded (`name`). The first real run refused because the pinned parent name
+  matched no folder, and nothing sanctioned could show how the server spells
+  it. One `LIST "" "*"`; no folder is opened (no SELECT, EXAMINE, STATUS,
+  FETCH), and no count, flag or message is asked for. The exactly-one-parent
+  check of `list-folders` and `move` is unchanged.
+
 ## [0.9.9]
 
 ### Added
