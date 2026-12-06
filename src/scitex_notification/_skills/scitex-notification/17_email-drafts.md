@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Email Drafts (place, never send)
-  [DETAILS] Build an RFC 5322 draft with the package MIME builder and IMAP-APPEND it to the folder the server marks \Drafts, flagged \Draft; the guarded client allows exactly that one APPEND. Read-only listing by X-SciTeX-Draft-Id, with Send Later (X-Send-Later-At) schedules marked; 0600 append log; `drafts put|list` CLI.
+  [DETAILS] Build an RFC 5322 draft with the package MIME builder and IMAP-APPEND it to the folder the server marks \Drafts, flagged \Draft; Read-only listing by X-SciTeX-Draft-Id, with Send Later (X-Send-Later-At) schedules marked. Move drafts to Trash (never expunged) and set the Cc of an existing draft, both a dry run unless --yes; 0600 log; `drafts put|list|show|trash|set-cc` CLI.
 tags: [scitex-notification-email-drafts]
 ---
 
@@ -30,6 +30,13 @@ client = stxn.connect_drafts_imap(host, 993, user, password)   # guarded, TLS ve
 placed = stxn.put_draft(client, draft, log_path=log)           # refuses a duplicate id
 print(placed.uid, placed.mailbox, placed.how)                  # how: special-use | name
 print(stxn.list_drafts(client))                                # read-only
+
+# Both are a dry run unless apply=True; mailbox is "Drafts" or "Drafts/Send Later".
+plan = stxn.trash_drafts(client, "Drafts", [816])                 # what would move
+done = stxn.trash_drafts(client, "Drafts", [816], apply=True, log_path=log)
+plan = stxn.set_draft_cc(client, "Drafts/Send Later", 2, "kkj@example.org")
+done = stxn.set_draft_cc(client, "Drafts/Send Later", 2, "kkj@example.org",
+                         apply=True, log_path=log)                # done["replaced"]
 client.logout()
 ```
 
@@ -39,13 +46,21 @@ client.logout()
   SPECIAL-USE); without the attribute, exactly one of `Drafts`, `Draft`,
   `INBOX.Drafts`, `INBOX.Draft`, `下書き`. Anything else is refused, and a
   folder is never created.
-- **Guard.** `approve_draft_append(folder)` on the guarded client opens one
-  `APPEND`, only into that folder, only with `\Draft` (plus `\Seen`). The
-  APPEND spends the allowance whatever its outcome. STORE, COPY, MOVE,
-  EXPUNGE, SELECT, CLOSE, CREATE, DELETE, RENAME, SUBSCRIBE, UID
-  STORE/COPY/MOVE/EXPUNGE, `\Seen`-setting fetches and APPEND to any other
-  folder are refused before they reach the wire, with or without the
-  allowance. A refused APPEND leaves no pending literal for the next command.
+- **Guard.** Read-only unless one of two allowances is open; each is
+  closed again when its step ends.
+  `approve_draft_append(folder)` opens one `APPEND`, only into that folder,
+  only with `\Draft` (plus `\Seen`); with `flags=...` (the copy `set-cc`
+  makes) exactly the flags of the draft being copied, never `\Deleted` or
+  `\Recent`. The APPEND spends the allowance whatever its outcome.
+  `approve_draft_trash(uids, source, trash)` (0.9.16) opens `SELECT` of
+  that one source folder and `UID MOVE` / `UID COPY` to `trash`, `UID STORE
+  +FLAGS.SILENT (\Deleted)` and `UID EXPUNGE`, for those UIDs only and only
+  while that folder is the one the session opened with SELECT.
+  Everything else is refused before it reaches the wire, with or without
+  an allowance: plain STORE, COPY, MOVE and EXPUNGE, CLOSE, CREATE, DELETE,
+  RENAME, SUBSCRIBE, any other folder, UID or flag, `\Seen`-setting fetches
+  and APPEND to any other folder. A refused APPEND leaves no pending
+  literal for the next command. There is no SMTP path.
 - **Message.** Built by the same MIME builder as notices (0.8.2 structure:
   `multipart/mixed` > `alternative` > `related`), plus `Message-ID` on the
   sender's domain, `Date` and `X-SciTeX-Draft-Id`. CR/LF in To or Subject,
@@ -73,7 +88,7 @@ client.logout()
   `send_later` (`at` in UTC, `recur`, `raw`) and the text marker
   `⏰ send-later 2026-12-07 08:30 JST (recur: daily)`. An unparseable time is
   shown as written (`UNPARSED '...'`). Such a draft is queued to be sent:
-  do not replace or re-draft it.
+  do not re-draft it; change its Cc only with `set-cc` (below).
 - **Show.** `show_draft(client, mailbox, uid)` / `drafts show` returns one
   draft's headers and text body (`BODY.PEEK[]`, at most 1 MiB; attachments
   named, never decoded), to check the wording of a queued message. Only
@@ -90,6 +105,13 @@ client.logout()
   `scan_drafts(client, send_later_folder)` returns `drafts`, `mailboxes`,
   `send_later_mailbox` and, for it, `send_later_subscribed` (LSUB),
   `send_later_messages` and `send_later_elsewhere` (same name elsewhere).
+
+- **Trash and set-cc (0.9.16).** `trash_drafts` / `drafts trash` moves
+  named drafts to the Trash folder; `set_draft_cc` / `drafts set-cc` sets
+  the Cc header of an existing draft, also one scheduled with Send Later.
+  Both are a dry run unless `apply=True` / `--yes`; neither sends, deletes
+  for good or schedules. Mechanism, refusals and what is not verified:
+  [23_email-drafts-trash-set-cc](23_email-drafts-trash-set-cc.md).
 
 ## CLI
 
@@ -112,8 +134,13 @@ scitex-notification drafts put --to 'Name <a@example.org>' [--to ...] \
 scitex-notification drafts show --mailbox 'Drafts/Send Later' --uid 2 [--json]
 scitex-notification drafts list [--json] [--scheduled | --unscheduled] [--tz Asia/Tokyo] \
     [--send-later-folder 'Send Later']   # or SCITEX_NOTIFICATION_DRAFTS_SEND_LATER_FOLDER
+scitex-notification drafts trash --mailbox 'Drafts/Send Later' --uid 2 [--uid 3] \
+    [--uidvalidity N] [--yes]            # dry run without --yes
+scitex-notification drafts set-cc --mailbox 'Drafts/Send Later' --uid 2 \
+    --cc 'kkj@example.org, Bob <b@example.org>' [--uidvalidity N] [--yes]
 ```
 
-`put` prints JSON; `list` prints one line per draft, or JSON with `--json`. Exit 2: refused (input, duplicate, folder, configuration);
-exit 1: IMAP or network error. `--dry-run` builds and checks the draft
+`put`, `trash` and `set-cc` print JSON; `list` prints one line per draft, or JSON with `--json`. Exit 2: refused (input, duplicate, folder, configuration);
+exit 1: IMAP or network error, a move that could not be verified, or a
+`set-cc` that stopped with both copies in the folder. `--dry-run` builds and checks the draft
 without connecting or needing a password.

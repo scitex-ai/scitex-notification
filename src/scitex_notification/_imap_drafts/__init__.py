@@ -24,6 +24,13 @@ from his own mail app. This subpackage only places drafts:
 * :func:`show_draft` reads one draft of those two folders (headers and
   text body, ``BODY.PEEK``), so its wording can be checked before it is
   sent. No other folder can be read with it.
+* :func:`trash_drafts` moves named drafts of those two folders to the
+  server's Trash folder (``UID MOVE``; never a folder-wide EXPUNGE, never
+  anything removed from Trash). A dry run unless ``apply=True``.
+* :func:`set_draft_cc` sets the Cc header of one existing draft, also one
+  scheduled with Send Later: the same bytes with only that header changed
+  are appended to the same folder, checked, and the original is then moved
+  to Trash. No ``X-Send-Later-*`` header is ever added or changed.
 """
 
 from ._mailbox import (
@@ -50,6 +57,9 @@ from ._place import (
     scan_drafts,
     show_draft,
 )
+from ._set_cc import set_draft_cc
+from ._splice import splice_cc
+from ._to_trash import trash_drafts
 
 __all__ = [
     "DRAFTS_FALLBACK_NAMES",
@@ -69,7 +79,10 @@ __all__ = [
     "parse_recipients",
     "put_draft",
     "scan_drafts",
+    "set_draft_cc",
     "show_draft",
+    "splice_cc",
+    "trash_drafts",
 ]
 
 # EOF

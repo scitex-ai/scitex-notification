@@ -8,7 +8,12 @@ from email.utils import getaddresses
 
 import pytest
 
-from scitex_notification._imap_drafts import DRAFT_ID_HEADER, DraftRefused, build_draft
+from scitex_notification._imap_drafts import (
+    DRAFT_ID_HEADER,
+    DraftRefused,
+    build_draft,
+    parse_recipients,
+)
 
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
 
@@ -416,6 +421,16 @@ def test_build_draft_refuses_too_many_recipients():
     call = lambda: _build(to=many)  # noqa: E731
     # Assert
     with pytest.raises(DraftRefused):
+        call()
+
+
+def test_parse_recipients_refuses_a_name_with_an_encoded_line_break():
+    # Arrange
+    value = "=?utf-8?q?x=0D=0AX-Send-Later-At=3A_now?= <a@example.org>"
+    # Act
+    call = lambda: parse_recipients(value, "cc")  # noqa: E731
+    # Assert
+    with pytest.raises(DraftRefused, match="display name with control characters"):
         call()
 
 

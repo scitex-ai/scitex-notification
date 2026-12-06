@@ -335,6 +335,19 @@ def _refuse_protected(message) -> None:
         )
 
 
+def drafts_tree(list_lines, send_later_folder: str = SEND_LATER_FOLDER) -> dict:
+    """``{display name: raw name}`` of the Drafts folder and its Send Later child.
+
+    These two folders are the only ones the drafts verbs open. The child is
+    left out when the server has none or ``send_later_folder`` is ``""``.
+    """
+    name, _how = find_drafts_mailbox(list_lines)
+    allowed = [name]
+    if send_later_folder:
+        allowed.append(find_drafts_subfolder(list_lines, name, send_later_folder))
+    return {decode_mailbox_name(n): n for n in allowed if n is not None}
+
+
 def _text_of(part) -> str:
     """The text of a body part with LF line ends; "" when there is none."""
     if part is None:
@@ -369,11 +382,7 @@ def show_draft(
     status, lines = client.list()
     if status != "OK":
         raise DraftRefused("the server did not answer LIST")
-    name, _how = find_drafts_mailbox(lines)
-    allowed = [name]
-    if send_later_folder:
-        allowed.append(find_drafts_subfolder(lines, name, send_later_folder))
-    readable = {decode_mailbox_name(n): n for n in allowed if n is not None}
+    readable = drafts_tree(lines, send_later_folder)
     if mailbox not in readable:
         raise DraftRefused(
             f"{mailbox!r} is not readable here; only: {', '.join(sorted(readable))}"

@@ -45,6 +45,7 @@ Multi-backend alerting with automatic fallback. One `alert()` covers local and r
 * [19_notice-sub-items](19_notice-sub-items.md) — sub-items, code
 * [21_notice-filing](21_notice-filing.md) — notices to subfolders
 * [22_inbox-routing](22_inbox-routing.md) — one owner per untagged mail
+* [23_email-drafts-trash-set-cc](23_email-drafts-trash-set-cc.md) — move drafts to Trash (never expunged) and set the Cc of an existing draft, also one scheduled with Send Later; dry run unless `--yes`
 
 ### Environment
 * [20_env-vars](20_env-vars.md) — `SCITEX_NOTIFICATION_*` env vars

@@ -33,6 +33,13 @@ _SEEN_SETTING_FETCH = re.compile(r"BODY\[|\bRFC822(\.TEXT)?(?=[\s)]|$)")
 MAX_RANGE = 10000
 # Flags a draft may carry on APPEND: \Draft is required, \Seen optional.
 _DRAFT_FLAGS = frozenset({"\\DRAFT", "\\SEEN"})
+# System flags a re-appended copy of an existing draft may keep. \Deleted and
+# \Recent are never among them; keywords are kept only when approved.
+_COPY_SYSTEM_FLAGS = frozenset({"\\DRAFT", "\\SEEN", "\\ANSWERED", "\\FLAGGED"})
+
+
+def _text(value) -> str:
+    return value.decode("utf-8", "replace") if isinstance(value, bytes) else str(value)
 
 
 def uid_set(text) -> set[int]:
@@ -89,14 +96,28 @@ def _check_archive_uid(
         raise PermissionError("UID EXPUNGE takes one UID set")
 
 
-def _check_append(args, append_to) -> None:
-    """APPEND only into ``append_to`` (the Drafts folder), flagged ``\\Draft``."""
+def _check_append(args, append_to, append_flags=None) -> None:
+    """APPEND only into ``append_to`` (the Drafts folder), flagged ``\\Draft``.
+
+    With ``append_flags`` (the copy of an existing draft keeps its flags) the
+    APPEND must carry exactly those flags, and none of them may be
+    ``\\Deleted``, ``\\Recent`` or another system flag outside
+    ``_COPY_SYSTEM_FLAGS``.
+    """
     if append_to is None:
         raise PermissionError("refusing IMAP APPEND")
     mailbox, flags = (list(args) + [None, None])[:2]
     if mailbox is None or unquote(mailbox) != append_to:
         raise PermissionError("refusing APPEND to anything but the Drafts folder")
     words = {w.upper() for w in str(flags or "").strip("()").split()}
+    if append_flags is not None:
+        wanted = {str(f).upper() for f in append_flags}
+        system = {w for w in wanted if w.startswith("\\")}
+        if not system <= _COPY_SYSTEM_FLAGS:
+            raise PermissionError("APPEND may not carry \\Deleted or \\Recent")
+        if words != wanted:
+            raise PermissionError("APPEND must carry exactly the approved flags")
+        return
     if "\\DRAFT" not in words or not words <= _DRAFT_FLAGS:
         raise PermissionError("APPEND must carry the \\Draft flag (and at most \\Seen)")
 
@@ -108,6 +129,9 @@ def check_imap_command(
     destination: str | None = None,
     append_to: str | None = None,
     move_only: bool = False,
+    append_flags: Iterable[str] | None = None,
+    select_only: str | None = None,
+    selected: str | None = None,
 ) -> None:
     """Raise PermissionError unless the command is allowed.
 
@@ -124,6 +148,14 @@ def check_imap_command(
     With ``append_to`` (an approved draft placement) it also allows APPEND,
     into that one folder only and flagged ``\\Draft`` (``\\Seen`` optional).
     Nothing else is opened by it: no SELECT, STORE, COPY, MOVE or EXPUNGE.
+    ``append_flags`` (re-appending an existing draft with its own flags)
+    replaces the flag rule: exactly those flags, never ``\\Deleted``.
+
+    With ``select_only`` (an approved move of drafts to Trash) the archive
+    allowance is narrowed to one source folder: SELECT is allowed for that
+    folder only, and UID MOVE / COPY / STORE / EXPUNGE only while
+    ``selected`` (the folder the session last opened with SELECT) is that
+    folder.
     """
     # Newer imaplib passes arguments as already-quoted bytes; judge them as text.
     args = tuple(
@@ -132,9 +164,13 @@ def check_imap_command(
     name = str(name).upper()
     archive = destination is not None
     if name == "SELECT" and archive:
+        if select_only is not None and (
+            len(args) != 1 or unquote(args[0]) != select_only
+        ):
+            raise PermissionError("refusing SELECT of anything but the approved folder")
         return
     if name == "APPEND":
-        _check_append(args, append_to)
+        _check_append(args, append_to, append_flags)
         return
     if name not in _READ_ONLY_VERBS:
         raise PermissionError(f"refusing IMAP {name}")
@@ -146,6 +182,8 @@ def check_imap_command(
         return
     if not archive or sub not in _ARCHIVE_UID:
         raise PermissionError(f"refusing UID {sub or '(none)'}")
+    if select_only is not None and selected != select_only:
+        raise PermissionError(f"refusing UID {sub} outside the approved source folder")
     _check_archive_uid(sub, args, approved_uids, destination, move_only)
 
 
@@ -158,34 +196,51 @@ class _GuardMixin:
     for the named UIDs, into the named folder (no COPY, STORE or EXPUNGE).
     :meth:`approve_draft_append` opens exactly one APPEND into the Drafts
     folder; that APPEND spends the allowance, whatever its outcome.
+    :meth:`approve_draft_trash` is the archive allowance bound to one source
+    folder: SELECT of that folder only, and the UID move commands only while
+    it is the folder the session opened with SELECT.
     """
 
     _approved_uids: frozenset[int] = frozenset()
     _destination: str | None = None
     _append_to: str | None = None
+    _append_flags: frozenset[str] | None = None
     _move_only: bool = False
+    _select_only: str | None = None
+    _selected: str | None = None
 
-    def approve_draft_append(self, drafts_mailbox: str) -> None:
+    def approve_draft_append(self, drafts_mailbox: str, flags=None) -> None:
+        """One APPEND into ``drafts_mailbox``; ``flags``: exactly these flags."""
         self._append_to = unquote(drafts_mailbox)
+        self._append_flags = None if flags is None else frozenset(flags)
 
     def revoke_draft_append(self) -> None:
         self._append_to = None
+        self._append_flags = None
+
+    def approve_draft_trash(self, uids: Iterable[int], source: str, trash: str) -> None:
+        """Allow moving ``uids`` from ``source`` (SELECTed) into ``trash`` only."""
+        self.approve_archive(uids, trash)
+        self._select_only = source
 
     def approve_archive(self, uids: Iterable[int], destination: str) -> None:
         self._approved_uids = frozenset(int(u) for u in uids)
         self._destination = destination
         self._move_only = False
+        self._select_only = None
 
     def approve_move(self, uids: Iterable[int], destination: str) -> None:
         """Allow SELECT and ``UID MOVE`` of ``uids`` into ``destination`` only."""
         self._approved_uids = frozenset(int(u) for u in uids)
         self._destination = destination
         self._move_only = True
+        self._select_only = None
 
     def revoke_archive(self) -> None:
         self._approved_uids = frozenset()
         self._destination = None
         self._move_only = False
+        self._select_only = None
 
     revoke_move = revoke_archive
 
@@ -194,9 +249,13 @@ class _GuardMixin:
         return self._destination is not None
 
     def _simple_command(self, name, *args):
-        append_to = self._append_to
-        if str(name).upper() == "APPEND":
-            self._append_to = None  # one APPEND per approval
+        verb = str(name).upper()
+        append_to, append_flags = self._append_to, self._append_flags
+        if verb == "APPEND":  # one APPEND per approval
+            self._append_to = self._append_flags = None
+        selected = self._selected
+        if verb in ("SELECT", "EXAMINE", "UNSELECT"):
+            self._selected = None  # known again only after a SELECT that succeeds
         try:
             check_imap_command(
                 name,
@@ -205,13 +264,19 @@ class _GuardMixin:
                 destination=self._destination,
                 append_to=append_to,
                 move_only=self._move_only,
+                append_flags=append_flags,
+                select_only=self._select_only,
+                selected=selected,
             )
         except PermissionError:
             # imaplib.append() stores the message in self.literal before it
             # gets here; drop it, or the next command would carry it.
             self.literal = None
             raise
-        return super()._simple_command(name, *args)
+        result = super()._simple_command(name, *args)
+        if verb == "SELECT" and result[0] == "OK" and args:
+            self._selected = unquote(_text(args[0]))
+        return result
 
 
 class GuardedIMAP4_SSL(_GuardMixin, imaplib.IMAP4_SSL):
