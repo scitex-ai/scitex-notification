@@ -5,6 +5,20 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.14]
+
+### Fixed
+- `notices rescue` refused to run on the operator's mailbox: it holds `junk`
+  and `Junk` side by side and the junk folder name was matched ignoring
+  case. The name is now matched exactly, and
+  `SCITEX_NOTIFICATION_FILING_JUNK` may name several folders, one per line;
+  each is read on its own and reported as one entry of `folders` in the
+  JSON output.
+- A junk folder name that is, or lies under, INBOX, Sent, Drafts, Trash,
+  Archive or the filing parent is refused before any folder is opened. That
+  check ignores letter case, whitespace and hierarchy delimiters
+  (`is_reserved_folder`); matching the source folder itself stays exact.
+
 ## [0.9.13]
 
 ### Added

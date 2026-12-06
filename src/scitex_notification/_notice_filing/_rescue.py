@@ -36,6 +36,9 @@ RESCUE_FETCH_ITEMS = (
 _VERDICT = re.compile(r"\b(spf|dkim|dmarc)\s*=\s*([a-z]+)", re.IGNORECASE)
 _DKIM_DOMAIN = re.compile(r"\bheader\.(?:d|i)\s*=\s*(?:[^\s;@]*@)?([^\s;]+)", re.I)
 _DMARC_DOMAIN = re.compile(r"\bheader\.from\s*=\s*(?:[^\s;@]*@)?([^\s;]+)", re.I)
+# Folders that can never be a junk folder, whatever a launcher pins.
+RESERVED_FOLDERS = frozenset({"inbox", "sent", "drafts", "trash", "archive"})
+_PATH_SEPARATORS = re.compile(r"[/.\\]+")
 MAX_RESCUE = 200
 MAX_WHY = 3
 SUBJECT_LIMIT = 200
@@ -111,20 +114,46 @@ class RescuePlan:
         }
 
 
-def find_junk_folder(list_lines, junk_name: str) -> str:
-    """Raw name of the one folder called ``junk_name`` (case ignored).
+def _normalised(name: str) -> list[str]:
+    """Path components of ``name``: case folded, whitespace and delimiters dropped."""
+    parts = _PATH_SEPARATORS.split(" ".join((name or "").split()).casefold())
+    return [part.strip() for part in parts if part.strip()]
 
-    The whole decoded name must match, so a folder elsewhere in the tree
-    that merely ends in the same word is not taken. Zero or several matches
-    raise FilingRefused, without naming any other folder of the mailbox.
+
+def is_reserved_folder(name: str, reserved: tuple[str, ...] = ()) -> bool:
+    """True when ``name`` is, or lies under, a folder a rescue must never read.
+
+    Judged ignoring letter case, surrounding and repeated whitespace and the
+    hierarchy delimiters ``/``, ``.`` and ``\\``: INBOX, Sent, Drafts, Trash,
+    Archive and every name in ``reserved`` (the filing parent). A name whose
+    first component is one of them, or any of whose components is one of
+    ``reserved``, counts too. An empty name is reserved.
     """
-    wanted = (junk_name or "").strip().casefold()
-    if not wanted or wanted == INBOX.casefold():
-        raise FilingRefused("no junk folder is configured")
+    parts = _normalised(name)
+    extra = {part for item in reserved for part in _normalised(item)[-1:]}
+    if not parts:
+        return True
+    return parts[0] in RESERVED_FOLDERS | extra or bool(set(parts) & extra)
+
+
+def find_junk_folder(list_lines, junk_name: str, reserved: tuple[str, ...] = ()) -> str:
+    """Raw name of the one folder called exactly ``junk_name``.
+
+    The whole decoded name must match, letter case included: a server may
+    hold ``junk`` and ``Junk`` side by side, and a folder elsewhere in the
+    tree that merely ends in the same word is not taken. Zero or several
+    matches raise FilingRefused, without naming any other folder of the
+    mailbox. A reserved name (:func:`is_reserved_folder`: INBOX, Sent,
+    Drafts, Trash, Archive, the names in ``reserved``; judged ignoring case,
+    whitespace and delimiters) is refused before the folder list is looked at.
+    """
+    if is_reserved_folder(junk_name, reserved):
+        raise FilingRefused("no junk folder is configured, or the name is reserved")
+    wanted = (junk_name or "").strip()
     found = [
         raw
         for flags, _delimiter, raw in _entries_with_delimiter(list_lines)
-        if decode_mailbox_name(raw).casefold() == wanted and "\\noselect" not in flags
+        if decode_mailbox_name(raw) == wanted and "\\noselect" not in flags
     ]
     if len(found) != 1:
         raise FilingRefused(
@@ -310,6 +339,7 @@ def rescue_notices(
     list_all: bool = False,
     why: bool = False,
     log_path: Path | None = None,
+    reserved: tuple[str, ...] = (),
 ) -> RescuePlan:
     """Plan (and with ``apply=True`` perform) moving our notices from junk to INBOX.
 
@@ -357,7 +387,7 @@ def rescue_notices(
     status, lines = client.list()
     if status != "OK":
         raise FilingRefused("the server did not answer LIST")
-    raw = find_junk_folder(lines, junk)
+    raw = find_junk_folder(lines, junk, reserved)
     plan = RescuePlan(folder=decode_mailbox_name(raw), applied=apply)
     if apply:
         plan.log_path = str(log_path)

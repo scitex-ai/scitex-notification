@@ -12,6 +12,7 @@ from scitex_notification._notice_filing import (
     FilingRefused,
     describe_rescue,
     find_junk_folder,
+    is_reserved_folder,
     rescue_notices,
     rescue_wanted,
     sender_verified,
@@ -395,7 +396,8 @@ def test_without_move_nothing_is_copied_or_expunged(imap_server, tmp_path):
 
 
 @pytest.mark.parametrize(
-    "name", ["", "INBOX", "inbox", "No such folder", PARENT + "/kkj/x", "jun"]
+    "name",
+    ["", "INBOX", "inbox", "No such folder", PARENT + "/kkj/x", "jun", "JUNK", "Junk"],
 )
 def test_a_junk_name_that_matches_no_folder_is_refused(imap_server, tmp_path, name):
     # Arrange
@@ -413,9 +415,21 @@ def test_a_folder_merely_ending_in_the_name_is_not_taken(imap_server):
         b'(\\HasNoChildren) "/" "Archive/junk"',
     ]
     # Act
-    found = find_junk_folder(lines, "Junk")
+    found = find_junk_folder(lines, "junk")
     # Assert
     assert found == "junk"
+
+
+def test_two_folders_differing_only_in_case_are_told_apart(imap_server):
+    # Arrange
+    lines = [
+        b'(\\HasNoChildren) "/" "junk"',
+        b'(\\HasNoChildren) "/" "Junk"',
+    ]
+    # Act
+    found = [find_junk_folder(lines, name) for name in ("junk", "Junk")]
+    # Assert
+    assert found == ["junk", "Junk"]
 
 
 def test_an_unguarded_client_is_refused(imap_server, tmp_path):
@@ -643,6 +657,89 @@ def test_describe_marks_the_unauthenticated_notice(imap_server, tmp_path):
         for line in lines
         if "UNAUTHENTICATED (not moved)" in line and "item 27" in line
     ]
+
+
+RESERVED_PINS = [
+    "INBOX",
+    "Inbox",
+    "inbox",
+    " INBOX ",
+    "Sent",
+    "Sent ",
+    "SENT",
+    "Drafts",
+    "drafts/Send Later",
+    "Trash",
+    "Archive",
+    "archive/Etc",
+    "INBOX/junk",
+    "INBOX.junk",
+    "Inbox / Junk",
+    "",
+    "   ",
+    "/",
+    PARENT,
+    PARENT.upper(),
+    "INBOX/" + PARENT,
+    PARENT + "/kkj",
+    "x/" + PARENT + " /kkj",
+]
+
+
+@pytest.mark.parametrize("name", RESERVED_PINS)
+def test_a_reserved_name_is_never_a_junk_folder(name):
+    # Arrange
+    reserved = (PARENT,)
+    # Act
+    refused = is_reserved_folder(name, reserved)
+    # Assert
+    assert refused is True
+
+
+@pytest.mark.parametrize("name", ["junk", "Junk", "spam", "Bulk Mail", "junk/old"])
+def test_a_junk_name_is_not_reserved(name):
+    # Arrange
+    reserved = (PARENT,)
+    # Act
+    refused = is_reserved_folder(name, reserved)
+    # Assert
+    assert refused is False
+
+
+@pytest.mark.parametrize("name", ["INBOX", "Inbox", "Sent ", "Trash", "Other "])
+def test_a_reserved_pin_that_exists_is_refused_before_it_is_opened(
+    imap_server, tmp_path, name
+):
+    # Arrange
+    state = imap_server[2]
+    seed_junk(state)
+    state.folders["Sent"] = []
+    state.folders["Inbox"] = []
+    # Act
+    refusal(imap_server, tmp_path, junk=name, apply=True, reserved=("Other",))
+    # Assert
+    assert not [
+        line for line in state.commands if " SELECT " in line or " EXAMINE " in line
+    ]
+
+
+def test_a_reserved_pin_moves_nothing(imap_server, tmp_path):
+    # Arrange
+    state = imap_server[2]
+    seed_junk(state)
+    # Act
+    refusal(imap_server, tmp_path, junk="Inbox", apply=True)
+    # Assert
+    assert (len(state.folders["INBOX"]), len(state.folders[JUNK])) == (6, 8)
+
+
+def test_source_matching_stays_case_sensitive(imap_server, tmp_path):
+    # Arrange
+    seed_junk(imap_server[2])
+    # Act
+    message = refusal(imap_server, tmp_path, junk="JUNK")
+    # Assert
+    assert "found 0" in message
 
 
 # EOF
