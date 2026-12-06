@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import email
+import email.policy
 import json
+from email.utils import getaddresses
 
 import pytest
 from click.testing import CliRunner
@@ -343,6 +346,138 @@ def test_cli_show_never_prints_the_password(env):
     result = _show(variables, "--mailbox", "Drafts", "--uid", "1")
     # Assert
     assert "pw" not in result.output.replace("reply", "")
+
+
+def _put_to(variables, body, *args):
+    base = ["drafts", "put", "--subject", "Re: hi", "--body-file", str(body)]
+    return CliRunner().invoke(cli, [*base, *args], env=variables)
+
+
+def _stored_addresses(state, header):
+    stored = email.message_from_bytes(
+        state.folders["Drafts"][0].raw, policy=email.policy.default
+    )
+    values = [str(v) for v in stored.get_all(header, [])]
+    return [address for _name, address in getaddresses(values)]
+
+
+def test_cli_put_japanese_display_name_stores_a_real_address(env):
+    # Arrange
+    variables, body, state = env
+    # Act
+    _put_to(variables, body, "--to", "山口 和美 様 <k-yamaguchi@example.org>")
+    # Assert
+    assert _stored_addresses(state, "To") == ["k-yamaguchi@example.org"]
+
+
+def test_cli_put_repeated_and_comma_separated_to(env):
+    # Arrange
+    variables, body, state = env
+    args = ["--to", "a@example.org, b@example.org", "--to", "c@example.org"]
+    # Act
+    _put_to(variables, body, *args)
+    # Assert
+    assert _stored_addresses(state, "To") == [
+        "a@example.org",
+        "b@example.org",
+        "c@example.org",
+    ]
+
+
+def test_cli_put_cc_stores_a_cc_header(env):
+    # Arrange
+    variables, body, state = env
+    # Act
+    _put_to(variables, body, "--to", "a@example.org", "--cc", "b@example.org")
+    # Assert
+    assert _stored_addresses(state, "Cc") == ["b@example.org"]
+
+
+def test_cli_put_repeated_and_comma_separated_cc(env):
+    # Arrange
+    variables, body, state = env
+    args = [
+        "--cc",
+        "叶賀先生 <kano@example.org>, b@example.org",
+        "--cc",
+        "c@example.org",
+    ]
+    # Act
+    _put_to(variables, body, "--to", "a@example.org", *args)
+    # Assert
+    assert _stored_addresses(state, "Cc") == [
+        "kano@example.org",
+        "b@example.org",
+        "c@example.org",
+    ]
+
+
+def test_cli_put_reports_cc_in_the_summary(env):
+    # Arrange
+    variables, body, _state = env
+    args = ["--to", "a@example.org", "--cc", "b@example.org", "--dry-run"]
+    # Act
+    result = _put_to(variables, body, *args)
+    # Assert
+    assert json.loads(result.output)["cc"] == "b@example.org"
+
+
+def test_cli_put_invalid_to_exits_2(env):
+    # Arrange
+    variables, body, _state = env
+    # Act
+    result = _put_to(variables, body, "--to", "山口 和美 様")
+    # Assert
+    assert result.exit_code == 2
+
+
+def test_cli_put_invalid_cc_exits_2(env):
+    # Arrange
+    variables, body, _state = env
+    # Act
+    result = _put_to(variables, body, "--to", "a@example.org", "--cc", "nobody")
+    # Assert
+    assert result.exit_code == 2
+
+
+def test_cli_put_invalid_cc_places_nothing(env):
+    # Arrange
+    variables, body, state = env
+    # Act
+    _put_to(variables, body, "--to", "a@example.org", "--cc", "nobody")
+    # Assert
+    assert len(state.folders["Drafts"]) == 0
+
+
+def test_cli_put_invalid_recipient_says_why(env):
+    # Arrange
+    variables, body, _state = env
+    # Act
+    result = _put_to(variables, body, "--to", "山口 和美 様 <>")
+    # Assert
+    assert "without a valid address" in json.loads(result.output)["error"]
+
+
+def test_cli_show_prints_the_cc_of_a_placed_draft(env):
+    # Arrange
+    variables, body, state = env
+    _put_to(variables, body, "--to", "a@example.org", "--cc", "b@example.org")
+    uid = str(state.folders["Drafts"][0].uid)
+    # Act
+    result = _show(variables, "--mailbox", "Drafts", "--uid", uid, "--json")
+    # Assert
+    assert json.loads(result.output)["cc"] == "b@example.org"
+
+
+def test_cli_show_refuses_a_draft_copied_to_a_protected_recipient(env):
+    # Arrange
+    variables, body, state = env
+    _put_to(variables, body, "--to", "a@example.org", "--cc", "keeper@scitex.ai")
+    uid = str(state.folders["Drafts"][0].uid)
+    # Act
+    result = _show(variables, "--mailbox", "Drafts", "--uid", uid)
+    # Assert
+    assert result.exit_code == 2
 
 
 # EOF

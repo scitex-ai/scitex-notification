@@ -5,6 +5,24 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.15]
+
+### Fixed
+- `drafts put --to 'Name <addr>'` with a non-ASCII display name wrote the
+  whole text, address included, as one RFC 2047 encoded-word: a display name
+  with no address, which Thunderbird marks as an invalid recipient
+  (`山口 様 <a@host> <>`). Recipients are now parsed into name and addr-spec,
+  the addr-spec is validated (ASCII, dotted domain), and each mailbox is
+  written separately with only the name encoded. The header is parsed back
+  and must yield exactly the validated addresses. Input without a valid
+  address is refused with exit 2; nothing is placed.
+
+### Added
+- `drafts put --cc` (repeatable, comma separated) and `build_draft(cc=...)`:
+  a `Cc` header, parsed and validated like To. `--to` is repeatable too. The
+  JSON summary reports `cc`. Nothing else changes: one APPEND into Drafts,
+  no send path.
+
 ## [0.9.14]
 
 ### Fixed
