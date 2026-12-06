@@ -1,0 +1,104 @@
+---
+description: |
+  [TOPIC] Notice filing (move delivered notices into subfolders)
+  [DETAILS] After a notice is sent by SMTP, move it in the recipient's mailbox from INBOX into the subfolder a YAML knob names for its agent or subject. UID MOVE only, into existing subfolders of one pinned parent folder; `notices show-config|list-folders|move` CLI; a notice that cannot be filed stays in INBOX.
+tags: [scitex-notification-notice-filing]
+---
+
+# Notice filing (move only)
+
+Agents email one person from a shared sender address. He keeps a folder per
+project under one parent folder and wants each notice in its folder. The
+notice is sent as before (SMTP, a new message); afterwards it is moved in
+*his* mailbox from INBOX into its subfolder. Delivery never depends on
+filing: a notice that cannot be filed stays in INBOX.
+
+## The knob
+
+`~/.scitex/notification/notice-filing.yaml` (shared across hosts), overridden
+key by key by `~/.scitex/notification/config.yaml` (host-private), then
+`$SCITEX_NOTIFICATION_CONFIG`. Project scope is not read: one run files every
+agent's notices. Scalars resolve as direct argument -> YAML -> environment
+(`SCITEX_NOTIFICATION_NOTICE_FILING_<KEY>`) -> default.
+
+```yaml
+notification:
+  notice_filing:
+    enabled: true              # default false: nothing moves
+    new_mail_only: true        # default true: a sending wrapper drops reply/thread options
+    default_folder: scitex ecosystem   # "" (default) = unmatched notices stay in INBOX
+    backlog_days: 1            # only notices that arrived this recently (0 = no limit)
+    max_messages: 50           # per run (1-500)
+    rules:                     # first match wins, before `agents`
+      - {subject: '(?i)biosignal|AIST', folder: biosignal-ai-ready}
+      - {agent: 'kkj', subject: 'security', folder: scitex ecosystem}
+    agents:                    # agent name (glob) -> folder
+      kkj: kkj
+      "affairs*": affairs
+```
+
+- A folder is a path relative to the parent, `/` between components, matched
+  to the server's folders ignoring case. `""`, `INBOX` or `none` = leave in
+  INBOX. Absolute paths, `..`, wildcards and control characters are refused,
+  and so is the whole knob when any entry is unusable.
+- The agent is read from the From display name `SciTeX Agent (<agent>)`.
+- `rules[].agent` is a glob, `rules[].subject` a regular expression searched
+  in the subject; a rule with both needs both.
+
+```bash
+scitex-notification notices show-config --json
+scitex-notification notices show-config --agent kkj --subject '[SciTeX][kkj] DONE: x'
+```
+
+## Filing
+
+Identity and bounds come from the environment only, so a launcher pins them:
+`SCITEX_NOTIFICATION_FILING_{USER,PASSWORD,IMAP_HOST,IMAP_PORT,PARENT,SENDER,LOG}`
+(`IMAP_TLS=0` only for a loopback host). There is no option to name a
+destination.
+
+```bash
+scitex-notification notices list-folders          # parent and its subfolders (LIST only)
+scitex-notification notices move --dry-run        # plan only (EXAMINE); also the default
+scitex-notification notices move --yes            # UID MOVE
+scitex-notification notices move --yes --message-id '<id@host>' --wait 60
+```
+
+```python
+import scitex_notification as stxn
+
+config = stxn.load_filing_config()
+client = stxn.connect_drafts_imap(host, 993, owner, password)   # guarded, TLS verified
+plan = stxn.file_notices(client, config, parent="Agents inbox",
+                         sender="agent@example.org", owner=owner,
+                         apply=True, log_path=log)
+print(plan.moved, plan.skipped, plan.error)
+client.logout()
+```
+
+A message moves only when all of these hold:
+
+- its single From address is exactly `SENDER`, and To/Cc names `USER`;
+- no From, Sender, Reply-To, To, Cc or Bcc names a protected address
+  (`keeper@scitex.ai`, a package constant);
+- it is not `\Deleted` and arrived within `backlog_days`;
+- the knob names a folder for it, and that folder exists under the parent,
+  is selectable and has no special-use attribute (`\Trash`, `\Junk`, ...).
+
+The parent is the one folder whose last path component equals `PARENT`
+(ignoring case, spaces, `-`, `_`), at the top level or under INBOX. Zero or
+several matches are refused, without naming any other folder.
+
+Guarantees, enforced by the guarded IMAP client before a command reaches the
+wire (`approve_move`): the only write is `UID MOVE` of the planned UIDs into
+the approved subfolder. COPY, STORE, EXPUNGE, APPEND, CREATE, DELETE, RENAME
+and CLOSE are refused; no folder is created; a server without MOVE is
+refused. Only header fields are fetched (`BODY.PEEK`), so no flag changes and
+no body is read. A moved message keeps its bytes, Message-ID and flags
+(unread stays unread), so replies still thread to it. A failed MOVE leaves
+the notice in INBOX and is reported (`error`, exit 1); nothing is retried,
+deleted or duplicated. Running it again moves nothing more.
+
+Each move is logged (UID, UIDVALIDITY, agent, folder, SHA-256 of the
+Message-ID; no address or subject) to a 0600 file, default
+`~/.scitex/notification/runtime/notice-filing/filing-log.jsonl`.

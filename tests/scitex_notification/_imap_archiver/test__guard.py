@@ -137,4 +137,87 @@ def test_revoke_returns_the_client_to_read_only(imap_server):
     client.logout()
 
 
+FOLDER = "Agents inbox/kkj"
+
+MOVE_ONLY_REFUSED = [
+    ("UID", "COPY", "3", '"Agents inbox/kkj"'),
+    ("UID", "STORE", "3", "+FLAGS.SILENT", "(\\Deleted)"),
+    ("UID", "EXPUNGE", "3"),
+    ("UID", "MOVE", "9", '"Agents inbox/kkj"'),
+    ("UID", "MOVE", "3", '"Trash"'),
+    ("UID", "MOVE", "3", '"Agents inbox"'),
+    ("UID", "MOVE", "1:*", '"Agents inbox/kkj"'),
+    ("MOVE", "3", '"Agents inbox/kkj"'),
+    ("EXPUNGE",),
+    ("CLOSE",),
+    ("STORE", "3", "+FLAGS", "(\\Deleted)"),
+    ("APPEND", '"Agents inbox/kkj"', "(\\Seen)", "", "x"),
+    ("CREATE", '"Agents inbox/new"'),
+    ("DELETE", '"Agents inbox/kkj"'),
+    ("RENAME", '"Agents inbox/kkj"', '"x"'),
+    ("UID", "FETCH", "3", "(BODY[])"),
+]
+
+
+@pytest.mark.parametrize("command", MOVE_ONLY_REFUSED)
+def test_move_only_approval_refuses_everything_but_its_move(command):
+    # Arrange
+    name, *args = command
+    # Act
+    call = lambda: check_imap_command(  # noqa: E731
+        name, *args, approved_uids={3, 4}, destination=FOLDER, move_only=True
+    )
+    # Assert
+    with pytest.raises(PermissionError):
+        call()
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        ("SELECT", "INBOX"),
+        ("UID", "MOVE", "3,4", '"Agents inbox/kkj"'),
+        ("UID", "SEARCH", None, "FROM", '"agent@example.org"'),
+        ("UID", "FETCH", "3", "(UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM)])"),
+    ],
+)
+def test_move_only_approval_allows_its_move_and_reads(command):
+    # Arrange
+    name, *args = command
+    # Act
+    result = check_imap_command(
+        name, *args, approved_uids={3, 4}, destination=FOLDER, move_only=True
+    )
+    # Assert
+    assert result is None
+
+
+def test_approve_move_refuses_uid_store_on_the_client(imap_server):
+    # Arrange
+    host, port, state = imap_server
+    state.folders["INBOX"] = []
+    client = GuardedIMAP4(host, port)
+    client.login("owner@example.org", "pw")
+    client.approve_move({1}, FOLDER)
+    client.select("INBOX")
+    # Act
+    call = lambda: client.uid("STORE", "1", "+FLAGS.SILENT", "(\\Deleted)")  # noqa: E731
+    # Assert
+    with pytest.raises(PermissionError):
+        call()
+
+
+def test_approve_archive_after_approve_move_restores_the_archive_set(imap_server):
+    # Arrange
+    host, port, state = imap_server
+    state.folders["INBOX"] = []
+    client = GuardedIMAP4(host, port)
+    client.login("owner@example.org", "pw")
+    client.approve_move({1}, FOLDER)
+    # Act
+    client.approve_archive({1}, TRASH)
+    # Assert
+    assert client._move_only is False
+
+
 # EOF

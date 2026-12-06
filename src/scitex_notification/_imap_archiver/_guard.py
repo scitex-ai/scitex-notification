@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""IMAP command guard: read-only by default; narrow archive or draft allowances on request."""
+"""IMAP command guard: read-only by default; narrow archive, filing or draft allowances on request."""
 
 from __future__ import annotations
 
@@ -70,12 +70,18 @@ def _check_fetch(name: str, args) -> None:
             raise PermissionError("fetches use BODY.PEEK only")
 
 
-def _check_archive_uid(sub: str, args, approved_uids, destination) -> None:
+def _check_archive_uid(
+    sub: str, args, approved_uids, destination, move_only: bool = False
+) -> None:
+    if move_only and sub != "MOVE":
+        raise PermissionError(f"refusing UID {sub}: this approval allows UID MOVE only")
     if len(args) < 2 or not uid_set(args[1]) <= set(approved_uids):
         raise PermissionError(f"refusing UID {sub} outside the approved UIDs")
     if sub in ("MOVE", "COPY"):
         if len(args) != 3 or unquote(args[2]) != destination:
-            raise PermissionError(f"refusing UID {sub} to anything but the Trash")
+            raise PermissionError(
+                f"refusing UID {sub} to anything but the approved folder"
+            )
     elif sub == "STORE":
         if [str(a).upper() for a in args[2:]] != ["+FLAGS.SILENT", "(\\DELETED)"]:
             raise PermissionError("UID STORE may only add \\Deleted")
@@ -101,6 +107,7 @@ def check_imap_command(
     approved_uids: Iterable[int] = (),
     destination: str | None = None,
     append_to: str | None = None,
+    move_only: bool = False,
 ) -> None:
     """Raise PermissionError unless the command is allowed.
 
@@ -109,7 +116,10 @@ def check_imap_command(
     ``\\Seen`` are refused. With a ``destination`` (an approved archive) it
     also allows SELECT and UID MOVE / COPY / STORE / EXPUNGE, for
     ``approved_uids`` only, into ``destination`` only, and STORE only as
-    ``+FLAGS.SILENT (\\Deleted)``.
+    ``+FLAGS.SILENT (\\Deleted)``. With ``move_only`` (an approved filing
+    into a folder of the same mailbox) only SELECT and UID MOVE are added:
+    UID COPY, UID STORE and UID EXPUNGE stay refused, so nothing can be
+    flagged ``\\Deleted`` or expunged.
 
     With ``append_to`` (an approved draft placement) it also allows APPEND,
     into that one folder only and flagged ``\\Draft`` (``\\Seen`` optional).
@@ -136,7 +146,7 @@ def check_imap_command(
         return
     if not archive or sub not in _ARCHIVE_UID:
         raise PermissionError(f"refusing UID {sub or '(none)'}")
-    _check_archive_uid(sub, args, approved_uids, destination)
+    _check_archive_uid(sub, args, approved_uids, destination, move_only)
 
 
 class _GuardMixin:
@@ -144,6 +154,8 @@ class _GuardMixin:
 
     Read-only until :meth:`approve_archive` names the UIDs and the Trash
     folder of an applied archive; :meth:`revoke_archive` closes it again.
+    :meth:`approve_move` is the narrower filing allowance: UID MOVE only,
+    for the named UIDs, into the named folder (no COPY, STORE or EXPUNGE).
     :meth:`approve_draft_append` opens exactly one APPEND into the Drafts
     folder; that APPEND spends the allowance, whatever its outcome.
     """
@@ -151,6 +163,7 @@ class _GuardMixin:
     _approved_uids: frozenset[int] = frozenset()
     _destination: str | None = None
     _append_to: str | None = None
+    _move_only: bool = False
 
     def approve_draft_append(self, drafts_mailbox: str) -> None:
         self._append_to = unquote(drafts_mailbox)
@@ -161,10 +174,20 @@ class _GuardMixin:
     def approve_archive(self, uids: Iterable[int], destination: str) -> None:
         self._approved_uids = frozenset(int(u) for u in uids)
         self._destination = destination
+        self._move_only = False
+
+    def approve_move(self, uids: Iterable[int], destination: str) -> None:
+        """Allow SELECT and ``UID MOVE`` of ``uids`` into ``destination`` only."""
+        self._approved_uids = frozenset(int(u) for u in uids)
+        self._destination = destination
+        self._move_only = True
 
     def revoke_archive(self) -> None:
         self._approved_uids = frozenset()
         self._destination = None
+        self._move_only = False
+
+    revoke_move = revoke_archive
 
     @property
     def archive_approved(self) -> bool:
@@ -181,6 +204,7 @@ class _GuardMixin:
                 approved_uids=self._approved_uids,
                 destination=self._destination,
                 append_to=append_to,
+                move_only=self._move_only,
             )
         except PermissionError:
             # imaplib.append() stores the message in self.literal before it
