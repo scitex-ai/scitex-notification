@@ -41,6 +41,8 @@ from ._send_later import (
 DRAFT_FLAGS = "(\\Draft \\Seen)"
 # The Send Later add-on's default name for its subfolder of Drafts.
 SEND_LATER_FOLDER = "Send Later"
+# show_draft reads at most this much of one message.
+MAX_SHOW_BYTES = 1024 * 1024
 _APPENDUID = re.compile(rb"\[APPENDUID (\d+) (\d+)\]", re.IGNORECASE)
 _FETCH_UID = re.compile(rb"\bUID (\d+)")
 _LIST_FIELDS = (
@@ -310,6 +312,80 @@ def _listed(client, mailbox: str, uidvalidity: int | None) -> list[dict]:
                 }
             )
     return sorted(drafts, key=lambda d: d["uid"])
+
+
+def _text_of(part) -> str:
+    """The text of a body part with LF line ends; "" when there is none."""
+    if part is None:
+        return ""
+    return str(part.get_content()).replace("\r\n", "\n")
+
+
+def show_draft(
+    client,
+    mailbox: str,
+    uid: int,
+    send_later_folder: str = SEND_LATER_FOLDER,
+    max_bytes: int = MAX_SHOW_BYTES,
+) -> dict:
+    """One draft's headers and text body, so its wording can be checked.
+
+    Only the Drafts folder and its Send Later subfolder can be read:
+    ``mailbox`` must be one of the names :func:`scan_drafts` reports, any
+    other folder raises DraftRefused. Returns mailbox, uid, size,
+    ``truncated`` (the message is longer than ``max_bytes``), the From, To,
+    Cc, Subject and Date headers, ``draft_id``, ``send_later``, ``text``
+    (the plain-text part, else the HTML part as written) and
+    ``attachments`` (file name and type only; nothing is decoded or saved).
+
+    Read-only: LIST, EXAMINE and one ``UID FETCH`` with ``BODY.PEEK[]``;
+    ``\\Seen`` and every other flag stay as they are.
+    """
+    _require_guard(client)
+    status, lines = client.list()
+    if status != "OK":
+        raise DraftRefused("the server did not answer LIST")
+    name, _how = find_drafts_mailbox(lines)
+    allowed = [name]
+    if send_later_folder:
+        allowed.append(find_drafts_subfolder(lines, name, send_later_folder))
+    readable = {decode_mailbox_name(n): n for n in allowed if n is not None}
+    if mailbox not in readable:
+        raise DraftRefused(
+            f"{mailbox!r} is not readable here; only: {', '.join(sorted(readable))}"
+        )
+    _examine(client, readable[mailbox])
+    status, data = client.uid(
+        "FETCH", str(int(uid)), f"(UID RFC822.SIZE BODY.PEEK[]<0.{int(max_bytes)}>)"
+    )
+    if status != "OK":
+        raise DraftRefused("the server refused FETCH")
+    found = [item for item in data or [] if isinstance(item, tuple) and len(item) >= 2]
+    if not found:
+        raise DraftRefused(f"no message with UID {int(uid)} in {mailbox!r}")
+    envelope, raw = found[0][0], found[0][1]
+    size = re.search(rb"RFC822\.SIZE (\d+)", envelope)
+    size = int(size.group(1)) if size else len(raw)
+    message = email.message_from_bytes(raw, policy=email.policy.default)
+    body = message.get_body(preferencelist=("plain", "html"))
+    return {
+        "mailbox": mailbox,
+        "uid": int(uid),
+        "size": size,
+        "truncated": size > len(raw),
+        "from": str(message.get("From", "")),
+        "to": str(message.get("To", "")),
+        "cc": str(message.get("Cc", "")),
+        "subject": str(message.get("Subject", "")),
+        "date": str(message.get("Date", "")),
+        "draft_id": str(message.get(DRAFT_ID_HEADER, "")).strip(),
+        "send_later": send_later_schedule(message),
+        "text": _text_of(body),
+        "attachments": [
+            {"filename": part.get_filename() or "", "type": part.get_content_type()}
+            for part in message.iter_attachments()
+        ],
+    }
 
 
 # EOF

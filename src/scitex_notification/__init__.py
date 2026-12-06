@@ -92,6 +92,7 @@ from ._imap_drafts import (  # noqa: E402
     list_drafts,
     put_draft,
     scan_drafts,
+    show_draft,
 )
 from ._inbound import (  # noqa: E402
     MessageImage,
@@ -160,6 +161,7 @@ __all__ = [
     "connect_drafts_imap",
     "list_drafts",
     "scan_drafts",
+    "show_draft",
     "put_draft",
     "add_milestone",
     "authorize_calendar",

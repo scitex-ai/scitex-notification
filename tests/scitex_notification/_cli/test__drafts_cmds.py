@@ -292,4 +292,57 @@ def test_cli_list_names_a_folder_of_that_name_elsewhere(env):
     assert "a folder of that name elsewhere: Archive/Send Later" in result.output
 
 
+def _show(variables, *extra):
+    return CliRunner().invoke(cli, ["drafts", "show", *extra], env=variables)
+
+
+def test_cli_show_prints_the_body(env):
+    # Arrange
+    variables, body, state = env
+    _schedule(state, folder="Drafts/Send Later")
+    # Act
+    result = _show(variables, "--mailbox", "Drafts/Send Later", "--uid", "1")
+    # Assert
+    assert result.output.endswith("\nx\n\n")
+
+
+def test_cli_show_prints_the_schedule(env):
+    # Arrange
+    variables, body, state = env
+    _schedule(state, folder="Drafts/Send Later")
+    # Act
+    result = _show(variables, "--mailbox", "Drafts/Send Later", "--uid", "1")
+    # Assert
+    assert "⏰ send-later 2026-12-07 08:30 JST\n" in result.output
+
+
+def test_cli_show_json_carries_the_text(env):
+    # Arrange
+    variables, body, state = env
+    _put(variables, body, "--draft-id", "one")
+    # Act
+    result = _show(variables, "--mailbox", "Drafts", "--uid", "1", "--json")
+    # Assert
+    assert json.loads(result.output)["text"] == "Thanks, I will reply soon.\n"
+
+
+def test_cli_show_refuses_the_inbox(env):
+    # Arrange
+    variables, body, state = env
+    # Act
+    result = _show(variables, "--mailbox", "INBOX", "--uid", "1")
+    # Assert
+    assert (result.exit_code, "not readable here" in result.output) == (2, True)
+
+
+def test_cli_show_never_prints_the_password(env):
+    # Arrange
+    variables, body, state = env
+    _put(variables, body, "--draft-id", "one")
+    # Act
+    result = _show(variables, "--mailbox", "Drafts", "--uid", "1")
+    # Assert
+    assert "pw" not in result.output.replace("reply", "")
+
+
 # EOF

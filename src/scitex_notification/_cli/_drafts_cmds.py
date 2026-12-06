@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI: place email drafts in a mailbox's Drafts folder (never send) and list them.
+"""CLI: place email drafts in a mailbox's Drafts folder (never send), list and show them.
 
 The mailbox identity comes from the environment only, so a launcher can pin
 it and callers can supply only the content:
@@ -298,6 +298,66 @@ def list_cmd(as_json, scheduled, tz, send_later_folder):
             f"  [{d['mailbox']}] uid {d['uid']}  {marker}"
             f"{d['draft_id'] or NOT_PLACED}  to {d['to']}  | {d['subject']}"
         )
+
+
+@drafts_group.command("show")
+@click.option("--mailbox", required=True, help="folder as `drafts list` names it")
+@click.option("--uid", required=True, type=int, help="UID as `drafts list` shows it")
+@click.option("--json", "as_json", is_flag=True, help="Output as structured JSON")
+@click.option(
+    "--send-later-folder",
+    envvar=ENV + "SEND_LATER_FOLDER",
+    default="Send Later",
+    show_default=True,
+    help="Send Later's subfolder of Drafts, readable too; '' to exclude it",
+)
+def show_cmd(mailbox, uid, as_json, send_later_folder):
+    """Print one draft's headers and text body; read-only.
+
+    Only the Drafts folder and its Send Later subfolder can be read. The
+    message is fetched with BODY.PEEK, so no flag changes. Attachments are
+    named, never decoded.
+
+    \b
+    Examples:
+      scitex-notification drafts show --mailbox Drafts --uid 816
+      scitex-notification drafts show --mailbox 'Drafts/Send Later' --uid 2 --json
+    """
+    from .._imap_drafts import DraftRefused, show_draft
+
+    ident = _identity(need_password=True)
+    client = None
+    try:
+        client = _connect(ident)
+        shown = show_draft(client, mailbox, uid, send_later_folder)
+    except (DraftRefused, PermissionError) as exc:
+        _fail(str(exc))
+    except (imaplib.IMAP4.error, OSError) as exc:
+        _fail(f"IMAP error: {type(exc).__name__}: {exc}", code=1)
+    finally:
+        if client is not None:
+            try:
+                client.logout()
+            except (imaplib.IMAP4.error, OSError):
+                pass
+    if as_json:
+        _emit({"success": True, **shown})
+        return
+    for field in ("from", "to", "cc", "subject", "date"):
+        if shown[field]:
+            click.echo(f"{field.capitalize()}: {shown[field]}")
+    click.echo(
+        f"Mailbox: {shown['mailbox']}  UID: {shown['uid']}  Size: {shown['size']}"
+    )
+    if shown["send_later"] is not None:
+        zone = zoneinfo.ZoneInfo(DISPLAY_TZ)
+        click.echo(_send_later_marker(shown["send_later"], zone).rstrip())
+    for part in shown["attachments"]:
+        click.echo(f"Attachment: {part['filename']} ({part['type']})")
+    if shown["truncated"]:
+        click.echo("TRUNCATED: the message is longer than what was read")
+    click.echo("")
+    click.echo(shown["text"])
 
 
 COMMANDS = [drafts_group]

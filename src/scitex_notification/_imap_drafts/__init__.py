@@ -18,6 +18,9 @@ from his own mail app. This subpackage only places drafts:
   agents can avoid duplicates, and the drafts the owner scheduled with the
   Thunderbird Send Later add-on (``send_later``), in Drafts or in its Send
   Later subfolder, so agents leave them alone.
+* :func:`show_draft` reads one draft of those two folders (headers and
+  text body, ``BODY.PEEK``), so its wording can be checked before it is
+  sent. No other folder can be read with it.
 """
 
 from ._mailbox import (
@@ -36,6 +39,7 @@ from ._place import (
     list_drafts,
     put_draft,
     scan_drafts,
+    show_draft,
 )
 
 __all__ = [
@@ -55,6 +59,7 @@ __all__ = [
     "list_drafts",
     "put_draft",
     "scan_drafts",
+    "show_draft",
 ]
 
 # EOF

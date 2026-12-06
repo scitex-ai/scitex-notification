@@ -5,6 +5,19 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.9.7]
+
+### Added
+- `drafts show --mailbox M --uid N [--json]` and `show_draft`: one draft's
+  headers and text body, read-only. With Send Later a queued message is
+  re-saved by Thunderbird without `X-SciTeX-Draft-Id` and with a new
+  Message-ID, so `drafts list` could not say which of two placed versions was
+  queued; the only way to tell is the wording (operator's request,
+  2026-12-06). Only the Drafts folder and its Send Later subfolder can be
+  read; any other folder is refused. One `UID FETCH` with
+  `RFC822.SIZE BODY.PEEK[]<0.1048576>`: no flag changes, attachments are named
+  and never decoded, a longer message is marked `truncated`. No guard change.
+
 ## [0.9.6]
 
 ### Added

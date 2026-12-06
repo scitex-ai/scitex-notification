@@ -174,6 +174,20 @@ class _Handler(socketserver.StreamRequestHandler):
             for piece in tokens[0].split(","):
                 low, _, high = piece.partition(":")
                 wanted.update(range(int(low), int(high or low) + 1))
+            whole = re.search(r"BODY\.PEEK\[\]<0\.(\d+)>", rest)
+            if whole:
+                for index, message in enumerate(box):
+                    if message.uid not in wanted:
+                        continue
+                    part = message.raw[: int(whole.group(1))]
+                    self.send(
+                        f"* {index + 1} FETCH (UID {message.uid} RFC822.SIZE "
+                        f"{len(message.raw)} BODY[]<0> {{{len(part)}}}"
+                    )
+                    self.wfile.write(part)
+                    self.send(")")
+                self.send(f"{tag} OK done")
+                return
             fields = re.search(r"HEADER\.FIELDS \(([^)]*)\)", rest)
             names = fields.group(1).split() if fields else []
             for index, message in enumerate(box):
