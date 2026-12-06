@@ -111,7 +111,7 @@ client.logout()
   the Cc header of an existing draft, also one scheduled with Send Later.
   Both are a dry run unless `apply=True` / `--yes`; neither sends, deletes
   for good or schedules. Mechanism, refusals and what is not verified:
-  [23_email-drafts-trash-set-cc](23_email-drafts-trash-set-cc.md).
+  [23_drafts-trash-set-cc](23_drafts-trash-set-cc.md).
 
 ## CLI
 

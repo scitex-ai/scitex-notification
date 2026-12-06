@@ -2,7 +2,7 @@
 description: |
   [TOPIC] Email Drafts: move to Trash, set Cc
   [DETAILS] `drafts trash` moves named drafts of the Drafts folder or its Send Later subfolder to the Trash folder (UID MOVE, never expunged from Trash). `drafts set-cc` sets the Cc header of an existing draft by a raw header splice, re-append, check, then moving the original to Trash; X-Send-Later-* headers are never added or changed. Dry run unless --yes. What is not verified.
-tags: [scitex-notification-email-drafts-trash-set-cc]
+tags: [scitex-notification-drafts-trash-set-cc]
 ---
 
 # Email drafts: move to Trash, set Cc
