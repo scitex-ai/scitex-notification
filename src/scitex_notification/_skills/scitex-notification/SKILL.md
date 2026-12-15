@@ -46,6 +46,7 @@ Multi-backend alerting with automatic fallback. One `alert()` covers local and r
 * [21_notice-filing](21_notice-filing.md) — notices to subfolders
 * [22_inbox-routing](22_inbox-routing.md) — one owner per untagged mail
 * [23_drafts-trash-set-cc](23_drafts-trash-set-cc.md) — drafts to Trash; set a draft's Cc
+* [24_documents-pdf-fax](24_documents-pdf-fax.md) — send/receive PDF or FAX, one interface
 
 ### Environment
 * [20_env-vars](20_env-vars.md) — `SCITEX_NOTIFICATION_*` env vars
@@ -87,10 +88,8 @@ scitex-notification skills list       # Bundled agent-facing skills
 scitex-notification docs list         # Package documentation
 ```
 
-`send-notification`, `config`, `backends`, `print-shell-completion` and
-`mcp show-installation` are not commands of this CLI. The canonical names are
-`send`, `show-config`, `list-backends`, `print-shell-completion`,
-`install-shell-completion` and `mcp install`.
+Not commands: `send-notification`, `config`, `backends`, `mcp show-installation`;
+use `send`, `show-config`, `list-backends`, `mcp install`.
 
 ## MCP Tools
 
@@ -106,4 +105,4 @@ scitex-notification docs list         # Package documentation
 | `notification_send_agent_update` | Compose and send an operator notice (dry-run by default) |
 | `notification_skills_list` / `notification_skills_get` | List and read bundled agent-facing skills |
 
-> Note: `call()` (Twilio phone) and `sms()` (Twilio SMS) are exposed via the Python API and CLI, not as standalone MCP tools. They reach through `notify` when `backend="twilio"`.
+> `call()`/`sms()` (Twilio) are Python/CLI only; MCP reaches them via `notify` with `backend="twilio"`. Documents: `document_*` tools (see 24).

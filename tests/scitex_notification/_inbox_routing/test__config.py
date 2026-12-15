@@ -85,7 +85,8 @@ def test_an_unusable_knob_is_refused(tmp_path, bad):
     # Arrange
     text = "notification:\n  inbox_routing:\n    " + bad + "\n"
     # Act
-    call = lambda: _load(tmp_path, text)
+    def call():
+        return _load(tmp_path, text)
     # Assert
     with pytest.raises(RoutingConfigError):
         call()

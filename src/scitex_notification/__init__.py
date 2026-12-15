@@ -73,6 +73,17 @@ from ._calendar import (  # noqa: E402
     list_calendars,
     load_credentials,
 )
+from ._documents import (  # noqa: E402
+    CoverSheet,
+    DocumentError,
+    FaxNumberError,
+    get_document_status,
+    list_document_jobs,
+    parse_fax_number,
+    receive_documents,
+    send_document,
+    send_fax,
+)
 from ._html_part import (  # noqa: E402
     local_path_map,
     map_posix_path,
@@ -152,6 +163,15 @@ try:
 except ImportError:  # pragma: no cover — only on ancient Pythons
     __version__ = "0.0.0+local"
 __all__ = [
+    "CoverSheet",
+    "DocumentError",
+    "FaxNumberError",
+    "get_document_status",
+    "list_document_jobs",
+    "parse_fax_number",
+    "receive_documents",
+    "send_document",
+    "send_fax",
     "Attachment",
     "AttachmentError",
     "MAX_ATTACHMENTS",

@@ -5,6 +5,25 @@ All notable changes to `scitex-notification` are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Documents in both directions through one interface, by `pdf` (email
+  attachment or drop folder, no contract) or `fax` (email-to-FAX gateway
+  `<number>@<domain>`, or a provider API through an adapter; Sinch Fax API v3
+  included). `send_document` / `send_fax` validate the recipient (E.164 and
+  Japanese domestic numbers), render the exact A4 pages (FAX: 200 dpi
+  black/white, >= 10.5 pt Japanese font, cover sheet), apply a per-profile
+  rate limit, and record each job and an audit line; `get_document_status`
+  polls provider jobs. `receive_documents` / `receive_from_*` ingest PDF/TIFF
+  from a drop folder, a Maildir/mbox/IMAP folder (read-only), a mail, or a
+  provider webhook, returning sha256, pages, sender and time. Profiles come
+  from `{~,project}/.scitex/notification/config.yaml` and
+  `SCITEX_NOTIFICATION_DOCUMENT_*`; secrets are refused in config files.
+  CLI `document send|receive|show-status|list-jobs|show-profile|check-number`,
+  MCP `document_*` tools, skill leaf 24. New `documents` extra (Pillow).
+  No OCR in this package.
+
 ## [0.9.17]
 
 ### Changed
