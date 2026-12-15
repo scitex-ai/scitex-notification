@@ -15,6 +15,7 @@ except ImportError:
     types = None  # type: ignore[no-redef]
 
 from .._notice import NOTICE_KINDS
+from ._document_tools import document_tool_schemas
 
 #: DONE/RUNNING items of a notice: strings, or mappings with sub-items.
 _NOTICE_ITEMS = {
@@ -333,7 +334,7 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
                 "required": ["subject", "body"],
             },
         ),
-    ]
+    ] + document_tool_schemas(types)
 
 
 # EOF

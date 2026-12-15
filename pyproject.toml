@@ -50,6 +50,11 @@ audio = [
 mcp = [
     "mcp>=1.0",
 ]
+documents = [
+    # Renders document/FAX pages (A4, Japanese text, cover sheet). PDF inputs
+    # are rasterised with the poppler-utils `pdftoppm` command.
+    "pillow>=10.1",
+]
 heic = [
     # Converts iPhone HEIC/HEIF images in received mail to PNG.
     "pillow>=10",
@@ -82,6 +87,7 @@ docs = [
 ]
 all = [
     "scitex-notification[audio]",
+    "scitex-notification[documents]",
     "scitex-notification[dev]",
     "scitex-notification[docs]",
     "scitex-notification[heic]",

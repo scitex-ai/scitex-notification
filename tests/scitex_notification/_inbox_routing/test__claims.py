@@ -159,7 +159,8 @@ def test_only_the_owner_can_hand_a_mail_on(config, store):
     # Arrange
     _decide(config, store, "kkj")
     # Act
-    call = lambda: store.assign(KEY, "paper-scitex-clew", "paper-scitex-clew")
+    def call():
+        return store.assign(KEY, "paper-scitex-clew", "paper-scitex-clew")
     # Assert
     with pytest.raises(ClaimRefused):
         call()
@@ -168,7 +169,8 @@ def test_only_the_owner_can_hand_a_mail_on(config, store):
 def test_an_unclaimed_mail_cannot_be_handed_on(store):
     # Arrange
     # Act
-    call = lambda: store.assign(KEY, "kkj", "affairs")
+    def call():
+        return store.assign(KEY, "kkj", "affairs")
     # Assert
     with pytest.raises(ClaimRefused):
         call()
@@ -260,7 +262,8 @@ def test_mail_key_falls_back_to_mailbox_and_uid():
 def test_mail_key_needs_an_identifier():
     # Arrange
     # Act
-    call = lambda: mail_key(None, "agent@example.org", None)
+    def call():
+        return mail_key(None, "agent@example.org", None)
     # Assert
     with pytest.raises(ClaimRefused):
         call()
