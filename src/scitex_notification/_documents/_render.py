@@ -83,6 +83,8 @@ PAGE_PX = (_px(A4_MM[0]), _px(A4_MM[1]))
 def find_japanese_font() -> Optional[str]:
     """Path of a Japanese font: ``$SCITEX_NOTIFICATION_FAX_FONT``, then known ones."""
     explicit = os.environ.get("SCITEX_NOTIFICATION_FAX_FONT")
+    if explicit and explicit.lower() == "none":
+        return None  # Latin-only rendering, e.g. on a host without CJK fonts
     if explicit:
         if not Path(explicit).is_file():
             raise DocumentError(
@@ -252,7 +254,7 @@ def _cover_page(
         ("宛先 To", cover.to_name),
         (
             "FAX" if is_fax else "宛先アドレス Address",
-            (f"{to.raw}（{to.e164}）" if to.raw != to.e164 else to.e164)
+            (f"{to.raw} ({to.e164})" if to.raw != to.e164 else to.e164)
             if is_fax
             else str(to),
         ),
@@ -263,10 +265,13 @@ def _cover_page(
         ("枚数 Pages", f"{total}（送付状を含む / incl. cover）"),
         ("件名 Subject", cover.subject),
     ]
-    all_text = "".join(label + value for label, value in fields) + cover.message
-    if not find_japanese_font() and not _needs_cjk(all_text):
+    # The bilingual labels are ours: without a Japanese font they fall back to
+    # English. Only the caller's own values can require one (then _font fails
+    # loud, naming the fix).
+    if not find_japanese_font():
         fields = [(label.split(" ", 1)[-1], value) for label, value in fields]
         fields[6] = ("Pages", f"{total} (incl. cover)")
+    all_text = "".join(value for _, value in fields) + cover.message
     kind = "FAX" if is_fax else "送付状" if find_japanese_font() else "Cover"
     title = ("FAX 送付状" if is_fax else kind) if find_japanese_font() else kind
     page, draw = _blank()

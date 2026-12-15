@@ -1,7 +1,10 @@
 """End to end through the dry-run backend: validate, render, limit, record, audit."""
 
 import json
+import os
 import re
+import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 
@@ -190,3 +193,41 @@ def test_unknown_job_id_is_an_error(dirs):
     # Assert
     with ctx:
         get_document_status(job_id, store_dir=dirs["store_dir"])
+
+
+def _render_without_jp_font(text: str) -> str:
+    """Send in a fresh interpreter with Japanese fonts switched off."""
+    code = (
+        "import sys, tempfile\n"
+        "from scitex_notification._documents import send_fax, DocumentError\n"
+        "d = tempfile.mkdtemp()\n"
+        "try:\n"
+        "    job = send_fax('03-1234-5678', text=sys.argv[1], store_dir=d + '/s',\n"
+        "                   rate_limit_dir=d + '/r')\n"
+        "    print(job['status'])\n"
+        "except DocumentError as exc:\n"
+        "    print('refused', exc)\n"
+    )
+    env = {**os.environ, "SCITEX_NOTIFICATION_FAX_FONT": "none"}
+    return subprocess.run(
+        [sys.executable, "-c", code, text], env=env, capture_output=True,
+        text=True, timeout=120,
+    ).stdout.strip()  # fmt: skip
+
+
+def test_latin_text_renders_without_a_japanese_font():
+    # Arrange
+    text = "Order 12345 shipped."
+    # Act
+    out = _render_without_jp_font(text)
+    # Assert
+    assert out == "dry_run"
+
+
+def test_japanese_text_without_a_japanese_font_is_refused():
+    # Arrange
+    text = "ご注文ありがとうございます。"
+    # Act
+    out = _render_without_jp_font(text)
+    # Assert
+    assert out.startswith("refused the text needs a Japanese font")
