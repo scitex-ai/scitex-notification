@@ -22,8 +22,7 @@ _NOTICE_ITEMS = {
     "type": "array",
     "description": (
         "one-line strings, or {text, sub: [one-line strings], "
-        "ordered: bool} for an item with sub-items (items is another name "
-        "for sub). One short headline per topic, details as sub-items"
+        "ordered: bool} for an item with sub-items"
     ),
     "items": {
         "anyOf": [
@@ -33,10 +32,6 @@ _NOTICE_ITEMS = {
                 "properties": {
                     "text": {"type": "string"},
                     "sub": {
-                        "type": "array",
-                        "items": {"type": "string"},
-                    },
-                    "items": {
                         "type": "array",
                         "items": {"type": "string"},
                     },

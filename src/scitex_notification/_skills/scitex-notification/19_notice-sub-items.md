@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Sub-items and inline code in notices
-  [DETAILS] One level of sub-items under a DONE/RUNNING item ({text, sub|items, ordered} or four-space indented lines), topic spacing, the long-line advice, how they count toward the 40-line limit, the two-space string convention, and backtick spans rendered as <code>/<pre> in the HTML part.
+  [DETAILS] One level of sub-items under a DONE/RUNNING item ({text, sub, ordered} or four-space indented lines), how they count toward the 40-line limit, the two-space string convention, and backtick spans rendered as <code>/<pre> in the HTML part.
 tags: [scitex-notification-notice-sub-items]
 ---
 
@@ -13,10 +13,7 @@ its Python text, so check the installed version before using the mapping form.
 ## Sub-items
 
 A DONE or RUNNING item may carry one level of sub-items: a plain list, or
-numbered steps. Write **one short headline per topic, details as sub-items**:
-the reader sees at a glance where one topic ends and the next begins, on a
-phone too. A long one-line item wraps into a block in which topics run
-together.
+numbered steps.
 
 Structured data (`render_template("notice", data)`, `--notice-file`,
 `build_agent_notice`, the MCP tool):
@@ -37,7 +34,6 @@ Structured data (`render_template("notice", data)`, `--notice-file`,
 |---|---|
 | `text` | the item, one line (required) |
 | `sub` | list of one-line strings; no mappings (one level only) |
-| `items` | another name for `sub` (`>=0.9.18`); give one of the two, not both |
 | `ordered` | `true` for numbered steps; default `false` |
 
 Plain text (what the renderer writes and the validator accepts):
@@ -45,41 +41,26 @@ Plain text (what the renderer writes and the validator accepts):
 ```text
 ■ DONE
   - tests green https://example.org/pr/12
-
   - to install:
     1. stop the service
     2. `uv pip install --python ~/venv/bin/python 'pkg>=1.2'`
     3. start the service
-
   - hosts checked
     - compute-01
     - compute-02
 ```
-
-When any item of a section has sub-items, the renderer puts one blank line
-between the items of that section (`>=0.9.18`), so each topic stands apart. A
-section of plain items stays one line per item.
 
 Rules for hand-written text:
 
 - A sub-item is exactly four spaces, then `- ` or `N. `, then the text.
 - It follows an item (`  - `) or another sub-item of the same item.
 - One form per item: all `- `, or all numbered from `1.` upward without gaps.
-- One blank line may separate two items (topics). No blank line before the
-  first item or before a sub-item; no deeper indent.
+- No blank line inside a section; no deeper indent.
 
-HTML part, laid out for a phone (`>=0.9.18`): items are spaced apart; an item
-with sub-items shows its text as a bold headline, and its sub-items are a
-`<ul>` (or `<ol>` when ordered) inside the parent `<li>`, indented, smaller and
-under a thin left rule.
-
-## Long lines (advice only)
-
-A DONE/RUNNING item or sub-item wider than `NOTICE_SOFT_LINE_WIDTH` = 80
-columns (a wide/full-width character such as Japanese counts two; the `  - `
-or `    1. ` marker is not counted) is still valid, but the validator emits a
-`NoticeWarning` (`notice_warnings(body)` returns it as text): split it into a
-short headline and sub-items. The hard limit stays `NOTICE_MAX_LINE_CHARS`.
+HTML part, laid out for a phone: items are spaced apart; an item with
+sub-items shows its text as a bold headline, and its sub-items are a `<ul>` (or
+`<ol>` when ordered) inside the parent `<li>`, indented, smaller and under a
+thin left rule. Write one short headline per topic, details as sub-items.
 
 ## Line limits
 

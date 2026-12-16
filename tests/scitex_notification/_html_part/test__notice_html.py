@@ -179,7 +179,7 @@ def test_no_element_carries_an_event_handler_or_script_url(parse_html):
 
 def test_topic_with_sub_items_has_a_bold_headline(parse_html):
     # Arrange
-    item = {"text": "release 14", "items": ["merged", "deployed to dev"]}
+    item = {"text": "release 14", "sub": ["merged", "deployed to dev"]}
     # Act
     section = _section_list(_page(parse_html, done=[item, "flat"]), "DONE")
     # Assert
