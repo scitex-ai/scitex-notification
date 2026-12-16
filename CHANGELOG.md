@@ -7,7 +7,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.18] - 2026-12-17
+
 ### Added
+- Notice items: `items` is accepted as another name for `sub` in a
+  DONE/RUNNING item mapping (`{"text": "<headline>", "items": [...]}`); giving
+  both is a violation, and deeper nesting is still refused.
+- Notice advice: a DONE/RUNNING line wider than `NOTICE_SOFT_LINE_WIDTH` (80
+  display columns, wide characters count two) draws a `NoticeWarning` asking
+  for one short headline per topic with details as sub-items. Valid as before.
 - Documents in both directions through one interface, by `pdf` (email
   attachment or drop folder, no contract) or `fax` (email-to-FAX gateway
   `<number>@<domain>`, or a provider API through an adapter; Sinch Fax API v3
@@ -23,6 +31,14 @@ versions follow [Semantic Versioning](https://semver.org/).
   CLI `document send|receive|show-status|list-jobs|show-profile|check-number`,
   MCP `document_*` tools, skill leaf 24. New `documents` extra (Pillow).
   No OCR in this package.
+
+### Changed
+- Notice layout, so topics stand apart on a phone: in a DONE/RUNNING section
+  where any item has sub-items, the plain text puts one blank line between
+  items (the validator accepts one blank line before an item, never before a
+  sub-item or the first item). The HTML part spaces items apart, shows the
+  headline of an item with sub-items in bold, and indents its sub-items in a
+  smaller font under a thin left rule. Flat sections render as before.
 
 ## [0.9.17]
 

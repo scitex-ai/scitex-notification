@@ -14,7 +14,7 @@ import warnings
 from dataclasses import dataclass, field
 from typing import Any, Mapping, Optional
 
-from ._notice_items import _bullet_line, _item_lines, _normalize_items, _one_line
+from ._notice_items import _bullet_line, _normalize_items, _one_line, _section_lines
 from ._template_registry import MessageFormatError
 
 # ----------------------------------------------------------------- notice ---
@@ -125,7 +125,7 @@ def _render_notice(data: Mapping[str, Any]) -> tuple[str, str]:
     for header, key in ((_HEADERS[1], "done"), (_HEADERS[2], "running")):
         items = _normalize_items(data.get(key) or [], key, problems)
         if items:
-            blocks.append([header] + [ln for item in items for ln in _item_lines(item)])
+            blocks.append([header] + _section_lines(items))
     blocks.append([NOTICE_RULE, f"agent: {agent} | host: {host} | card/PR: {refs}"])
     if problems:
         raise MessageFormatError("notice", problems)

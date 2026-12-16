@@ -12,20 +12,28 @@ Plain-text layout (the indent is exact)::
         2. <step>
 
 Structured data (``render_template("notice", data)``): an item is a string, or
-a mapping ``{"text": ..., "sub": [...], "ordered": bool}``. A string item that
+a mapping ``{"text": ..., "sub": [...], "ordered": bool}`` (``items`` is
+accepted as another name for ``sub``). A string item that
 starts with two spaces is a sub-item of the item before it (the convention
 used before nested items existed); when every such line of one item is
 numbered ``1)``/``1.`` in sequence the list is ordered, otherwise a leading
 ``-``/``*``/``•`` marker is dropped.
 
+Topics: in a section where any item has sub-items, the renderer puts one blank
+line between items, so each topic stands apart; the validator accepts one blank
+line before an item (never before a sub-item or the first item).
+
 Counting: an item and each of its sub-items are one content line each toward
 ``NOTICE_MAX_LINES``, and each is subject to ``NOTICE_MAX_LINE_CHARS`` with its
-indent. Sub-items do not nest further.
+indent. Sub-items do not nest further. A DONE/RUNNING line wider than
+``NOTICE_SOFT_LINE_WIDTH`` columns is valid but draws advice
+(:func:`_long_item_lines`): one short headline per topic, details as sub-items.
 """
 
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
@@ -35,7 +43,10 @@ _SUB_STEP = re.compile(r"^ {4}(\d+)\. (\S.*)$")
 # Sub-item markers of the pre-nesting convention ("  1) step", "  - detail").
 _LEGACY_STEP = re.compile(r"^(\d+)[.)]\s+(\S.*)$")
 _LEGACY_MARK = re.compile(r"^[-*•]\s+(?=\S)")
-_ITEM_KEYS = ("text", "sub", "ordered")
+_ITEM_KEYS = ("text", "sub", "items", "ordered")
+#: Widest DONE/RUNNING line (display columns, wide characters count two) that
+#: draws no advice; about two lines on a phone.
+NOTICE_SOFT_LINE_WIDTH = 80
 
 
 @dataclass
@@ -68,20 +79,23 @@ def _mapping_item(raw: Mapping[str, Any], where: str, problems: list[str]) -> _I
         problems.append(f"{where}.ordered must be true or false")
         ordered = False
     item = _Item(_one_line(raw.get("text"), f"{where}.text", problems), [], ordered)
-    sub = raw.get("sub") or []
+    key = "items" if "items" in raw else "sub"
+    if "items" in raw and "sub" in raw:
+        problems.append(f"{where} has both sub and items; use one of them")
+    sub = raw.get(key) or []
     if isinstance(sub, str):
         sub = [sub]
     if not isinstance(sub, (list, tuple)):
-        problems.append(f"{where}.sub must be a list of one-line strings")
+        problems.append(f"{where}.{key} must be a list of one-line strings")
         return item
     for number, entry in enumerate(sub):
         if isinstance(entry, (Mapping, list, tuple)):
             problems.append(
-                f"{where}.sub[{number}] must be a one-line string "
+                f"{where}.{key}[{number}] must be a one-line string "
                 "(sub-items do not nest further)"
             )
             continue
-        item.sub.append(_one_line(entry, f"{where}.sub[{number}]", problems))
+        item.sub.append(_one_line(entry, f"{where}.{key}[{number}]", problems))
     return item
 
 
@@ -139,13 +153,50 @@ def _item_lines(item: _Item) -> list[str]:
     return lines
 
 
+def _section_lines(items: list[_Item]) -> list[str]:
+    """The plain-text lines of one DONE/RUNNING section, without its header.
+
+    When any item has sub-items, one blank line separates the items so each
+    topic stands apart; a flat list stays one line per item, as before.
+    """
+    spaced = any(item.sub for item in items)
+    lines: list[str] = []
+    for item in items:
+        if spaced and lines:
+            lines.append("")
+        lines += _item_lines(item)
+    return lines
+
+
+def _display_width(text: str) -> int:
+    """Columns ``text`` takes: wide and full-width characters count two."""
+    return sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+
+
+def _long_item_lines(body: str) -> list[tuple[int, int]]:
+    """``(line number, width)`` of DONE/RUNNING lines wider than the soft limit."""
+    found = []
+    for number, line in enumerate((body or "").splitlines(), 1):
+        match = _BULLET.match(line) or _SUB_BULLET.match(line) or _SUB_STEP.match(line)
+        if not match:
+            continue
+        width = _display_width(match.group(match.lastindex))
+        if width > NOTICE_SOFT_LINE_WIDTH:
+            found.append((number, width))
+    return found
+
+
 def _bullet_line(
     line: str, blank_before: bool, section: str, items: list, problems: list[str]
 ) -> None:
-    """One line inside DONE or RUNNING: an item, or a sub-item of the last one."""
-    if blank_before:
-        problems.append(f"no blank line between bullets ({line!r})")
+    """One line inside DONE or RUNNING: an item, or a sub-item of the last one.
+
+    One blank line may separate two items (topics); none may precede a
+    sub-item or the first item of a section.
+    """
     bullet = _BULLET.match(line)
+    if blank_before and not (bullet and items):
+        problems.append(f"no blank line before a sub-item or first item ({line!r})")
     if bullet:
         items.append(_Item(bullet.group(1)))
         return

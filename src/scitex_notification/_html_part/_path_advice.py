@@ -7,19 +7,26 @@ A warning never rejects a message. :func:`notice_warnings` returns the advice
 as text; the ``notice`` validator also emits each entry as a
 :class:`NoticeWarning`, so a sender sees it on stderr.
 
-One check so far: a relative path. Only an absolute path becomes a link in
-the HTML part (:mod:`._file_links`); a path
-written relative to an earlier line (``03_programs\\x\\a.pdf``) reaches the
-reader as plain text he cannot click.
+Two checks:
+
+- a relative path. Only an absolute path becomes a link in the HTML part
+  (:mod:`._file_links`); a path written relative to an earlier line
+  (``03_programs\\x\\a.pdf``) reaches the reader as plain text he cannot click.
+- a long DONE/RUNNING line (wider than ``NOTICE_SOFT_LINE_WIDTH`` columns). On
+  a phone it wraps into a block in which topics run together; one short
+  headline per topic with the details as sub-items reads better.
 """
 
 from __future__ import annotations
 
 import re
 
+from .._notice_items import NOTICE_SOFT_LINE_WIDTH, _long_item_lines
+
 __all__ = ["NoticeWarning", "notice_warnings"]
 
 RELATIVE_PATH_HINT = "write the full path so it becomes a link"
+LONG_LINE_HINT = "one short headline per topic, details as sub-items"
 
 
 class NoticeWarning(UserWarning):
@@ -67,6 +74,11 @@ def notice_warnings(body: str) -> list[str]:
                 f"line {number}: {path!r} looks like a relative path; "
                 f"{RELATIVE_PATH_HINT}"
             )
+    for number, width in _long_item_lines(body):
+        advice.append(
+            f"line {number} is {width} columns wide (over {NOTICE_SOFT_LINE_WIDTH}); "
+            f"{LONG_LINE_HINT}"
+        )
     return advice
 
 
