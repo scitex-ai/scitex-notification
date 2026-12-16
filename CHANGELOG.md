@@ -24,6 +24,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   MCP `document_*` tools, skill leaf 24. New `documents` extra (Pillow).
   No OCR in this package.
 
+### Changed
+- Notice HTML part, so topics stand apart on a phone: DONE/RUNNING items are
+  spaced apart, the headline of an item with sub-items is bold, and its
+  sub-items are indented in a smaller font under a thin left rule.
+
 ## [0.9.17]
 
 ### Changed

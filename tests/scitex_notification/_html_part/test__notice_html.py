@@ -25,6 +25,11 @@ def _section_list(root, name):
     return children[index + 1]
 
 
+def _headline(li):
+    """The bold headline of a topic that has sub-items."""
+    return li.elements("span")[0].text()
+
+
 def test_ordered_sub_items_are_an_ol_inside_the_parent_li(parse_html):
     # Arrange
     item = {"text": "rotate the key:", "sub": ["export", "import"], "ordered": True}
@@ -35,10 +40,10 @@ def test_ordered_sub_items_are_an_ol_inside_the_parent_li(parse_html):
     assert (
         done.tag,
         len(done.elements("li")),
-        parent.own_text(),
+        _headline(parent),
         parent.child_tags(),
         [li.text() for li in parent.elements("ol")[0].elements("li")],
-    ) == ("ul", 2, "rotate the key:", ["ol"], ["export", "import"])
+    ) == ("ul", 2, "rotate the key:", ["span", "ol"], ["export", "import"])
 
 
 def test_unordered_sub_items_are_a_ul_inside_the_parent_li(parse_html):
@@ -53,7 +58,7 @@ def test_unordered_sub_items_are_a_ul_inside_the_parent_li(parse_html):
     assert (
         parent.child_tags(),
         [li.text() for li in parent.elements("ul")[0].elements("li")],
-    ) == (["ul"], ["compute-01", "compute-02"])
+    ) == (["span", "ul"], ["compute-01", "compute-02"])
 
 
 def test_item_without_sub_items_has_no_nested_list(parse_html):
@@ -73,9 +78,9 @@ def test_legacy_indented_string_items_render_nested(parse_html):
     # Assert
     first, second = section.elements("li")
     assert (
-        first.own_text(),
+        _headline(first),
         [li.text() for li in first.elements("ol")[0].elements("li")],
-        second.own_text(),
+        _headline(second),
         [li.text() for li in second.elements("ul")[0].elements("li")],
     ) == ("to install:", ["stop the service", "upgrade"], "after", ["note"])
 
@@ -152,7 +157,7 @@ def test_markup_in_items_and_sub_items_is_escaped(parse_html):
     assert (
         root.find_all("script") + root.find_all("img"),
         len(section.elements("li")),
-        section.elements("li")[0].own_text().strip(),
+        section.elements("li")[0].elements("span")[0].own_text().strip(),
     ) == ([], 1, "<img src=x onerror=alert(1)>")
 
 
@@ -170,6 +175,36 @@ def test_no_element_carries_an_event_handler_or_script_url(parse_html):
         for key, value in n.attrs.items()
         if key.startswith("on") or "javascript:" in (value or "")
     ]
+
+
+def test_topic_with_sub_items_has_a_bold_headline(parse_html):
+    # Arrange
+    item = {"text": "release 14", "sub": ["merged", "deployed to dev"]}
+    # Act
+    section = _section_list(_page(parse_html, done=[item, "flat"]), "DONE")
+    # Assert
+    topic, flat = section.elements("li")
+    assert (
+        "font-weight: bold" in topic.elements("span")[0].attrs["style"],
+        flat.child_tags(),
+    ) == (True, [])
+
+
+def test_topics_are_spaced_and_sub_items_smaller(parse_html):
+    # Arrange
+    item = {"text": "release 14", "sub": ["merged"]}
+    # Act
+    section = _section_list(
+        _page(parse_html, running=["a", item]), "RUNNING (no action needed)"
+    )
+    # Assert
+    styles = [li.attrs.get("style", "") for li in section.elements("li")]
+    sub_list = section.elements("li")[1].elements("ul")[0].attrs["style"]
+    assert (
+        all("margin: 0 0 0.9em" in style for style in styles),
+        "font-size: 13px" in sub_list,
+        "padding-left" in sub_list,
+    ) == (True, True, True)
 
 
 # EOF

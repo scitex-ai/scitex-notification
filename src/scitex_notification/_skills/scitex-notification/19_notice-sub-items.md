@@ -57,8 +57,10 @@ Rules for hand-written text:
 - One form per item: all `- `, or all numbered from `1.` upward without gaps.
 - No blank line inside a section; no deeper indent.
 
-HTML part: the sub-items are a `<ul>` (or `<ol>` when ordered) inside the
-parent `<li>`.
+HTML part, laid out for a phone: items are spaced apart; an item with
+sub-items shows its text as a bold headline, and its sub-items are a `<ul>` (or
+`<ol>` when ordered) inside the parent `<li>`, indented, smaller and under a
+thin left rule. Write one short headline per topic, details as sub-items.
 
 ## Line limits
 

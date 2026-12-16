@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 # File: src/scitex_notification/_html_part/_notice_html.py
 
-"""HTML alternative of a valid ``notice``: same structure, real headings and lists."""
+"""HTML alternative of a valid ``notice``: same structure, real headings and lists.
+
+Laid out for a phone: each DONE/RUNNING item (topic) is spaced apart from the
+next; a topic with sub-items shows its headline in bold and its sub-items
+indented, smaller and in a softer colour, under a thin left rule.
+"""
 
 from __future__ import annotations
 
@@ -10,16 +15,26 @@ import html as _html
 from .._notice import NOTICE_SECTIONS, _parse_notice
 from ._inline_code import _inline, _sub_item
 
-_SUB_LIST = "margin: 0.2em 0 0.4em; padding-left: 1.6em;"
+_TOPIC_LIST = "margin: 0; padding-left: 1.2em;"
+_TOPIC = "margin: 0 0 0.9em;"
+_HEADLINE = "font-weight: bold;"
+_SUB_LIST = (
+    "margin: 0.3em 0 0; padding-left: 1.3em; border-left: 2px solid #d0d4da; "
+    "font-size: 13px; line-height: 1.45; color: #333;"
+)
+_SUB = "margin: 0.15em 0;"
 
 
 def _item_html(item) -> str:
     """One DONE/RUNNING item: its text, then its sub-items as a nested list."""
     if not item.sub:
-        return f"<li>{_inline(item.text)}</li>"
+        return f'<li style="{_TOPIC}">{_inline(item.text)}</li>'
     tag = "ol" if item.ordered else "ul"
-    sub = "".join(f"<li>{_sub_item(text)}</li>" for text in item.sub)
-    return f'<li>{_inline(item.text)}<{tag} style="{_SUB_LIST}">{sub}</{tag}></li>'
+    sub = "".join(f'<li style="{_SUB}">{_sub_item(text)}</li>' for text in item.sub)
+    return (
+        f'<li style="{_TOPIC}"><span style="{_HEADLINE}">{_inline(item.text)}</span>'
+        f'<{tag} style="{_SUB_LIST}">{sub}</{tag}></li>'
+    )
 
 
 def _notice_html(subject: str, body: str) -> str:
@@ -28,7 +43,7 @@ def _notice_html(subject: str, body: str) -> str:
         "<!DOCTYPE html>",
         '<html><head><meta charset="utf-8">'
         f"<title>{_html.escape(subject)}</title></head>",
-        '<body style="font-family: sans-serif; font-size: 14px; line-height: 1.5;">',
+        '<body style="font-family: sans-serif; font-size: 15px; line-height: 1.5;">',
     ]
     for index, items in notice.sections:
         out.append(
@@ -53,7 +68,7 @@ def _notice_html(subject: str, body: str) -> str:
                 )
             out.append("</ol>")
         else:
-            out.append("<ul>")
+            out.append(f'<ul style="{_TOPIC_LIST}">')
             out += [_item_html(item) for item in items]
             out.append("</ul>")
     out += [
