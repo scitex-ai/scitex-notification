@@ -47,7 +47,7 @@ notification:
 
 ```bash
 scitex-notification notices show-config --json
-scitex-notification notices show-config --agent kkj --subject '[SciTeX][kkj] DONE: x'
+scitex-notification notices show-config --agent kkj --subject '[SciTeX-kkj] DONE: x'
 ```
 
 ## Filing

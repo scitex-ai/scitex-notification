@@ -25,7 +25,8 @@ stxn.send_email(
 )
 ```
 
-- `reply_subject("RE: 返信: [SciTeX][a] DONE: x")` -> `"Re: [SciTeX][a] DONE: x"`.
+- `reply_subject("RE: 返信: [SciTeX-a] DONE: x")` -> `"Re: [SciTeX-a] DONE: x"`
+  (the original subject is kept as is, old `[SciTeX][a]` threads included).
 - `thread_references(parent, parent_refs)` -> the parent's chain followed by
   the parent, deduplicated; longer than 20 keeps the root and the newest.
 - `reply_headers(in_reply_to, references)` -> checked header values; any
@@ -37,8 +38,12 @@ A notice sent into a thread keeps the thread's subject. Validate it with
 `reply=True`:
 
 ```python
-stxn.validate_message("notice", "Re: [SciTeX][a] DONE: x", body, agent="a", reply=True)
+stxn.validate_message("notice", "Re: [SciTeX-a] DONE: x", body, agent="a", reply=True)
 ```
+
+Threads started before 2026-12-21 carry the old subject form
+`[SciTeX][<agent>]`; `Re: [SciTeX][a] DONE: x` still validates, so replies
+to them keep their thread. New notices are rendered only as `[SciTeX-<agent>]`.
 
 Exactly one `Re: ` followed by a valid notice subject is accepted. The
 subject's KIND then belongs to the thread's first notice, so the

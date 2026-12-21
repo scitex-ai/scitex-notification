@@ -87,7 +87,7 @@ def test_deliver_accepts_awaiting_kind(tmp_path, kind):
         runner=_client_result,
     )
     # Assert
-    assert result["subject"] == f"[SciTeX][w1] {kind}: wait"
+    assert result["subject"] == f"[SciTeX-w1] {kind}: wait"
 
 
 def test_build_agent_notice_rejects_empty_question():

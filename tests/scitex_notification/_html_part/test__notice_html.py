@@ -4,7 +4,7 @@ from scitex_notification import render_message_html, render_template
 from scitex_notification._templates import NOTICE_RULE
 
 META = {"agent": "worker-1", "host": "compute-01", "refs": ["card-7"]}
-SUBJECT = "[SciTeX][worker-1] DONE: key rotation"
+SUBJECT = "[SciTeX-worker-1] DONE: key rotation"
 FOOTER = f"\n{NOTICE_RULE}\nagent: worker-1 | host: compute-01 | card/PR: card-7\n"
 INSTALL = "uv pip install --python ~/venv/bin/python 'scitex-notification>=1.0'"
 

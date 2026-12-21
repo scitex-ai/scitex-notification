@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from .._notice import subject_agent
 from ._config import RoutingConfig
 
 TAG = "tag"
@@ -55,8 +56,15 @@ def _tagged(line: str, names: dict[str, str]) -> str | None:
 
 
 def named_agent(text: str, config: RoutingConfig) -> str | None:
-    """The agent a line names at its start (``[kkj]``, ``@kkj``, ``kkj:``)."""
+    """The agent a line names at its start (``[kkj]``, ``@kkj``, ``kkj:``).
+
+    A notice subject tag names its agent too: ``[SciTeX-kkj]`` and the older
+    ``[SciTeX][kkj]`` both give ``kkj``.
+    """
     names = {name.casefold(): name for name in config.names}
+    tagged = subject_agent(text or "")
+    if tagged and tagged.casefold() in names:
+        return names[tagged.casefold()]
     return _tagged(_REPLY_PREFIX.sub("", text or ""), names)
 
 

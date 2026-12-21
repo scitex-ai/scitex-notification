@@ -213,7 +213,7 @@ def test_render_message_handler_returns_subject():
     # Act
     result = asyncio.run(render_message_handler(data))
     # Assert
-    assert result["subject"] == "[SciTeX][a1] FYI: backup finished"
+    assert result["subject"] == "[SciTeX-a1] FYI: backup finished"
 
 
 def test_render_message_handler_reports_violations():

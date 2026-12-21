@@ -21,7 +21,7 @@ from scitex_notification._templates import NOTICE_RULE
 
 ROOT = "<root.1@scitex.ai>"
 PARENT = "<reply.2@gmail.com>"
-SUBJECT = "[SciTeX][worker-1] DONE: nightly progress"
+SUBJECT = "[SciTeX-worker-1] DONE: nightly progress"
 BODY = f"""\
 ■ DONE
   - step 3 finished https://example.org/run/43
