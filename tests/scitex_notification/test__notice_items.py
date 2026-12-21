@@ -6,7 +6,7 @@ from scitex_notification import MessageFormatError, render_template, validate_me
 from scitex_notification._templates import NOTICE_MAX_LINES, NOTICE_RULE
 
 META = {"agent": "worker-1", "host": "compute-01", "refs": ["card-7"]}
-SUBJECT = "[SciTeX][worker-1] DONE: key rotation"
+SUBJECT = "[SciTeX-worker-1] DONE: key rotation"
 FOOTER = f"\n{NOTICE_RULE}\nagent: worker-1 | host: compute-01 | card/PR: card-7\n"
 
 

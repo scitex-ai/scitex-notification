@@ -19,7 +19,7 @@ structure (:func:`render_message_html`).
 
 Built-in template ``notice`` — a short notice a person can act on at a glance::
 
-    Subject: [SciTeX][<agent>] <KIND>: <title>      KIND: one of NOTICE_KINDS
+    Subject: [SciTeX-<agent>] <KIND>: <title>      KIND: one of NOTICE_KINDS
 
     ■ NEEDS YOU
     1. <question, one line>

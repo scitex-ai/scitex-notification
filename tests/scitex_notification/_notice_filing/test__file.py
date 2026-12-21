@@ -503,7 +503,7 @@ KEEPER_HEADERS = {
 def _keeper_mail(headers: str) -> bytes:
     return (
         headers.format(sender=SENDER, owner=OWNER)
-        + "Subject: [SciTeX][kkj] DONE: one-time code inside\r\n"
+        + "Subject: [SciTeX-kkj] DONE: one-time code inside\r\n"
         "Message-ID: <keeper-7@example.org>\r\n"
         "Date: Sun, 06 Dec 2026 09:00:00 +0000\r\n\r\nbody 7\r\n"
     ).encode()

@@ -459,7 +459,7 @@ def test_cli_rescue_json_lists_our_notice(env):
     result = _invoke(variables, "rescue", "--json")
     # Assert
     assert [m["subject"] for m in json.loads(result.output)["folders"][0]["ours"]] == [
-        "[SciTeX][kkj] DONE: item 31"
+        "[SciTeX-kkj] DONE: item 31"
     ]
 
 

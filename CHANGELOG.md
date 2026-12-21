@@ -29,6 +29,18 @@ versions follow [Semantic Versioning](https://semver.org/).
   spaced apart, the headline of an item with sub-items is bold, and its
   sub-items are indented in a smaller font under a thin left rule.
 
+## [0.9.18]
+
+### Changed
+- Notice subjects are rendered as `[SciTeX-<agent>] <KIND>: <title>` (was
+  `[SciTeX][<agent>] <KIND>: <title>`; operator's order, 2026-12-21). The
+  old form is still accepted wherever a subject is parsed: `validate_message`
+  (normal and `reply=True`, agent check included) and `reply_subject`, so
+  replies to old threads keep validating and threading. The agent name rule
+  is unchanged and may contain `-`: `[SciTeX-cc-affairs]` names `cc-affairs`.
+- Inbox routing reads a notice subject tag (either form) as naming its
+  agent, so `Re: [SciTeX-kkj] ...` routes to `kkj` by tag.
+
 ## [0.9.17]
 
 ### Changed

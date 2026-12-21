@@ -50,7 +50,13 @@ NOTICE_MAX_LINE_CHARS = 200
 
 _HEADERS = tuple(f"{NOTICE_SECTION_MARK} {name}" for name in NOTICE_SECTIONS)
 _NAME = r"[A-Za-z0-9._@:-]{1,128}"
-_SUBJECT = re.compile(rf"^\[SciTeX\]\[({_NAME})\] ([A-Z-]+): (\S.*)$")
+#: The agent tag that opens a notice subject. Rendered as ``[SciTeX-<agent>]``
+#: (operator's order, 2026-12-21); the older ``[SciTeX][<agent>]`` is still
+#: accepted wherever a subject is parsed, so replies to old threads validate.
+#: Group 1 is the agent of the new form, group 2 of the old form. ``_NAME``
+#: has no ``]``, so ``[SciTeX-cc-affairs]`` names agent ``cc-affairs``.
+NOTICE_SUBJECT_TAG = re.compile(rf"\[SciTeX(?:-({_NAME})|\]\[({_NAME}))\]")
+_SUBJECT = re.compile(rf"^{NOTICE_SUBJECT_TAG.pattern} ([A-Z-]+): (\S.*)$")
 _REPLY_PREFIX = "Re: "  # the one prefix a reply subject carries (reply=True)
 _FOOTER = re.compile(rf"^agent: ({_NAME}) \| host: (\S+) \| card/PR: (\S.*)$")
 # A hand-typed rule may use '─' or '-'; 10 to 80 of the same character.
@@ -69,6 +75,22 @@ _SECRET = re.compile(
     r"|\b(?:password|passwd|secret|api[_-]?key|token)\s*[:=]\s*\S+)",
     re.I,
 )
+
+
+def notice_subject(agent: str, kind: str, title: str) -> str:
+    """The subject line of a notice: ``[SciTeX-<agent>] <KIND>: <title>``."""
+    return f"[SciTeX-{agent}] {kind}: {title}"
+
+
+def subject_agent(subject: str) -> Optional[str]:
+    """The agent a notice subject names, either form; ``None`` if it names none.
+
+    Leading reply/forward prefixes (``Re: ``, ``返信: ``) are ignored.
+    """
+    from ._backends._reply_threading import strip_reply_prefix
+
+    match = NOTICE_SUBJECT_TAG.match(strip_reply_prefix(subject))
+    return (match.group(1) or match.group(2)) if match else None
 
 
 def _render_notice(data: Mapping[str, Any]) -> tuple[str, str]:
@@ -130,7 +152,7 @@ def _render_notice(data: Mapping[str, Any]) -> tuple[str, str]:
     if problems:
         raise MessageFormatError("notice", problems)
     body = "\n\n".join("\n".join(block) for block in blocks) + "\n"
-    return f"[SciTeX][{agent}] {kind}: {title}", body
+    return notice_subject(agent, kind, title), body
 
 
 @dataclass
@@ -159,7 +181,7 @@ def _check_subject(subject: str, agent: Optional[str], notice: _Notice, problems
             _REPLY_PREFIX * 2
         ):
             problems.append(
-                "a reply subject must be 'Re: [SciTeX][<agent>] <KIND>: <one line>' "
+                "a reply subject must be 'Re: [SciTeX-<agent>] <KIND>: <one line>' "
                 "(exactly one 'Re: ', then the thread's original subject)"
             )
             return
@@ -167,10 +189,11 @@ def _check_subject(subject: str, agent: Optional[str], notice: _Notice, problems
     match = _SUBJECT.match(subject) if "\n" not in subject else None
     if not match:
         problems.append(
-            "subject must be '[SciTeX][<agent>] <KIND>: <one line>' on one line"
+            "subject must be '[SciTeX-<agent>] <KIND>: <one line>' on one line"
         )
         return
-    notice.subject_agent, notice.kind = match.group(1), match.group(2)
+    notice.subject_agent = match.group(1) or match.group(2)
+    notice.kind = match.group(3)
     if notice.kind not in NOTICE_KINDS:
         problems.append(
             f"subject KIND {notice.kind!r} must be one of {', '.join(NOTICE_KINDS)}"

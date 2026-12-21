@@ -28,7 +28,7 @@ ENV = {
     P + "PASSWORD": "local-test-only",
 }
 
-NOTICE_SUBJECT = "[SciTeX][alarm] FYI: disk 91% on /data"
+NOTICE_SUBJECT = "[SciTeX-alarm] FYI: disk 91% on /data"
 NOTICE_BODY = (
     f"■ DONE\n  - alarm raised\n\n{NOTICE_RULE}\nagent: alarm | host: h1 | card/PR: -\n"
 )

@@ -18,7 +18,7 @@ Three independent pieces that compose in `send_with_profile`:
 ## The `notice` template
 
 ```text
-Subject: [SciTeX][<agent>] <KIND>: <one line>          KIND: below
+Subject: [SciTeX-<agent>] <KIND>: <one line>          KIND: below
 
 ■ NEEDS YOU
 1. <question, one line>
@@ -44,7 +44,7 @@ KINDs (`NOTICE_KINDS`, most urgent first): `NEEDS-YOU` a decision (numbered ques
 
 Rules the validator enforces (all violations are reported at once, as `MessageFormatError.violations`):
 
-- subject is `[SciTeX][<agent>] <KIND>: <title>` on one line, KIND from the list;
+- subject is `[SciTeX-<agent>] <KIND>: <title>` on one line, KIND from the list;
 - the first body line is a section header; headers are exactly `■ NEEDS YOU`, `■ DONE`, `■ RUNNING (no action needed)` (`NOTICE_SECTION_MARK` + a name from `NOTICE_SECTIONS`), in that order, each at most once; empty sections are omitted;
 - blank lines: exactly one before every section header but the first, before every question but the first in its section, and before the footer rule; none anywhere else (not after a header, not inside a question, not between bullets);
 - NEEDS YOU holds numbered questions (1, 2, ...). Each is a block: the question line, then one option per line indented three spaces (`   A) ...`, `   B) ...`, at least two, letters in order), then `   -> recommend: X` (X one of its options), then `   reply: "N X"` (N its number, X its recommendation); a NEEDS-YOU subject needs at least one; a NEEDS YOU section needs a NEEDS-YOU subject;

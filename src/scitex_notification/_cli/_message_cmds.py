@@ -100,7 +100,7 @@ def validate_message_cmd(template, subject, body_file, agent):
 
     \b
     Example:
-      $ scitex-notification validate-message -s "[SciTeX][w1] DONE: x" -f body.txt
+      $ scitex-notification validate-message -s "[SciTeX-w1] DONE: x" -f body.txt
     """
     from scitex_notification import validate_message
 

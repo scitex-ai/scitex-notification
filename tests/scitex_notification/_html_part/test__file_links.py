@@ -16,7 +16,7 @@ from scitex_notification import (
 from scitex_notification._html_part import _linkify, local_link_scheme
 from scitex_notification._templates import NOTICE_RULE
 
-SUBJECT = "[SciTeX][worker-1] DONE: report ready"
+SUBJECT = "[SciTeX-worker-1] DONE: report ready"
 FOOTER = f"\n{NOTICE_RULE}\nagent: worker-1 | host: h | card/PR: -\n"
 
 
@@ -390,7 +390,7 @@ def test_html_alternative_links_a_path_in_a_question_and_its_option():
     )
     # Act
     hrefs = _hrefs(
-        render_message_html("notice", "[SciTeX][worker-1] NEEDS-YOU: publish", body)
+        render_message_html("notice", "[SciTeX-worker-1] NEEDS-YOU: publish", body)
     )
     # Assert
     assert hrefs == ["file:///C:/out/%E5%A0%B1%E5%91%8A.pdf", "file:///C:/out%20dir/"]

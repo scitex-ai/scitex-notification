@@ -25,6 +25,22 @@ def test_a_tag_at_the_start_of_the_subject_names_the_agent(config, subject):
     assert (route.agent, route.how) == ("kkj", "tag")
 
 
+@pytest.mark.parametrize(
+    "subject, agent",
+    [
+        ("Re: [SciTeX-kkj] DONE: x", "kkj"),
+        ("Re: [SciTeX][kkj] DONE: x", "kkj"),
+        ("[SciTeX-paper-scitex-clew] FYI: y", "paper-scitex-clew"),
+    ],
+)
+def test_a_notice_subject_tag_names_its_agent(config, subject, agent):
+    # Arrange
+    # Act
+    route = route_mail(subject, "", config)
+    # Assert
+    assert (route.agent, route.how) == (agent, "tag")
+
+
 def test_a_tag_on_the_first_body_line_names_the_agent(config):
     # Arrange
     # Act

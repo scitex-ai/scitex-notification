@@ -31,7 +31,7 @@ def test_render_message_prints_subject_and_body(tmp_path):
     # Act
     result = _run(["render-message", str(tmp_path / "n.json")])
     # Assert
-    assert json.loads(result.output)["subject"] == "[SciTeX][worker-1] DONE: release 1.2.3"
+    assert json.loads(result.output)["subject"] == "[SciTeX-worker-1] DONE: release 1.2.3"
 
 
 def test_validate_message_exits_2_and_lists_violations(tmp_path):

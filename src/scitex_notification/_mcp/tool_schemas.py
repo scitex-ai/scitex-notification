@@ -312,7 +312,7 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
             description=(
                 "Check an already-written email subject and body against a "
                 "message template (default `notice`: subject "
-                "`[SciTeX][<agent>] <KIND>: <title>`; section headers `■ NEEDS "
+                "`[SciTeX-<agent>] <KIND>: <title>`; section headers `■ NEEDS "
                 "YOU` / `■ DONE` / `■ RUNNING (no action needed)` in order, one "
                 "blank line between sections and questions; numbered questions "
                 "with one indented option per line, `   -> recommend: X` and "

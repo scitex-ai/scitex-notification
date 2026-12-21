@@ -75,7 +75,7 @@ def notice(
 ) -> bytes:
     """A delivered agent notice as it sits in the owner's INBOX."""
     name = f"SciTeX Agent ({agent})" if agent else "SciTeX Agent"
-    subject = subject or f"[SciTeX][{agent}] DONE: item {uid}"
+    subject = subject or f"[SciTeX-{agent}] DONE: item {uid}"
     return (
         f'From: "{name}" <{sender}>\r\nTo: {to}\r\n{extra}'
         f"Subject: {subject}\r\n"

@@ -172,7 +172,7 @@ def test_our_notices_are_listed_with_date_from_and_subject(imap_server, tmp_path
         "uid": 1,
         "date": "2026-12-06T09:00:00+00:00",
         "from": f'"SciTeX Agent (kkj)" <{SENDER}>',
-        "subject": "[SciTeX][kkj] DONE: item 21",
+        "subject": "[SciTeX-kkj] DONE: item 21",
         "unread": True,
         "ours": True,
         "auth": "spf=pass dkim=pass dmarc=pass",

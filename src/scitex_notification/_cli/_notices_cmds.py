@@ -115,7 +115,7 @@ def show_config_cmd(agent, subject, as_json):
     \b
     Examples:
       scitex-notification notices show-config --json
-      scitex-notification notices show-config --agent kkj --subject '[SciTeX][kkj] DONE: x'
+      scitex-notification notices show-config --agent kkj --subject '[SciTeX-kkj] DONE: x'
     """
     from .._notice_filing import resolve_folder
 

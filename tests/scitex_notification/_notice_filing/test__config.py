@@ -140,7 +140,7 @@ def test_exact_agent_name_selects_its_folder(knob):
     # Arrange
     config = load(knob)
     # Act
-    folder = resolve_folder(config, "kkj", "[SciTeX][kkj] DONE: x")
+    folder = resolve_folder(config, "kkj", "[SciTeX-kkj] DONE: x")
     # Assert
     assert folder == "kkj"
 
@@ -167,7 +167,7 @@ def test_a_subject_rule_overrides_the_agent_folder(knob):
     # Arrange
     config = load(knob)
     # Act
-    folder = resolve_folder(config, "kkj", "[SciTeX][kkj] FYI: Security review")
+    folder = resolve_folder(config, "kkj", "[SciTeX-kkj] FYI: Security review")
     # Assert
     assert folder == "scitex ecosystem"
 
@@ -176,7 +176,7 @@ def test_a_rule_needs_both_its_agent_and_its_subject(knob):
     # Arrange
     config = load(knob)
     # Act
-    folder = resolve_folder(config, "affairs", "[SciTeX][affairs] DONE: 官公需 見積")
+    folder = resolve_folder(config, "affairs", "[SciTeX-affairs] DONE: 官公需 見積")
     # Assert
     assert folder == "kkj"
 
@@ -185,7 +185,7 @@ def test_a_rule_for_another_agent_does_not_apply(knob):
     # Arrange
     config = load(knob)
     # Act
-    folder = resolve_folder(config, "hub-07", "[SciTeX][hub-07] DONE: KKJ")
+    folder = resolve_folder(config, "hub-07", "[SciTeX-hub-07] DONE: KKJ")
     # Assert
     assert folder == "scitex ecosystem"
 
@@ -258,7 +258,7 @@ def test_rule_matches_on_subject_alone():
     # Arrange
     rule = FilingRule(folder="kkj", subject="入札")
     # Act
-    matched = rule.matches("any-agent", "[SciTeX][x] FYI: 入札公告")
+    matched = rule.matches("any-agent", "[SciTeX-x] FYI: 入札公告")
     # Assert
     assert matched is True
 
