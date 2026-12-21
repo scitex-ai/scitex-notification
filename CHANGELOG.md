@@ -8,6 +8,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Reply body of received mail in the package:
+  `scitex_notification._inbound.extract_reply_body` (with `plain_text`,
+  `strip_quoted`, `limit_body`, `load_inbox_config`, `InboxConfig`), moved
+  from the private email-notify skill script with the same quote and
+  attribution stripping. The body is never shortened by default; the optional
+  limit `notification.inbox.max_body_chars` (default `null`) lives in
+  config.yaml, and a cut always ends with a notice naming the key and the
+  original length.
 - Documents in both directions through one interface, by `pdf` (email
   attachment or drop folder, no contract) or `fax` (email-to-FAX gateway
   `<number>@<domain>`, or a provider API through an adapter; Sinch Fax API v3

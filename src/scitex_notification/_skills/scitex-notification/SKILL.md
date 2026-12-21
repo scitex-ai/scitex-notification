@@ -47,6 +47,7 @@ Multi-backend alerting with automatic fallback. One `alert()` covers local and r
 * [22_inbox-routing](22_inbox-routing.md) — one owner per untagged mail
 * [23_drafts-trash-set-cc](23_drafts-trash-set-cc.md) — drafts to Trash; set a draft's Cc
 * [24_documents-pdf-fax](24_documents-pdf-fax.md) — send/receive PDF or FAX, one interface
+* [25_inbox-reply-body](25_inbox-reply-body.md) — reply text, uncut
 
 ### Environment
 * [20_env-vars](20_env-vars.md) — `SCITEX_NOTIFICATION_*` env vars
