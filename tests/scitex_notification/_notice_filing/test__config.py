@@ -263,4 +263,39 @@ def test_rule_matches_on_subject_alone():
     assert matched is True
 
 
+# Both notice subject forms: ``[SciTeX-<agent>]`` and the older ``[SciTeX][<agent>]``.
+
+SUBJECT_FORMS = {
+    "new": "[SciTeX-{agent}] DONE: x",
+    "old": "[SciTeX][{agent}] DONE: x",
+    "reply-new": "Re: [SciTeX-{agent}] DONE: x",
+    "reply-old": "Re: [SciTeX][{agent}] DONE: x",
+}
+
+#: The rule form skill 21 recommends: one pattern for both subject tags.
+BOTH_FORMS_RULE = FilingRule(folder="kkj", subject=r"^(?:Re: )?\[SciTeX(?:-|\]\[)kkj\]")
+
+
+@pytest.mark.parametrize("form", list(SUBJECT_FORMS))
+def test_a_both_forms_subject_rule_matches_every_form(form):
+    # Arrange
+    config = FilingConfig(
+        enabled=True, default_folder="scitex ecosystem", rules=(BOTH_FORMS_RULE,)
+    )
+    # Act
+    folder = resolve_folder(config, "", SUBJECT_FORMS[form].format(agent="kkj"))
+    # Assert
+    assert folder == "kkj"
+
+
+@pytest.mark.parametrize("form", list(SUBJECT_FORMS))
+def test_agent_folder_does_not_depend_on_the_subject_form(form):
+    # Arrange
+    config = FilingConfig(enabled=True, agents={"kkj": "kkj"})
+    # Act
+    folder = resolve_folder(config, "kkj", SUBJECT_FORMS[form].format(agent="kkj"))
+    # Assert
+    assert folder == "kkj"
+
+
 # EOF
