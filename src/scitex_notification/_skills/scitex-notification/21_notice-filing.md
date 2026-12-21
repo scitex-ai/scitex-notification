@@ -44,6 +44,8 @@ notification:
 - The agent is read from the From display name `SciTeX Agent (<agent>)`.
 - `rules[].agent` is a glob, `rules[].subject` a regular expression searched
   in the subject; a rule with both needs both.
+- A rule on the agent tag should match both subject forms, the new
+  `[SciTeX-kkj]` and the older `[SciTeX][kkj]`: `'^(?:Re: )?\[SciTeX(?:-|\]\[)kkj\]'`.
 
 ```bash
 scitex-notification notices show-config --json

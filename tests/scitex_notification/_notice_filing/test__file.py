@@ -578,4 +578,51 @@ def test_only_header_fields_are_ever_fetched(imap_server, tmp_path):
     )
 
 
+# Both notice subject forms: ``[SciTeX-<agent>]`` and the older ``[SciTeX][<agent>]``.
+
+SUBJECT_FORMS = {
+    "new": "[SciTeX-{agent}] DONE: x",
+    "old": "[SciTeX][{agent}] DONE: x",
+    "reply-new": "Re: [SciTeX-{agent}] DONE: x",
+    "reply-old": "Re: [SciTeX][{agent}] DONE: x",
+}
+
+
+def _inbox_with(state, subjects):
+    state.capabilities = ("IMAP4rev1", "MOVE", "UIDPLUS", "SPECIAL-USE")
+    state.folders = {
+        "INBOX": [],
+        PARENT: [],
+        f"{PARENT}/kkj": [],
+        f"{PARENT}/affairs": [],
+        f"{PARENT}/scitex ecosystem": [],
+    }
+    for uid, (agent, subject) in enumerate(subjects, start=1):
+        raw = notice(uid, agent, subject=subject.format(agent=agent))
+        state.add("INBOX", Message(uid, set(), raw, ARRIVED))
+
+
+@pytest.mark.parametrize("form", list(SUBJECT_FORMS))
+def test_a_notice_in_either_subject_form_is_filed_by_its_agent(
+    imap_server, tmp_path, form
+):
+    # Arrange
+    state = imap_server[2]
+    _inbox_with(state, [("kkj", SUBJECT_FORMS[form]), ("affairs", SUBJECT_FORMS[form])])
+    # Act
+    run(imap_server, tmp_path, apply=True)
+    # Assert
+    assert [len(state.folders[f"{PARENT}/{n}"]) for n in ("kkj", "affairs")] == [1, 1]
+
+
+def test_old_and_new_form_notices_of_one_agent_share_a_folder(imap_server, tmp_path):
+    # Arrange
+    state = imap_server[2]
+    _inbox_with(state, [("kkj", SUBJECT_FORMS["new"]), ("kkj", SUBJECT_FORMS["old"])])
+    # Act
+    run(imap_server, tmp_path, apply=True)
+    # Assert
+    assert (len(state.folders["INBOX"]), len(state.folders[f"{PARENT}/kkj"])) == (0, 2)
+
+
 # EOF
