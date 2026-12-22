@@ -94,15 +94,38 @@ def test_extension_must_match_the_content(name, data):
         call()
 
 
-@pytest.mark.parametrize("name", ["run.sh", "page.html", "image.svg", "noext"])
-def test_unsupported_extensions_are_rejected(name):
+@pytest.mark.parametrize(
+    "name, content_type",
+    [
+        (
+            "質問票_別紙様式9.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ),
+        ("data.zip", "application/zip"),
+        ("notes.unknownext", "application/octet-stream"),
+    ],
+)
+def test_other_file_types_are_attached_with_their_extension(name, content_type):
     # Arrange
-    call = lambda: make_attachment(name, PNG)  # noqa: E731
+    data = b"PK\x03\x04 office or zip bytes"
     # Act
-    expected = "is not one of"
+    attachment = make_attachment(name, data)
     # Assert
-    with pytest.raises(AttachmentError, match=expected):
-        call()
+    assert (attachment.filename, attachment.content_type, attachment.inline) == (
+        name,
+        content_type,
+        False,
+    )
+
+
+@pytest.mark.parametrize("name", ["page.html", "image.svg", "noext"])
+def test_other_types_are_never_shown_inline(name):
+    # Arrange
+    data = PNG
+    # Act
+    attachment = make_attachment(name, data)
+    # Assert
+    assert attachment.inline is False
 
 
 def test_empty_file_is_rejected():
