@@ -7,11 +7,12 @@ An :class:`Attachment` is built only through :func:`make_attachment` (bytes
 in memory) or :func:`load_attachment` (a regular file). Both enforce the same
 rules, so a message can never carry an unchecked file:
 
-* the type is sniffed from the bytes and must match the file extension
-  (PNG, JPEG, WebP, PDF; nothing else is accepted);
+* any file type may be attached; for PNG, JPEG, WebP and PDF the type is
+  sniffed from the bytes and must match the file extension (images are shown
+  inline, everything else is attached with a type guessed from its extension);
 * each file is at most :data:`MAX_ATTACHMENT_BYTES` (10 MiB) and not empty;
 * the filename is sanitised to a basename of letters/digits of any script
-  and ``._-`` with the canonical extension of the sniffed type (non-ASCII
+  and ``._-`` keeping its (lower-cased) extension (non-ASCII
   names travel RFC 2231-encoded in the MIME headers).
 
 :func:`check_attachments` adds the per-message limits (at most
@@ -22,6 +23,7 @@ and makes the names unique; ``send_email(attachments=...)`` always calls it.
 from __future__ import annotations
 
 import html as _html
+import mimetypes
 import os
 import re
 import stat
@@ -52,6 +54,8 @@ _CANONICAL_EXTENSION = {
     "application/pdf": ".pdf",
 }
 INLINE_TYPES = frozenset({"image/png", "image/jpeg", "image/webp"})
+_GENERIC_TYPE = "application/octet-stream"
+_EXTENSION_RE = re.compile(r"\.[a-z0-9]{1,10}")
 
 
 class AttachmentError(ValueError):
@@ -95,7 +99,15 @@ def sniff_type(data: bytes) -> Optional[str]:
     return None
 
 
-def sanitize_filename(name: str, content_type: str) -> str:
+def guess_type(extension: str) -> str:
+    """MIME type for an extension outside the sniffed set (never inline)."""
+    guessed = mimetypes.types_map.get(extension) or mimetypes.guess_type("x" + extension)[0]
+    if not guessed or guessed in INLINE_TYPES or guessed == "application/pdf":
+        return _GENERIC_TYPE
+    return guessed
+
+
+def sanitize_filename(name: str, content_type: str, extension: str = "") -> str:
     """Safe basename of letters, digits and ``._-`` with the canonical extension.
 
     Letters and digits of any script are kept (``研究資金.pdf`` stays readable;
@@ -113,7 +125,10 @@ def sanitize_filename(name: str, content_type: str) -> str:
         c if c in "._-" or unicodedata.category(c)[0] in "LN" else "_" for c in stem
     )
     stem = re.sub(r"_{2,}", "_", stem).strip("._-")[:_NAME_STEM_MAX].strip("._-")
-    return (stem or "attachment") + _CANONICAL_EXTENSION[content_type]
+    suffix = _CANONICAL_EXTENSION.get(content_type) or (
+        extension if _EXTENSION_RE.fullmatch(extension) else ""
+    )
+    return (stem or "attachment") + suffix
 
 
 _CONTENT_ID = re.compile(r"[A-Za-z0-9._%+-]{1,128}@[A-Za-z0-9.-]{1,128}")
@@ -148,10 +163,9 @@ def make_attachment(
             f"{label}: {len(data)} bytes exceeds the {MAX_ATTACHMENT_BYTES} byte limit"
         )
     if declared is None:
-        violations.append(
-            f"{label}: extension {extension or '(none)'!r} is not one of "
-            f"{', '.join(sorted(_EXTENSIONS))}"
-        )
+        # Any other type is attached as-is (Excel, Word, zip, …); it is never
+        # shown inline, so its bytes cannot pose as an image or PDF.
+        content_type = guess_type(extension)
     elif data and sniffed != declared:
         violations.append(
             f"{label}: content is {sniffed or 'not a supported type'}, "
@@ -161,8 +175,13 @@ def make_attachment(
         violations.append(f"{label}: content_id must look like local@domain")
     if violations:
         raise AttachmentError(violations)
+    if declared is not None:
+        content_type = sniffed
     return Attachment(
-        sanitize_filename(label, sniffed), sniffed, data, content_id or _content_id()
+        sanitize_filename(label, content_type, extension),
+        content_type,
+        data,
+        content_id or _content_id(),
     )
 
 
