@@ -99,9 +99,25 @@ def sniff_type(data: bytes) -> Optional[str]:
     return None
 
 
+#: Office files. ``mimetypes`` knows them only where the system has a list of its
+#: own (``/etc/mime.types``); without one a sheet arrived as an unknown file.
+OFFICE_TYPES = {
+    ".doc": "application/msword",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".odp": "application/vnd.oasis.opendocument.presentation",
+    ".ods": "application/vnd.oasis.opendocument.spreadsheet",
+    ".odt": "application/vnd.oasis.opendocument.text",
+    ".ppt": "application/vnd.ms-powerpoint",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".xls": "application/vnd.ms-excel",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+}
+
+
 def guess_type(extension: str) -> str:
     """MIME type for an extension outside the sniffed set (never inline)."""
-    guessed = mimetypes.types_map.get(extension) or mimetypes.guess_type("x" + extension)[0]
+    extension = extension.lower()
+    guessed = OFFICE_TYPES.get(extension) or mimetypes.guess_type("x" + extension)[0]
     if not guessed or guessed in INLINE_TYPES or guessed == "application/pdf":
         return _GENERIC_TYPE
     return guessed

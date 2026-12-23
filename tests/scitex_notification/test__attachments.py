@@ -9,6 +9,7 @@ import email.policy
 import json
 import os
 import subprocess
+import sys
 
 import pytest
 
@@ -116,6 +117,23 @@ def test_other_file_types_are_attached_with_their_extension(name, content_type):
         content_type,
         False,
     )
+
+
+_WITHOUT_A_SYSTEM_LIST = """
+import mimetypes
+mimetypes.init(files=[])
+from scitex_notification._attachments import OFFICE_TYPES, guess_type
+print(sum(guess_type(e) == t for e, t in OFFICE_TYPES.items()), len(OFFICE_TYPES))
+"""
+
+
+def test_office_files_are_known_where_the_system_has_no_list():
+    # Arrange
+    command = [sys.executable, "-c", _WITHOUT_A_SYSTEM_LIST]
+    # Act
+    known, all_of_them = subprocess.check_output(command, text=True).split()
+    # Assert
+    assert known == all_of_them
 
 
 @pytest.mark.parametrize("name", ["page.html", "image.svg", "noext"])

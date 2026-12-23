@@ -38,6 +38,8 @@ from typing import Callable, Optional, Union
 import click
 import scitex_logging as slogging
 
+from ._attachments import OFFICE_TYPES
+
 log = slogging.getLogger(__name__)
 
 ansi_escape = re.compile(r"\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])")
@@ -222,9 +224,11 @@ def send_gmail(
                         cleaned_content = ansi_escape.sub("", content)
                         part = _MIMEText(cleaned_content, "plain")
                 else:
-                    mime_type, _ = mimetypes.guess_type(path)
-                    if mime_type is None:
-                        mime_type = "text/plain"
+                    mime_type = (
+                        OFFICE_TYPES.get(ext.lower())
+                        or mimetypes.guess_type(path)[0]
+                        or "text/plain"
+                    )
                     main_type, sub_type = mime_type.split("/", 1)
                     with open(path, "rb") as file:
                         part = _MIMEBase(main_type, sub_type)

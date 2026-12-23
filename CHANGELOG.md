@@ -7,7 +7,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.9.19] - 2026-12-24
+## [0.9.20] - 2026-12-24
+
+The first published version since 0.9.14.
+
+### Fixed
+- Word, Excel, PowerPoint and OpenDocument attachments keep their file type on a
+  machine without a list of its own; they were sent as unknown files there.
+
+## [0.9.19] - 2026-12-24 [not published]
 
 ### Added
 - `send_email(header_from=...)`: show a `+tag` variant of the sending mailbox in
