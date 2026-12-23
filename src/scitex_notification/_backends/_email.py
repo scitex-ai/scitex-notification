@@ -36,6 +36,19 @@ def _getenv_email(*names: str) -> Optional[str]:
 _MESSAGE_ID = re.compile(r"^<[^<>\s@]+@[^<>\s@]+>$")
 
 
+_HEADER_FROM = re.compile(r"([A-Za-z0-9._-]+)\+[A-Za-z0-9._-]+@([A-Za-z0-9.-]+)")
+
+
+def _check_header_from(header_from: str, from_addr: str) -> None:
+    """``header_from`` may only be a ``+tag`` variant of the sending mailbox."""
+    match = _HEADER_FROM.fullmatch(header_from)
+    if not match or f"{match[1]}@{match[2]}".lower() != from_addr.lower():
+        raise ValueError(
+            "header_from must be a '+tag' variant of from_addr, "
+            "e.g. agent+worker-1@example.org for agent@example.org"
+        )
+
+
 def _build_message(
     to: str,
     subject: str,
@@ -47,6 +60,7 @@ def _build_message(
     attachments: Optional[Sequence] = None,
     in_reply_to: Optional[str] = None,
     references: Optional[Union[str, Sequence[str]]] = None,
+    header_from: Optional[str] = None,
 ):
     """Build the plain-text message, optionally with a caller-chosen Message-ID.
 
@@ -78,6 +92,8 @@ def _build_message(
     if message_id is not None and not _MESSAGE_ID.match(message_id):
         raise ValueError("message_id must look like <local@domain>")
     threading = reply_headers(in_reply_to, references)
+    if header_from is not None:
+        _check_header_from(header_from, from_addr)
     if from_name is not None and any(c in from_name for c in "\r\n"):
         raise ValueError("from_name must be a single line (no CR/LF)")
     if html_body is not None and not html_body.strip():
@@ -120,7 +136,10 @@ def _build_message(
             mixed.attach(_file_part(attachment))
         msg = mixed
     msg["Subject"] = subject
-    msg["From"] = formataddr((from_name, from_addr)) if from_name else from_addr
+    shown = header_from or from_addr
+    msg["From"] = formataddr((from_name, shown)) if from_name else shown
+    if header_from is not None:
+        msg["Reply-To"] = from_addr
     msg["To"] = to
     if message_id is not None:
         msg["Message-ID"] = message_id
@@ -176,6 +195,7 @@ def _send_email(
     attachments: Optional[Sequence] = None,
     in_reply_to: Optional[str] = None,
     references: Optional[Union[str, Sequence[str]]] = None,
+    header_from: Optional[str] = None,
 ) -> None:
     """Send an email via SMTP using stdlib only.
 
@@ -298,6 +318,7 @@ def _send_email(
         attachments,
         in_reply_to=in_reply_to,
         references=references,
+        header_from=header_from,
     )
     _deliver(
         msg,
@@ -352,6 +373,7 @@ def send_email(
     attachments: Optional[Sequence] = None,
     in_reply_to: Optional[str] = None,
     references: Optional[Union[str, Sequence[str]]] = None,
+    header_from: Optional[str] = None,
 ) -> None:
     """Send a plain-text email synchronously with explicit credentials.
 
@@ -370,6 +392,11 @@ def send_email(
     keep in the same conversation; use :func:`reply_subject` for the subject.
     Pass ``from_name`` to show a display name (``"Name" <from_addr>``) in the
     ``From`` header; the SMTP login and envelope sender stay ``from_addr``.
+    Pass ``header_from`` (a ``+tag`` variant of ``from_addr``, for example
+    ``agent+worker-1@example.org``) to show that address in ``From``. Mail apps
+    that replace the display name with their address-book name, such as
+    Thunderbird, then still tell several senders of one mailbox apart. Login and
+    envelope sender stay ``from_addr``, and ``Reply-To`` brings replies there.
     STARTTLS verifies the server certificate (``ssl.create_default_context()``
     unless ``ssl_context`` is given). Pass ``html_body`` to add an HTML
     alternative of the same content (``multipart/alternative``, plain first);
@@ -395,6 +422,7 @@ def send_email(
         attachments=attachments,
         in_reply_to=in_reply_to,
         references=references,
+        header_from=header_from,
     )
 
 
