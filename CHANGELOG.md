@@ -8,6 +8,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `send_email(header_from=...)`: show a `+tag` variant of the sending mailbox in
+  `From` (login and envelope sender unchanged, `Reply-To` is the mailbox), so mail
+  apps that show their address-book name still tell several senders apart.
 - Reply body of received mail in the package:
   `scitex_notification._inbound.extract_reply_body` (with `plain_text`,
   `strip_quoted`, `limit_body`, `load_inbox_config`, `InboxConfig`), moved
