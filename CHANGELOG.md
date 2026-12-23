@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.19] - 2026-12-24
+
 ### Added
 - `send_email(header_from=...)`: show a `+tag` variant of the sending mailbox in
   `From` (login and envelope sender unchanged, `Reply-To` is the mailbox), so mail
