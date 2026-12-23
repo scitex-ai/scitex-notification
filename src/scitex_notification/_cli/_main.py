@@ -14,11 +14,16 @@ import inspect
 
 import click
 
+from . import _drafts_edit_cmds  # noqa: F401  (adds trash, set-cc to drafts)
 from ._calendar_cmds import calendar_group
+from ._document_cmds import COMMANDS as _DOCUMENT_COMMANDS
+from ._drafts_cmds import COMMANDS as _DRAFTS_COMMANDS
 from ._email_cmds import COMMANDS as _EMAIL_COMMANDS
 from ._helpers import group_to_json, print_help_recursive
+from ._inbox_cmds import COMMANDS as _INBOX_COMMANDS
 from ._mcp_cmds import mcp
 from ._message_cmds import COMMANDS as _MESSAGE_COMMANDS
+from ._notices_cmds import COMMANDS as _NOTICES_COMMANDS
 from ._notify_cmds import (  # noqa: F401
     call,
     list_backends,
@@ -91,6 +96,10 @@ def cli(ctx, help_recursive, as_json):
       twilio     - Phone call (explicit only)
 
     \b
+    Documents (send/receive PDF, or FAX via gateway/provider API):
+      scitex-notification document send 03-1234-5678 a.pdf --transport fax  (dry run unless --yes)
+
+    \b
     Examples:
       scitex-notification send "Task complete!"
       scitex-notification send "Listen up" --backend audio
@@ -122,6 +131,14 @@ cli.add_command(show_config)
 for _command in _MESSAGE_COMMANDS:
     cli.add_command(_command)
 for _command in _EMAIL_COMMANDS:
+    cli.add_command(_command)
+for _command in _DRAFTS_COMMANDS:
+    cli.add_command(_command)
+for _command in _NOTICES_COMMANDS:
+    cli.add_command(_command)
+for _command in _INBOX_COMMANDS:
+    cli.add_command(_command)
+for _command in _DOCUMENT_COMMANDS:
     cli.add_command(_command)
 cli.add_command(_deprecated_redirect("sms", "send-sms"))
 cli.add_command(_deprecated_redirect("backends", "list-backends"))

@@ -128,6 +128,38 @@ def test_public_send_email_takes_from_name_as_optional_keyword():
     assert (param.kind, param.default) == (inspect.Parameter.KEYWORD_ONLY, None)
 
 
+def test_header_from_shows_the_variant_and_replies_go_to_the_mailbox():
+    # Arrange
+    args = ("ops@example.org", "S", "B", "agent@example.org")
+    # Act
+    msg = _build_message(*args, from_name="W1", header_from="agent+w1@example.org")
+    # Assert
+    assert (_parsed_from(msg), msg["Reply-To"]) == (
+        ("W1", "agent+w1@example.org"),
+        "agent@example.org",
+    )
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "agent@example.org",
+        "other+w1@example.org",
+        "agent+w1@example.com",
+        "agent+w1@example.org\r\nBcc: x@y",
+        "agent+w1@example.org\n",
+    ],
+)
+def test_header_from_is_only_a_tag_variant_of_the_sender(bad):
+    # Arrange
+    args = ("ops@example.org", "S", "B", "agent@example.org")
+    # Act
+    call = lambda: _build_message(*args, header_from=bad)  # noqa: E731
+    # Assert
+    with pytest.raises(ValueError):
+        call()
+
+
 def _reparse(msg):
     return email.message_from_bytes(msg.as_bytes(), policy=email.policy.default)
 
@@ -198,6 +230,38 @@ def test_send_email_from_name_reaches_header_but_not_login_or_envelope(smtp_serv
         "<agent@example.org>",
         "<ops@example.org>",
         ("SciTeX Agent (worker-1)", "agent@example.org"),
+    )
+
+
+def test_send_email_header_from_reaches_header_but_not_login_or_envelope(smtp_server):
+    # Arrange
+    kwargs = dict(
+        from_addr="agent@example.org",
+        password="local-test-only",
+        smtp_host="127.0.0.1",
+        smtp_port=smtp_server.port,
+        ssl_context=smtp_server.client_context,
+        from_name="SciTeX Agent (worker-1)",
+        header_from="agent+worker-1@example.org",
+    )
+    # Act
+    send_email("ops@example.org", "Subject", "Body", **kwargs)
+    smtp_server.thread.join(timeout=10)
+    record = smtp_server.record
+    header = email.message_from_bytes(record["data"], policy=email.policy.default)
+    # Assert
+    assert (
+        record["tls"],
+        record["login"],
+        record["envelope_from"],
+        record["envelope_to"],
+        email.utils.getaddresses([str(header["From"])])[0],
+    ) == (
+        True,
+        "agent@example.org",
+        "<agent@example.org>",
+        "<ops@example.org>",
+        ("SciTeX Agent (worker-1)", "agent+worker-1@example.org"),
     )
 
 

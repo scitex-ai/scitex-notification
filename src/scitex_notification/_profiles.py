@@ -31,8 +31,9 @@ import stat
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Mapping, Optional, Union
+from typing import Any, Mapping, Optional, Sequence, Union
 
+from ._attachments import check_attachments
 from ._backends._email import _send_email
 from ._rate_limit import RateLimiter
 from ._templates import validate_message
@@ -210,6 +211,7 @@ def send_with_profile(
     rate_limit_dir: Optional[Union[str, Path]] = None,
     ssl_context: Optional[ssl.SSLContext] = None,
     html_body: Optional[str] = None,
+    attachments: Optional[Sequence] = None,
 ) -> dict:
     """Send ``subject``/``body`` as ``profile`` (a name or a :class:`Profile`).
 
@@ -227,7 +229,10 @@ def send_with_profile(
     STARTTLS verifies the server certificate; ``ssl_context`` overrides the
     default context (for a private CA). ``html_body`` adds an HTML
     alternative of the same content (see
-    :func:`~scitex_notification.render_message_html`).
+    :func:`~scitex_notification.render_message_html`). ``attachments``
+    (paths or :class:`~scitex_notification.Attachment`) are checked with
+    :func:`~scitex_notification.check_attachments` before anything else is
+    sent, also on ``dry_run``; images are shown inline, PDFs attached.
     """
     resolved = get_profile(profile) if isinstance(profile, str) else profile
     if not subject or "\r" in subject or "\n" in subject:
@@ -238,6 +243,7 @@ def send_with_profile(
         validate_message(template, subject, body, **dict(template_context or {}))
     if (dedupe_key is None) != (dedupe_window_s is None):
         raise ValueError("dedupe_key and dedupe_window_s go together")
+    checked = check_attachments(attachments) if attachments else []
     result = {
         **{k: v for k, v in resolved.describe().items() if k != "has_password"},
         "subject": subject,
@@ -245,6 +251,10 @@ def send_with_profile(
         "template": template,
         "dedupe_key": dedupe_key,
         "html": html_body is not None,
+        "attachments": [
+            {"filename": a.filename, "content_type": a.content_type, "bytes": a.size}
+            for a in checked
+        ],
     }
     limiter = (
         RateLimiter(dedupe_window_s, rate_limit_dir) if dedupe_key is not None else None
@@ -264,6 +274,7 @@ def send_with_profile(
             message_id=message_id,
             ssl_context=ssl_context,
             html_body=html_body,
+            attachments=checked or None,
         )
 
     if dry_run:

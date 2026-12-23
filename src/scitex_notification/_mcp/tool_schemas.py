@@ -14,6 +14,35 @@ try:
 except ImportError:
     types = None  # type: ignore[no-redef]
 
+from .._notice import NOTICE_KINDS
+from ._document_tools import document_tool_schemas
+
+#: DONE/RUNNING items of a notice: strings, or mappings with sub-items.
+_NOTICE_ITEMS = {
+    "type": "array",
+    "description": (
+        "one-line strings, or {text, sub: [one-line strings], "
+        "ordered: bool} for an item with sub-items"
+    ),
+    "items": {
+        "anyOf": [
+            {"type": "string"},
+            {
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string"},
+                    "sub": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                    },
+                    "ordered": {"type": "boolean"},
+                },
+                "required": ["text"],
+            },
+        ]
+    },
+}
+
 __all__ = ["get_tool_schemas"]
 
 
@@ -198,8 +227,8 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
             description=(
                 "Render structured data into an email subject and body with a "
                 "message template, validated and never sent. The built-in "
-                "`notice` template takes `kind` (NEEDS-YOU / DONE / STOPPED / "
-                "FYI), `title`, `questions` [{text, options, recommend}], "
+                "`notice` template takes `kind` (NEEDS-YOU / AWAITING-OPERATOR / "
+                "STOPPED / AWAITING-CLIENT / DONE / FYI), `title`, `questions` [{text, options, recommend}], "
                 "`done` [..], `running` [..] and `meta` {agent, host, refs}. Use "
                 "when composing a short notice a person must act on quickly. "
                 "Returns `subject`/`body`, or `violations` listing every problem."
@@ -219,9 +248,11 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
                 "Compose a scitex-notification 'notice' from simple fields and "
                 "deliver it to the operator through the fixed agent email route. "
                 "Use when an agent needs to notify the operator with a short "
-                "NEEDS-YOU / DONE / FYI update. `questions` are objects with "
+                "NEEDS-YOU / AWAITING-OPERATOR / AWAITING-CLIENT / DONE / FYI "
+                "update. `questions` are objects with "
                 "text, options and recommend; dry_run defaults to true, so a "
                 "real send requires dry_run=false and an explicit event_id. "
+                "`attachments` are file paths (images inline, PDFs attached). "
                 "Returns status, subject, recipients and receipt."
             ),
             inputSchema={
@@ -234,23 +265,44 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
                             "type": "object",
                             "properties": {
                                 "text": {"type": "string"},
-                                "options": {"type": "array", "items": {"type": "string"}},
+                                "options": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                },
                                 "recommend": {"type": "string"},
                             },
                             "required": ["text"],
                         },
                     },
-                    "done": {"type": "array", "items": {"type": "string"}},
-                    "running": {"type": "array", "items": {"type": "string"}},
-                    "agent": {"type": "string", "description": "default SCITEX_CARDS_AGENT_ID"},
+                    "done": _NOTICE_ITEMS,
+                    "running": _NOTICE_ITEMS,
+                    "agent": {
+                        "type": "string",
+                        "description": "default SCITEX_CARDS_AGENT_ID",
+                    },
                     "host": {"type": "string"},
                     "refs": {"type": "array", "items": {"type": "string"}},
                     "kind": {
                         "type": "string",
-                        "enum": ["NEEDS-YOU", "DONE", "STOPPED", "FYI"],
+                        "enum": list(NOTICE_KINDS),
+                        "description": (
+                            "NEEDS-YOU: decision (questions); AWAITING-OPERATOR: "
+                            "operator action needed, no question; STOPPED; "
+                            "AWAITING-CLIENT: waiting on an external reply; "
+                            "DONE; FYI"
+                        ),
                     },
                     "event_id": {"type": "string", "description": "stable dedupe key"},
                     "dry_run": {"type": "boolean", "default": True},
+                    "attachments": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "maxItems": 8,
+                        "description": (
+                            "file paths: PNG/JPEG/WebP shown inline, PDF "
+                            "attached; at most 8, 10 MiB each, 20 MiB total"
+                        ),
+                    },
                 },
                 "required": ["title"],
             },
@@ -260,11 +312,11 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
             description=(
                 "Check an already-written email subject and body against a "
                 "message template (default `notice`: subject "
-                "`[SciTeX][<agent>] <KIND>: <title>`; section headers `■ NEEDS "
+                "`[SciTeX-<agent>] <KIND>: <title>`; section headers `■ NEEDS "
                 "YOU` / `■ DONE` / `■ RUNNING (no action needed)` in order, one "
                 "blank line between sections and questions; numbered questions "
                 "with one indented option per line, `   -> recommend: X` and "
-                "`   reply: \"N X\"`; bullets `  - `; a `─` rule then "
+                '`   reply: "N X"`; bullets `  - `; a `─` rule then '
                 "`agent: | host: | card/PR:`; at most 40 content lines). Returns "
                 "`violations` (empty when valid)."
             ),
@@ -282,7 +334,7 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
                 "required": ["subject", "body"],
             },
         ),
-    ]
+    ] + document_tool_schemas(types)
 
 
 # EOF

@@ -98,6 +98,8 @@ from scitex_notification._backends._email import EmailBackend
 b = EmailBackend(recipient="user@example.com", sender="agent@example.com")
 ```
 
+Images inline and PDFs attached: see [13_email-attachments.md](13_email-attachments.md).
+
 ## webhook
 
 Uses `urllib.request` — no extra packages.

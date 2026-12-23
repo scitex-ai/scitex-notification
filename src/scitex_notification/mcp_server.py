@@ -54,6 +54,7 @@ class NotifyServer:
 
     def setup_handlers(self):
         """Set up MCP server handlers."""
+        from ._mcp._document_tools import DOCUMENT_HANDLERS
         from ._mcp.handlers import (
             available_backends_handler,
             get_config_handler,
@@ -96,6 +97,8 @@ class NotifyServer:
                 return await validate_message_handler(**arguments)
             elif name == "notification_send_agent_update":
                 return await send_agent_update_handler(**arguments)
+            elif name in DOCUMENT_HANDLERS:
+                return await DOCUMENT_HANDLERS[name](**arguments)
             else:
                 raise ValueError(f"Unknown tool: {name}")
 

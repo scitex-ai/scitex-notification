@@ -44,10 +44,26 @@ from ._agent_notices import (  # noqa: E402
     build_agent_notice,
     deliver_agent_notice,
 )
+from ._attachments import (  # noqa: E402
+    MAX_ATTACHMENT_BYTES,
+    MAX_ATTACHMENTS,
+    MAX_TOTAL_ATTACHMENT_BYTES,
+    Attachment,
+    AttachmentError,
+    check_attachments,
+    load_attachment,
+    make_attachment,
+)
 from ._backends import NotifyLevel as _AlertLevel  # noqa: E402
 from ._backends import available_backends as _available_backends  # noqa: E402
 from ._backends import get_backend as _get_backend  # noqa: E402
 from ._backends import send_email  # noqa: E402
+from ._backends._reply_threading import (  # noqa: E402
+    reply_headers,
+    reply_subject,
+    strip_reply_prefix,
+    thread_references,
+)
 from ._calendar import (  # noqa: E402
     CalendarError,
     CalendarInputError,
@@ -56,6 +72,51 @@ from ._calendar import (  # noqa: E402
     build_milestone_event,
     list_calendars,
     load_credentials,
+)
+from ._documents import (  # noqa: E402
+    CoverSheet,
+    DocumentError,
+    FaxNumberError,
+    get_document_status,
+    list_document_jobs,
+    parse_fax_number,
+    receive_documents,
+    send_document,
+    send_fax,
+)
+from ._html_part import (  # noqa: E402
+    local_path_map,
+    map_posix_path,
+    win_path_link,
+)
+from ._html_part._path_advice import NoticeWarning, notice_warnings  # noqa: E402
+from ._imap_archiver import (  # noqa: E402
+    ArchivePlan,
+    ArchiveRefused,
+    GuardedIMAP4_SSL,
+    archive_processed,
+    check_imap_command,
+    describe_plan,
+)
+from ._imap_drafts import (  # noqa: E402
+    DRAFT_ID_HEADER,
+    Draft,
+    DraftRefused,
+    PlacedDraft,
+    build_draft,
+    connect_drafts_imap,
+    list_drafts,
+    put_draft,
+    scan_drafts,
+    set_draft_cc,
+    show_draft,
+    trash_drafts,
+)
+from ._inbound import (  # noqa: E402
+    MessageImage,
+    RemoteImageRefused,
+    extract_message_images,
+    fetch_remote_image,
 )
 from ._inbox_watch import (  # noqa: E402
     AgentInboxWatchConfig,
@@ -66,6 +127,16 @@ from ._inbox_watch import (  # noqa: E402
 from ._local_config import (  # noqa: E402
     AgentUpdateConfig,
     load_agent_update_config,
+)
+from ._notice_filing import (  # noqa: E402
+    FilingConfig,
+    FilingConfigError,
+    FilingPlan,
+    FilingRefused,
+    file_notices,
+    list_filing_folders,
+    load_filing_config,
+    resolve_folder,
 )
 from ._notify_legacy import notify, send_gmail  # noqa: E402
 from ._profiles import Profile, ProfileError, get_profile, send_with_profile  # noqa: E402
@@ -92,10 +163,53 @@ try:
 except ImportError:  # pragma: no cover — only on ancient Pythons
     __version__ = "0.0.0+local"
 __all__ = [
+    "CoverSheet",
+    "DocumentError",
+    "FaxNumberError",
+    "get_document_status",
+    "list_document_jobs",
+    "parse_fax_number",
+    "receive_documents",
+    "send_document",
+    "send_fax",
+    "Attachment",
+    "AttachmentError",
+    "MAX_ATTACHMENTS",
+    "MAX_ATTACHMENT_BYTES",
+    "MAX_TOTAL_ATTACHMENT_BYTES",
+    "check_attachments",
+    "load_attachment",
+    "make_attachment",
     "CalendarError",
     "CalendarInputError",
     "AgentUpdateConfig",
     "AgentInboxWatchConfig",
+    "ArchivePlan",
+    "ArchiveRefused",
+    "GuardedIMAP4_SSL",
+    "archive_processed",
+    "check_imap_command",
+    "describe_plan",
+    "FilingConfig",
+    "FilingConfigError",
+    "FilingPlan",
+    "FilingRefused",
+    "file_notices",
+    "list_filing_folders",
+    "load_filing_config",
+    "resolve_folder",
+    "DRAFT_ID_HEADER",
+    "Draft",
+    "DraftRefused",
+    "PlacedDraft",
+    "build_draft",
+    "connect_drafts_imap",
+    "list_drafts",
+    "scan_drafts",
+    "show_draft",
+    "put_draft",
+    "set_draft_cc",
+    "trash_drafts",
     "add_milestone",
     "authorize_calendar",
     "agent_inbox_cron_line",
@@ -119,6 +233,19 @@ __all__ = [
     "render_template",
     "send_with_profile",
     "validate_message",
+    "win_path_link",
+    "local_path_map",
+    "NoticeWarning",
+    "notice_warnings",
+    "map_posix_path",
+    "MessageImage",
+    "RemoteImageRefused",
+    "extract_message_images",
+    "fetch_remote_image",
+    "reply_headers",
+    "reply_subject",
+    "strip_reply_prefix",
+    "thread_references",
     "alert",
     "alert_async",
     "available_backends",

@@ -59,7 +59,7 @@ scitex-notification send-agent-update --title "paper gates green" \
 | `--title TEXT` | required | one-line subject |
 | `--event-id TEXT` | required | stable dedupe key |
 | `--agent TEXT` | `SCITEX_CARDS_AGENT_ID` | agent identity |
-| `--kind CHOICE` | inferred | `NEEDS-YOU`, `DONE`, `STOPPED`, `FYI` |
+| `--kind CHOICE` | inferred | `NEEDS-YOU`, `AWAITING-OPERATOR`, `STOPPED`, `AWAITING-CLIENT`, `DONE`, `FYI` (see 09 for meanings) |
 | `--question JSON` | — | repeatable `{text, options, recommend}` |
 | `--done LINE` / `--running LINE` | — | repeatable bullets |
 | `--host TEXT` / `--ref ID` | hostname / — | footer metadata |

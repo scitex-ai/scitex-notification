@@ -20,6 +20,8 @@ from typing import Any, Mapping
 SECTION = "agent_update"
 #: Environment overrides use the SciTeX namespace (§6a).
 ENV_PREFIX = "SCITEX_NOTIFICATION_AGENT_UPDATE_"
+#: Shared (cross-host) knob file in the user config root; lowest precedence.
+SHARED_CONFIG_FILE = "notice-filing.yaml"
 
 
 @dataclass(frozen=True)
@@ -52,8 +54,13 @@ def config_candidates(
     *,
     project_root: Path | str | None = None,
 ) -> list[Path]:
-    """Paths in ascending precedence (user, project, env, explicit)."""
+    """Paths in ascending precedence (shared, user, project, env, explicit).
+
+    ``notice-filing.yaml`` in the user root is the file meant to be shared across
+    hosts; ``config.yaml`` next to it holds host-private values and wins.
+    """
     paths = [
+        user_config_root() / SHARED_CONFIG_FILE,
         user_config_root() / "config.yaml",
         project_config_root(project_root) / "config.yaml",
     ]

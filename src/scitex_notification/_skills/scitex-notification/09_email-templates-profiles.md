@@ -18,7 +18,7 @@ Three independent pieces that compose in `send_with_profile`:
 ## The `notice` template
 
 ```text
-Subject: [SciTeX][<agent>] <KIND>: <one line>          KIND: NEEDS-YOU | DONE | STOPPED | FYI
+Subject: [SciTeX-<agent>] <KIND>: <one line>          KIND: below
 
 ■ NEEDS YOU
 1. <question, one line>
@@ -40,20 +40,22 @@ Subject: [SciTeX][<agent>] <KIND>: <one line>          KIND: NEEDS-YOU | DONE | 
 agent: <name> | host: <host> | card/PR: <ids>
 ```
 
+KINDs (`NOTICE_KINDS`, most urgent first): `NEEDS-YOU` a decision (numbered questions); `AWAITING-OPERATOR` operator must act (send, sign, review), no question; `STOPPED`; `AWAITING-CLIENT` waiting on an external reply, nothing to do; `DONE`; `FYI`.
+
 Rules the validator enforces (all violations are reported at once, as `MessageFormatError.violations`):
 
-- subject is `[SciTeX][<agent>] <KIND>: <title>` on one line, KIND from the list;
+- subject is `[SciTeX-<agent>] <KIND>: <title>` on one line, KIND from the list;
 - the first body line is a section header; headers are exactly `■ NEEDS YOU`, `■ DONE`, `■ RUNNING (no action needed)` (`NOTICE_SECTION_MARK` + a name from `NOTICE_SECTIONS`), in that order, each at most once; empty sections are omitted;
 - blank lines: exactly one before every section header but the first, before every question but the first in its section, and before the footer rule; none anywhere else (not after a header, not inside a question, not between bullets);
 - NEEDS YOU holds numbered questions (1, 2, ...). Each is a block: the question line, then one option per line indented three spaces (`   A) ...`, `   B) ...`, at least two, letters in order), then `   -> recommend: X` (X one of its options), then `   reply: "N X"` (N its number, X its recommendation); a NEEDS-YOU subject needs at least one; a NEEDS YOU section needs a NEEDS-YOU subject;
 - DONE / RUNNING items are single bullets indented two spaces: `  - ...`;
 - footer: a rule (`NOTICE_RULE`, 40 x `─`; a hand-typed rule of 10-80 `─` or `-` is accepted) then `agent: <name> | host: <host> | card/PR: <ids>`, agent matching the subject (and `agent=` when given);
 - at most `NOTICE_MAX_LINES` (40) content lines (questions, options, recommendation and reply lines, bullets; blank lines, headers, the rule and the footer are not counted), each line at most `NOTICE_MAX_LINE_CHARS` (200); no tabs;
-- no credential-shaped text (private keys, GitHub/OpenAI/Slack/AWS tokens, `password=...`). Best effort, not a secret scanner.
+- no credential-shaped text (private keys, GitHub/OpenAI/Slack/AWS tokens, `password=...`). Best effort.
 
 The 0.2.x layout (bare headers, options on one line, `--` footer) is rejected with a message naming the new form.
 
-Render from data instead of writing it by hand:
+Render from data:
 
 ```python
 import scitex_notification as stxn
@@ -72,7 +74,7 @@ stxn.validate_message("notice", subject, body, agent="worker-1")  # hand-written
 data = stxn.load_message_data("notice.yaml")                     # dict, .json or .yaml
 ```
 
-HTML alternative: `stxn.render_message_html("notice", subject, body)` validates the message and returns an HTML document with the same structure (an `<h3>` per section, an ordered list of questions with their options, bullet lists, an `<hr>` before the footer). Every text is HTML-escaped; only http(s) URLs become links. Send it as the second part of a `multipart/alternative` message with `send_email(..., html_body=html)` or `send_with_profile(..., html_body=html)`; the plain text stays the first part, so replies quote the plain text.
+HTML alternative: `stxn.render_message_html("notice", subject, body)` validates and returns HTML with the same structure (an `<h3>` per section, numbered questions with options, bullet lists with [sub-items and code](19_notice-sub-items.md), an `<hr>` before the footer). Every text is HTML-escaped; http(s) URLs and local Windows paths become links ([18_notice-file-links](18_notice-file-links.md)). Send it with `send_email(..., html_body=html)` or `send_with_profile(..., html_body=html)` (second part of `multipart/alternative`; the plain text stays first, so replies quote it).
 
 Your own template: `register_template(name, render, validate, html=None, replace=False)` where `render(data) -> (subject, body)`, `validate(subject, body, **context)` raises `MessageFormatError`, and the optional `html(subject, body) -> str` renders a validated message as HTML. `render_template` always runs the validator on what it rendered. `list_templates()` lists names.
 
