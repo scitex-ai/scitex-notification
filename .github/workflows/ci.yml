@@ -53,23 +53,27 @@ concurrency:
 # PRs, so this was never the attacker-triggerable exposure that cla.yml had.
 # It is over-broad forwarding: every secret the repo holds, offered to four
 # workflows that between them want one optional token. Fixed on merit.
+#
+# WHERE THE CHECKS RUN: the organization variable CI_CHECKS_RUNS_ON, set only for
+# public repositories, names GitHub's own machines (the operator, 25 December 2026).
+# Without it they follow CI_RUNS_ON, our pool. Releases keep CI_RUNS_ON.
 jobs:
   pytest-matrix:
     uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@main
     with:
-      runs_on: ${{ vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   import-smoke:
     uses: scitex-ai/.github/.github/workflows/import-smoke.yml@main
     with:
-      runs_on: ${{ vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
 
   quality-audit:
     uses: scitex-ai/.github/.github/workflows/quality-audit.yml@main
     with:
-      runs_on: ${{ vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
 
   rtd-sphinx-build:
     # The callee's publish-sphinx-bundle / dev-original-sphinx jobs request these.
@@ -80,4 +84,4 @@ jobs:
       pull-requests: write
     uses: scitex-ai/.github/.github/workflows/rtd-sphinx-build.yml@main
     with:
-      runs_on: ${{ vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
