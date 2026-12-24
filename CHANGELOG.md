@@ -7,6 +7,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Agent notices can go out through a built-in SMTP profile
+  (`notification.agent_update.smtp_profile`, `--smtp-profile`) instead of an external
+  `send_script`; attachments work on both ways.
+- `SCITEX_NOTIFICATION_PROFILE_<NAME>_PASSWORD_COMMAND`: a command, run without a shell,
+  whose standard output is the password. Errors name the variable and the exit code,
+  never the output.
+
 ### Changed
 
 - CI: the checks (tests, import, audit, docs) run on GitHub's own machines when the organization
@@ -18,10 +27,12 @@ versions follow [Semantic Versioning](https://semver.org/).
   without it they raise `ValueError`. A `@gmail.com` sender needs no setting.
 
 ### Security
+
 - `send_gmail()` and `notify()` verify the mail server's certificate and host name before the password is sent.
 - `GuardedIMAP4_SSL` verifies them too when no `ssl_context` is given.
 
 ### Fixed
+
 - `notify()` and `send_gmail()` return `True` or `False`; a failed send was only logged.
 - `alert()` logs why each backend failed when none delivered; it returned `False` silently.
 - `alert()` inside a running event loop (notebook) raises the backend's own error.
@@ -656,13 +667,7 @@ The first published version since 0.9.14.
   `backends`, `mcp show-installation`) and an obsolete MCP prefix table; they
   now match `scitex-notification --help` and `mcp list-tools --json`.
 
-## [Unreleased]
-
 ### Added
-- `mail-tags add|remove PLAN.csv`: our own tags (IMAP keywords, as Thunderbird
-  stores its tags) on mails named one by one. Only tags and one folder tree given
-  by the launcher; the guarded client refuses system flags, moves, copies and
-  deletion while tagging. A dry run without `--yes`, a log, read back after writing.
 - Docs: "Google Calendar Channel Setup" guide (`docs/sphinx/calendar_setup.rst`):
   Google Cloud API / audience / Desktop client, host secrets layout,
   authorize over a forward or reverse SSH tunnel, the Testing-mode ~7-day
