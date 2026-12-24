@@ -109,7 +109,7 @@ def list_calendars_cmd(as_json):
 @click.option("--at", "at", required=True, help="ISO 8601 time with offset or Z.")
 @click.option("--note", "-n", help="Markdown note: outcome + source link.")
 @click.option("--note-file", type=click.Path(exists=True, dir_okay=False))
-@click.option("--color-id", help="Override the colour rule (Google event id 1-11).")
+@click.option("--color-id", help="Set an event colour (Google id 1-11).")
 @click.option("--offline", is_flag=True, help="Print the event body; no network.")
 @click.option("--dry-run", is_flag=True, help="All checks read-only; write nothing.")
 @click.option(

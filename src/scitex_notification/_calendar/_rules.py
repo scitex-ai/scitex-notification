@@ -11,8 +11,6 @@ from typing import Any, Mapping, Optional
 from zoneinfo import ZoneInfo
 
 TIMEZONE = "Asia/Tokyo"
-SCITEX_NAVY = "#1e293b"
-MILESTONE_COLOR_ID = "9"
 # The two narrowest scopes that do the job: read the calendar list (verify
 # the account, find calendars) and read/write events.
 SCOPES = (
@@ -65,13 +63,6 @@ def check_title(title: str) -> str:
     if len(title) > _MAX_TITLE:
         raise CalendarInputError(f"title is longer than {_MAX_TITLE} characters")
     return title.strip()
-
-
-def milestone_color_id(calendar_background: Optional[str]) -> Optional[str]:
-    """``None`` (use the calendar colour) for SciTeX navy, else id ``"9"``."""
-    if (calendar_background or "").strip().lower() == SCITEX_NAVY:
-        return None
-    return MILESTONE_COLOR_ID
 
 
 def build_milestone_event(
