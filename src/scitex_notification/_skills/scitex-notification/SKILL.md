@@ -63,7 +63,7 @@ stxn.alert("Training complete!")
 # Specific backend, no fallback
 stxn.alert("Error in pipeline", backend="email", level="error")
 
-# Several channels: one call each (a list stops at the first success)
+# Several: one call each (a list stops at the first success)
 for backend in ("audio", "email"):
     stxn.alert("Critical!", backend=backend)
 
@@ -90,8 +90,7 @@ scitex-notification skills list       # Bundled agent-facing skills
 scitex-notification docs list         # Package documentation
 ```
 
-Old names: `send-notification` (still works), `config`, `backends`, `sms` (exit 2);
-use `send`, `show-config`, `list-backends`, `send-sms`.
+Old names: `send-notification`, `config`, `backends`, `sms`; use `send`, `show-config`, `list-backends`, `send-sms`.
 
 ## MCP Tools
 
@@ -101,7 +100,7 @@ use `send`, `show-config`, `list-backends`, `send-sms`.
 | `notify_by_level` | Route by info / warning / error / critical to configured backend sets |
 | `list_notification_backends` | List every registered backend with status |
 | `available_notification_backends` | List backends that are currently working (deps + creds OK) |
-| `get_notification_config` | Show active config (default backend, level routing, popup timeouts) |
+| `get_notification_config` | Show active config (default backend, level routing, timeouts) |
 | `notification_render_message` | Render structured data with a message template (validated, not sent) |
 | `notification_validate_message` | Validate a subject/body against a template; returns violations |
 | `notification_send_agent_update` | Compose and send an operator notice (dry-run by default) |
