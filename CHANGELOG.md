@@ -9,6 +9,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- CI: the checks (tests, import, audit, docs) run on GitHub's own machines when the organization
+  variable `CI_CHECKS_RUNS_ON` says so. Releases stay on our runners.
 - `calendar add-milestone` sets no event colour any more: the calendar's own
   colour shows. `--color-id` still sets one.
 - `notify()` and `send_gmail()` have no built-in default for the mail server. Set
