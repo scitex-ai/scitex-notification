@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import imaplib
 import re
+import ssl
 from typing import Iterable
 
 _READ_ONLY_VERBS = frozenset(
@@ -360,11 +361,19 @@ class _GuardMixin:
 
 
 class GuardedIMAP4_SSL(_GuardMixin, imaplib.IMAP4_SSL):
-    """IMAP4_SSL that refuses mailbox-changing commands unless approved."""
+    """IMAP4_SSL that refuses mailbox-changing commands unless approved.
+
+    The server certificate and host name are verified unless the caller gives
+    an ``ssl_context``; imaplib alone would verify nothing.
+    """
+
+    def __init__(self, *args, ssl_context=None, **kwargs):
+        context = ssl_context or ssl.create_default_context()
+        super().__init__(*args, ssl_context=context, **kwargs)
 
 
 class GuardedIMAP4(_GuardMixin, imaplib.IMAP4):
-    """Plain IMAP4 variant (loopback tests, STARTTLS callers)."""
+    """Plain, unencrypted IMAP4 for loopback tests; the guard refuses STARTTLS."""
 
 
 def is_guarded(client) -> bool:

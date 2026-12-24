@@ -18,8 +18,13 @@ versions follow [Semantic Versioning](https://semver.org/).
   parent itself; notices from `<name>+<agent>@<domain>` are recognised.
 
 ### Changed
-- `notify()` and `send_gmail()` have no built-in default for the mail server: without
-  `SCITEX_SCHOLAR_FROM_EMAIL_SMTP_SERVER` or `smtp_server=` they raise `ValueError`.
+- `notify()` and `send_gmail()` have no built-in default for the mail server. Set
+  `SCITEX_SCHOLAR_FROM_EMAIL_SMTP_SERVER` (or pass `smtp_server=` to `send_gmail()`);
+  without it they raise `ValueError`. A `@gmail.com` sender needs no setting.
+
+### Security
+- `send_gmail()` and `notify()` verify the mail server's certificate and host name before the password is sent.
+- `GuardedIMAP4_SSL` verifies them too when no `ssl_context` is given.
 
 ### Fixed
 - `notify()` and `send_gmail()` return `True` or `False`; a failed send was only logged.

@@ -26,6 +26,7 @@ import os
 import re
 import smtplib
 import socket
+import ssl
 import subprocess
 import sys
 import warnings
@@ -39,6 +40,7 @@ import click
 import scitex_logging as slogging
 
 from ._attachments import OFFICE_TYPES
+from ._backends._smtp import _deliver
 
 log = slogging.getLogger(__name__)
 
@@ -132,6 +134,7 @@ def send_gmail(
     smtp_port: Optional[int] = None,
     *,
     smtp_factory: Optional[Callable[[str, int], smtplib.SMTP]] = None,
+    ssl_context: Optional[ssl.SSLContext] = None,
 ) -> bool:
     """Send an email via SMTP.
 
@@ -167,6 +170,10 @@ def send_gmail(
         Construct the SMTP transport from host and port. Defaults to
         ``smtplib.SMTP``; an explicit in-memory collaborator permits offline
         transaction tests without contacting a mail server.
+    ssl_context : ssl.SSLContext, optional
+        Context for STARTTLS. Default: ``ssl.create_default_context()``, which
+        verifies the server certificate and host name before the password is
+        sent. Pass a context with your own CA for a private relay.
 
     Returns
     -------
@@ -207,11 +214,6 @@ def send_gmail(
     smtp_port = smtp_port or 587
 
     try:
-        factory = smtplib.SMTP if smtp_factory is None else smtp_factory
-        server = factory(smtp_server, smtp_port)
-        server.starttls()
-        server.login(sender_gmail, sender_password)
-
         gmail = _MIMEMultipart()
         gmail["Subject"] = subject
         gmail["To"] = recipient_email
@@ -260,13 +262,16 @@ def send_gmail(
                 recipients.append(cc)
             elif isinstance(cc, list):
                 recipients.extend(cc)
-        server.send_message(gmail, to_addrs=recipients)
-
-        try:
-            server.quit()
-        except Exception as e:
-            # The server already accepted the mail: do not report a failure.
-            log.warning(f"Email was sent; closing the connection failed: {e}")
+        _deliver(
+            gmail,
+            ", ".join(recipients),
+            sender_gmail,
+            sender_password,
+            smtp_server,
+            smtp_port,
+            ssl_context,
+            factory=smtp_factory,
+        )
 
         if verbose:
             cc_info = f" (CC: {cc})" if cc else ""

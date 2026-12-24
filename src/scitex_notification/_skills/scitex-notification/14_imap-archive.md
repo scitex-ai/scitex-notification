@@ -40,7 +40,7 @@ other message under its first failing reason (`unreported`, `unread`,
 
 ## Safety properties
 
-- **Guard.** `GuardedIMAP4_SSL` (and `GuardedIMAP4` for loopback/STARTTLS)
+- **Guard.** `GuardedIMAP4_SSL` (and `GuardedIMAP4` for loopback)
   passes every command through `check_imap_command`. Read-only by default:
   STORE, COPY, MOVE, EXPUNGE, APPEND, SELECT, CLOSE and fetches that set
   `\Seen` (`BODY[`, `RFC822`) are refused before they reach the wire. An

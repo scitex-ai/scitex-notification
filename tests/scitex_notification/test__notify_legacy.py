@@ -198,19 +198,22 @@ class SMTPTranscript:
         self._record("construct", host, port)
         return self
 
-    def starttls(self):
+    def starttls(self, context=None):
         self._record("starttls")
 
     def login(self, sender, password):
         self._record("login", sender, password)
 
-    def send_message(self, message, to_addrs):
+    def send_message(self, message, from_addr, to_addrs):
         self._record("send_message")
         self.message = message
         self.recipients = to_addrs
 
     def quit(self):
         self._record("quit")
+
+    def close(self):
+        """The local socket only; no command of the transaction."""
 
 
 @pytest.fixture(params=[logging.INFO, logging.WARNING, logging.ERROR])
