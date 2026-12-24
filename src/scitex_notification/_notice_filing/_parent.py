@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 
 from .._imap_archiver._trash import decode_mailbox_name
 from .._imap_drafts._mailbox import _entries_with_delimiter
+from ._config import PARENT_ITSELF
 
 # A destination is never a folder the server gives a special role.
 _SPECIAL_USE = frozenset(
@@ -33,7 +34,12 @@ class FilingFolders:
         return decode_mailbox_name(self.parent)
 
     def find(self, relative: str) -> str | None:
-        """Raw name of the subfolder ``relative`` (case ignored), or ``None``."""
+        """Raw name of the subfolder ``relative`` (case ignored), or ``None``.
+
+        ``"/"`` is the parent itself.
+        """
+        if relative == PARENT_ITSELF:
+            return self.parent
         wanted = relative.casefold()
         found = [
             raw for name, raw in self.children.items() if name.casefold() == wanted

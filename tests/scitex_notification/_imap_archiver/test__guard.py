@@ -24,7 +24,47 @@ READ_ONLY_REFUSED = [
     ("UID", "FETCH", "1", "(BODY[])"),
     ("UID", "FETCH", "1", "(RFC822)"),
     ("FETCH", "1", "(RFC822.TEXT)"),
+    ("UID", "FETCH", "1", "(BINARY[1])"),
 ]
+
+
+@pytest.mark.parametrize("control", ["\r", "\n", "\x00", "\x1f", "\x7f"])
+@pytest.mark.parametrize(
+    "command",
+    [
+        ("EXAMINE", '"INBOX{}"'),
+        ("EXAMINE", b'"INBOX{}"'),
+        ("LIST", '""', "*{}"),
+        ("UID", "FETCH", "1", "(FLAGS{})"),
+        ("UID", "SEARCH", None, "ALL{}"),
+        ("NOOP{}",),
+    ],
+)
+def test_an_argument_is_one_line_of_plain_text(command, control):
+    # Arrange
+    name, *args = (
+        part.replace(b"{}", control.encode())
+        if isinstance(part, bytes)
+        else part and part.replace("{}", control)
+        for part in command
+    )
+    # Act
+    call = lambda: check_imap_command(name, *args)  # noqa: E731
+    # Assert
+    with pytest.raises(PermissionError):
+        call()
+
+
+def test_an_approved_folder_is_one_line_of_plain_text_too():
+    # Arrange
+    folder = "INBOX/a\r\nb"
+    # Act
+    call = lambda: check_imap_command(  # noqa: E731
+        "SELECT", f'"{folder}"', select_only=folder, keywords=["a_tag"]
+    )
+    # Assert
+    with pytest.raises(PermissionError):
+        call()
 
 
 @pytest.mark.parametrize("command", READ_ONLY_REFUSED)

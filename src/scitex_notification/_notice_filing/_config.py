@@ -36,6 +36,8 @@ ENV_PREFIX = "SCITEX_NOTIFICATION_NOTICE_FILING_"
 KNOB_FILE = "notice-filing.yaml"
 #: A folder value that means "leave the notice in INBOX".
 KEEP_IN_INBOX = ""
+#: A folder value that means "the filing parent itself".
+PARENT_ITSELF = "/"
 _KEEP_WORDS = frozenset({"", "inbox", "none", "null"})
 _TRUE = frozenset({"1", "true", "yes", "on"})
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
@@ -71,6 +73,9 @@ class FilingConfig:
     default_folder: str = KEEP_IN_INBOX
     backlog_days: int = 1
     max_messages: int = 50
+    only_seen: bool = False
+    min_age_hours: int = 0
+    keep_open_questions: bool = False
     agents: Mapping[str, str] = field(default_factory=dict)
     rules: tuple[FilingRule, ...] = ()
 
@@ -81,6 +86,9 @@ class FilingConfig:
             "default_folder": self.default_folder,
             "backlog_days": self.backlog_days,
             "max_messages": self.max_messages,
+            "only_seen": self.only_seen,
+            "min_age_hours": self.min_age_hours,
+            "keep_open_questions": self.keep_open_questions,
             "agents": dict(self.agents),
             "rules": [
                 {"agent": r.agent, "subject": r.subject, "folder": r.folder}
@@ -90,7 +98,8 @@ class FilingConfig:
 
 
 def check_folder(value: Any) -> str:
-    """A folder path relative to the filing parent, ``/``-separated; ``""`` = INBOX.
+    """A folder path relative to the filing parent, ``/``-separated; ``""`` = INBOX,
+    ``"/"`` = the parent itself.
 
     Refused: an absolute path, ``.``/``..`` or empty components, control
     characters, and IMAP wildcards. The folder must also exist under the
@@ -99,6 +108,8 @@ def check_folder(value: Any) -> str:
     text = "" if value is None else str(value).strip()
     if text.casefold() in _KEEP_WORDS:
         return KEEP_IN_INBOX
+    if text == PARENT_ITSELF:
+        return PARENT_ITSELF
     parts = [part.strip() for part in text.split("/")]
     bad = (
         _CONTROL.search(text)
@@ -226,6 +237,13 @@ def load_filing_config(
             "max_messages",
             1,
             MAX_MESSAGES_LIMIT,
+        ),
+        only_seen=_bool(_pick(None, merged, "only_seen", False, environ)),
+        min_age_hours=_count(
+            _pick(None, merged, "min_age_hours", 0, environ), "min_age_hours", 0, 8760
+        ),
+        keep_open_questions=_bool(
+            _pick(None, merged, "keep_open_questions", False, environ)
         ),
         agents={str(k): check_folder(v) for k, v in agents.items()},
         rules=tuple(_rule(raw, index) for index, raw in enumerate(rules)),

@@ -7,12 +7,34 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `mail-moves apply PLAN.csv`: move mails named one by one from one pinned folder
+  into another (both given by the launcher), for example back out of Trash. UID
+  MOVE only, a dry run without `--yes`, a log, both folders read back. The guard
+  can allow making exactly one named folder; DELETE and RENAME stay refused.
+- Notice filing can wait (`only_seen`, `min_age_hours`) and leave open questions
+  and flagged notices in INBOX (`keep_open_questions`); `"/"` files into the
+  parent itself; notices from `<name>+<agent>@<domain>` are recognised.
+
 ### Fixed
 - `scitex-notification skills install` put the skills into the old folder
   `~/.scitex/dev/skills/`. It now puts them into
   `~/.scitex/skills/notification/public/` and links them into `~/.agents/skills/`
   (read by Codex) and `~/.claude/skills/`. The old folder is used only with a
   scitex-dev older than 0.70.
+
+## [0.9.21] - 2026-12-24
+
+### Added
+- `scitex-notification mail-tags add|remove PLAN.csv`: our own tags (IMAP keywords) on
+  mails that a list names one by one. A dry run without `--yes`; nothing is moved,
+  deleted or marked read; a folder that was renumbered since the list was made is
+  refused.
+
+### Changed
+- The IMAP guard refuses arguments with control characters, and `BINARY[...]` fetches
+  like `BODY[...]` ones.
 
 ## [0.9.20] - 2026-12-24
 
@@ -608,6 +630,10 @@ The first published version since 0.9.14.
 ## [Unreleased]
 
 ### Added
+- `mail-tags add|remove PLAN.csv`: our own tags (IMAP keywords, as Thunderbird
+  stores its tags) on mails named one by one. Only tags and one folder tree given
+  by the launcher; the guarded client refuses system flags, moves, copies and
+  deletion while tagging. A dry run without `--yes`, a log, read back after writing.
 - Docs: "Google Calendar Channel Setup" guide (`docs/sphinx/calendar_setup.rst`):
   Google Cloud API / audience / Desktop client, host secrets layout,
   authorize over a forward or reverse SSH tunnel, the Testing-mode ~7-day

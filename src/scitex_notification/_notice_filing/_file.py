@@ -28,6 +28,8 @@ FETCH_ITEMS = (
 _ADDRESS = re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}")
 # The notice client's From display name: "SciTeX Agent (<agent>)".
 _AGENT = re.compile(r"\(([A-Za-z0-9._@:-]{1,128})\)\s*$")
+# The subject of a notice that asks him something.
+_QUESTION = re.compile(r"\b(?:NEEDS-YOU|AWAITING-OPERATOR)\b")
 _ADDRESS_HEADERS = ("From", "Sender", "Reply-To", "To", "Cc", "Bcc")
 
 
@@ -95,11 +97,15 @@ def _addresses(header, *names: str) -> set[str]:
 def notice_agent(header, sender: str) -> str | None:
     """The agent named in the From display name; ``None`` if From is not ``sender``.
 
-    The single From address must be exactly ``sender``. A notice sent
-    without an agent name gives ``""``.
+    The single From address must be exactly ``sender`` or its plus form
+    ``<name>+<agent>@<domain>``. A notice sent without an agent name gives
+    ``""``.
     """
     pairs = getaddresses([str(value) for value in header.get_all("From", [])])
-    if len(pairs) != 1 or pairs[0][1].strip().lower() != sender.lower():
+    if len(pairs) != 1:
+        return None
+    local, _, domain = pairs[0][1].strip().lower().rpartition("@")
+    if f"{local.partition('+')[0]}@{domain}" != sender.lower():
         return None
     match = _AGENT.search(pairs[0][0].strip())
     return match.group(1) if match else ""
@@ -119,6 +125,23 @@ def _skip_reason(item: ArchiveCandidate, sender, owner, oldest) -> str | None:
     return None
 
 
+def _wait_reason(item: ArchiveCandidate, config: FilingConfig, now) -> str | None:
+    """Why a notice that could be filed stays in INBOX for now."""
+    if config.only_seen and not item.has_flag("\\Seen"):
+        return "not-read-yet"
+    if config.min_age_hours:
+        newest = now - dt.timedelta(hours=config.min_age_hours)
+        if item.internaldate is None or item.internaldate > newest:
+            return "too-new"
+    if config.keep_open_questions:
+        if item.has_flag("\\Flagged"):
+            return "flagged"
+        question = _QUESTION.search(str(item.header.get("Subject", "")))
+        if question and not item.has_flag("\\Answered"):
+            return "question-without-answer"
+    return None
+
+
 def plan_filing(
     candidates,
     config: FilingConfig,
@@ -134,7 +157,10 @@ def plan_filing(
     names ``owner``, no address header names a protected address, it is not
     ``\\Deleted``, it arrived within ``backlog_days`` (0 = no limit), the
     knob names a folder for it, and that folder exists under the parent.
-    At most ``max_messages`` move per run, oldest first.
+    At most ``max_messages`` move per run, oldest first. The knob can make it
+    wait: ``only_seen``, ``min_age_hours`` since arrival, and
+    ``keep_open_questions`` (a flagged notice, or one that asks something and
+    was not answered, stays in INBOX).
 
     The From header is not authenticated (no SPF/DKIM/DMARC check): a
     forged notice is filed like a real one. Filing only moves it to an
@@ -148,6 +174,7 @@ def plan_filing(
     skipped: dict[str, list[int]] = {}
     for item in sorted(candidates, key=lambda c: c.uid):
         reason = _skip_reason(item, sender, owner, oldest)
+        reason = reason or _wait_reason(item, config, now)
         destination = None
         if reason is None:
             agent = notice_agent(item.header, sender) or ""
@@ -209,7 +236,8 @@ def list_all_folder_names(client) -> list[dict]:
 
 
 def _candidates(client, sender: str, backlog_days: int, now) -> list[ArchiveCandidate]:
-    criteria = ["UNDELETED", "FROM", f'"{sender}"']
+    # The domain finds the plus form too; notice_agent() decides afterwards.
+    criteria = ["UNDELETED", "FROM", f'"@{sender.rpartition("@")[2]}"']
     if backlog_days:
         since = now - dt.timedelta(days=backlog_days + 1)
         criteria += ["SINCE", imaplib.Time2Internaldate(since)[1:12]]
