@@ -13,7 +13,7 @@ General
    * - ``SCITEX_NOTIFICATION_DEFAULT_BACKEND``
      - Default notification backend (default: ``audio``)
    * - ``SCITEX_NOTIFICATION_ENV_SRC``
-     - Path to .env file to auto-load on import
+     - ``.env``/``.src`` file or directory loaded on import; replaces variables already set
 
 Email
 -----
@@ -24,18 +24,16 @@ Email
 
    * - Variable
      - Description
-   * - ``SCITEX_NOTIFICATION_EMAIL_HOST``
-     - SMTP server hostname
-   * - ``SCITEX_NOTIFICATION_EMAIL_PORT``
-     - SMTP server port
-   * - ``SCITEX_NOTIFICATION_EMAIL_USER``
-     - SMTP username
-   * - ``SCITEX_NOTIFICATION_EMAIL_PASS``
+   * - ``SCITEX_NOTIFICATION_EMAIL_SMTP_HOST``
+     - SMTP server hostname (default: ``smtp.gmail.com``)
+   * - ``SCITEX_NOTIFICATION_EMAIL_SMTP_PORT``
+     - SMTP server port (default: ``587``)
+   * - ``SCITEX_NOTIFICATION_EMAIL_PASSWORD``
      - SMTP password or app password
    * - ``SCITEX_NOTIFICATION_EMAIL_TO``
      - Recipient email address
    * - ``SCITEX_NOTIFICATION_EMAIL_FROM``
-     - Sender email address (optional)
+     - Sender email address, also the SMTP login
 
 Twilio
 ------
@@ -64,10 +62,12 @@ Telegram
 
    * - Variable
      - Description
-   * - ``SCITEX_NOTIFICATION_TELEGRAM_BOT_TOKEN``
+   * - ``SCITEX_NOTIFICATION_TELEGRAM_TOKEN``
      - Telegram Bot API token
    * - ``SCITEX_NOTIFICATION_TELEGRAM_CHAT_ID``
      - Target chat ID
+   * - ``SCITEX_NOTIFICATION_TELEGRAM_POLLING_ENABLED``
+     - ``true``: ``telegram-channel start`` also receives messages (default: ``false``)
 
 Webhook
 -------
@@ -81,8 +81,8 @@ Webhook
    * - ``SCITEX_NOTIFICATION_WEBHOOK_URL``
      - Webhook endpoint URL
 
-Playwright
-----------
+Popups
+------
 
 .. list-table::
    :header-rows: 1
@@ -90,5 +90,7 @@ Playwright
 
    * - Variable
      - Description
-   * - ``SCITEX_NOTIFICATION_PLAYWRIGHT_HEADLESS``
-     - Run headless (true/false)
+   * - ``SCITEX_NOTIFICATION_TIMEOUT_MATPLOTLIB``
+     - Seconds the popup stays (default: ``5.0``)
+   * - ``SCITEX_NOTIFICATION_TIMEOUT_PLAYWRIGHT``
+     - Seconds the browser popup stays (default: ``5.0``)

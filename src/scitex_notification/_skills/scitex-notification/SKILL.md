@@ -63,8 +63,10 @@ stxn.alert("Training complete!")
 # Specific backend, no fallback
 stxn.alert("Error in pipeline", backend="email", level="error")
 
-# Multiple backends simultaneously
-stxn.alert("Critical!", backend=["audio", "email"])
+# Several channels: one call per backend
+# (a list is a fallback order: it stops at the first success)
+for backend in ("audio", "email"):
+    stxn.alert("Critical!", backend=backend)
 
 # Phone call via Twilio (requires SCITEX_NOTIFICATION_TWILIO_* env vars)
 stxn.call("Wake up! Server is down!")
@@ -89,21 +91,21 @@ scitex-notification skills list       # Bundled agent-facing skills
 scitex-notification docs list         # Package documentation
 ```
 
-Not commands: `send-notification`, `config`, `backends`, `mcp show-installation`;
-use `send`, `show-config`, `list-backends`, `mcp install`.
+Old names: `send-notification` (still works), `config`, `backends`, `sms` (exit 2);
+use `send`, `show-config`, `list-backends`, `send-sms`.
 
 ## MCP Tools
 
 | Tool | Purpose |
 |------|---------|
-| `notify` | Send alert via one or more backends with fallback |
+| `notify` | Send on `backend`, on every one of `backends`, or on the default; no fallback |
 | `notify_by_level` | Route by info / warning / error / critical to configured backend sets |
 | `list_notification_backends` | List every registered backend with status |
 | `available_notification_backends` | List backends that are currently working (deps + creds OK) |
-| `get_notification_config` | Show active config (fallback order, level routing, timeouts) |
+| `get_notification_config` | Show active config (default backend, level routing, popup timeouts) |
 | `notification_render_message` | Render structured data with a message template (validated, not sent) |
 | `notification_validate_message` | Validate a subject/body against a template; returns violations |
 | `notification_send_agent_update` | Compose and send an operator notice (dry-run by default) |
 | `notification_skills_list` / `notification_skills_get` | List and read bundled agent-facing skills |
 
-> `call()`/`sms()` (Twilio) are Python/CLI only; MCP reaches them via `notify` with `backend="twilio"`. Documents: `document_*` tools (see 24).
+> Twilio: `notify` with `backend="twilio"` makes a phone call. SMS is only `sms()` in Python and `send-sms` on the CLI. Documents: `document_*` tools (see 24).

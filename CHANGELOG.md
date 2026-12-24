@@ -17,7 +17,22 @@ versions follow [Semantic Versioning](https://semver.org/).
   and flagged notices in INBOX (`keep_open_questions`); `"/"` files into the
   parent itself; notices from `<name>+<agent>@<domain>` are recognised.
 
+### Changed
+- `notify()` and `send_gmail()` have no built-in default for the mail server: without
+  `SCITEX_SCHOLAR_FROM_EMAIL_SMTP_SERVER` or `smtp_server=` they raise `ValueError`.
+
 ### Fixed
+- `notify()` and `send_gmail()` return `True` or `False`; a failed send was only logged.
+- `alert()` logs why each backend failed when none delivered; it returned `False` silently.
+- `alert()` inside a running event loop (notebook) raises the backend's own error.
+- `timeouts` in the config and `SCITEX_NOTIFICATION_TIMEOUT_{MATPLOTLIB,PLAYWRIGHT}` set the popup time.
+- `agent_inbox_watch.minutes` and `SCITEX_NOTIFICATION_AGENT_INBOX_MINUTES` set the step of `email show-cron`.
+- The description of the MCP tool `notify` no longer promises a fallback or SMS.
+- `--help` names the real config precedence, the explicit-only backends and the Telegram polling switch.
+- Skill pages and docs name the email and Telegram variables the code reads.
+- Skill pages, README and docs: a backend list stops at the first success, and `level` never phones.
+- Skill pages: return values and errors of `alert()`, config precedence, the required
+  `send_script`, the `notices rescue` variables, explicit-only backends, `docs list|get`.
 - `scitex-notification skills install` put the skills into the old folder
   `~/.scitex/dev/skills/`. It now puts them into
   `~/.scitex/skills/notification/public/` and links them into `~/.agents/skills/`

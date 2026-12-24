@@ -23,10 +23,10 @@ Email
 
 .. code-block:: bash
 
-   export SCITEX_NOTIFICATION_EMAIL_HOST=smtp.gmail.com
-   export SCITEX_NOTIFICATION_EMAIL_PORT=587
-   export SCITEX_NOTIFICATION_EMAIL_USER=your@gmail.com
-   export SCITEX_NOTIFICATION_EMAIL_PASS=app-password
+   export SCITEX_NOTIFICATION_EMAIL_SMTP_HOST=smtp.gmail.com
+   export SCITEX_NOTIFICATION_EMAIL_SMTP_PORT=587
+   export SCITEX_NOTIFICATION_EMAIL_FROM=your@gmail.com  # also the login
+   export SCITEX_NOTIFICATION_EMAIL_PASSWORD=app-password
    export SCITEX_NOTIFICATION_EMAIL_TO=recipient@example.com
 
 Twilio
@@ -44,7 +44,7 @@ Telegram
 
 .. code-block:: bash
 
-   export SCITEX_NOTIFICATION_TELEGRAM_BOT_TOKEN=your_bot_token
+   export SCITEX_NOTIFICATION_TELEGRAM_TOKEN=your_bot_token
    export SCITEX_NOTIFICATION_TELEGRAM_CHAT_ID=your_chat_id
 
 Webhook

@@ -15,18 +15,23 @@ def alert(
     title: Optional[str] = None,
     backend: Optional[Union[str, list[str]]] = None,
     level: str = "info",
-    fallback: bool = True,
+    fallback: Optional[bool] = None,   # None means: `backend is None`
     **kwargs,
 ) -> bool:
 ```
 
-- Returns `True` if any backend succeeded, `False` if all failed
-- `level`: `"info"` | `"warning"` | `"error"` | `"critical"`
+- Returns `True` as soon as one backend succeeded.
+- All failed: returns `False` and logs the reasons, for `backend=None`, a list of
+  several, or `fallback=True`. One named backend without fallback raises instead:
+  `ValueError` (not available) or `RuntimeError` (send failed). `call()` too.
+- `level`: `"info"` | `"warning"` | `"error"` | `"critical"`; it changes the look or
+  wording, not the channel, and never leads to a phone call
 - `backend=None`: uses `SCITEX_NOTIFICATION_DEFAULT_BACKEND` (default `"audio"`) with fallback chain
 - `backend="email"`: uses only email (no fallback unless `fallback=True`)
-- `backend=["audio", "email"]`: tries all listed backends
+- `backend=["audio", "email"]`: tries them in order and stops at the first success;
+  to send on both, call `alert()` once per backend
 
-**Fallback order** (when `backend=None` and `fallback=True`):
+**Fallback order** (fixed; `SCITEX_NOTIFICATION_DEFAULT_BACKEND` goes first):
 1. `audio` — TTS via scitex-audio (fast, non-blocking)
 2. `emacs` — `emacsclient` minibuffer message
 3. `matplotlib` — visual popup window
@@ -38,7 +43,7 @@ import scitex_notification as stxn
 
 stxn.alert("Done!")                                     # auto-fallback
 stxn.alert("Error", level="error", backend="email")    # explicit backend
-stxn.alert("Critical", backend=["audio", "email"], fallback=False)
+stxn.alert("Critical", backend=["email", "audio"])     # audio only if email fails
 stxn.alert("Low-priority", backend="desktop", fallback=True)
 ```
 
@@ -50,7 +55,7 @@ async def alert_async(
     title: Optional[str] = None,
     backend: Optional[Union[str, list[str]]] = None,
     level: str = "info",
-    fallback: bool = True,
+    fallback: Optional[bool] = None,
     **kwargs,
 ) -> bool:
 ```
@@ -109,6 +114,7 @@ def sms(
 ```
 
 Sends an SMS via Twilio REST API. `title` is prepended to message if provided.
+Returns `False` on failure; it does not raise.
 
 ```python
 stxn.sms("Build finished!")
@@ -145,21 +151,10 @@ print(stxn.available_backends())
 stxn.DEFAULT_FALLBACK_ORDER
 # ['audio', 'emacs', 'matplotlib', 'playwright', 'email']
 
-stxn.__version__
-# '0.1.6'
+stxn.__version__   # str
 ```
 
-## __all__
+## Everything else
 
-```python
-__all__ = [
-    "alert",
-    "alert_async",
-    "available_backends",
-    "call",
-    "call_async",
-    "sms",
-    "sms_async",
-    "__version__",
-]
-```
+`scitex-notification list-python-apis -v` lists all public functions; `SKILL.md`
+names their pages.
