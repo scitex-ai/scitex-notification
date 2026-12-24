@@ -77,7 +77,9 @@ def _ensure(client, folder: str, exists: bool) -> None:
     """
     client.approve_create(folder)
     try:
-        for command in (client.subscribe,) if exists else (client.create, client.subscribe):
+        for command in (
+            (client.subscribe,) if exists else (client.create, client.subscribe)
+        ):
             if command(quote_mailbox(folder))[0] != "OK":
                 raise MoveRefused(f"folder {folder!r} could not be created")
     finally:

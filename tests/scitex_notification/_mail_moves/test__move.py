@@ -97,7 +97,8 @@ def test_a_dry_run_moves_nothing(server, tmp_path):
 
 
 def test_only_the_named_mails_move(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     plan = run(server, tmp_path, apply=True)
     # Assert
     left = [m.uid for m in server[1].folders[FROM]]
@@ -105,35 +106,40 @@ def test_only_the_named_mails_move(server, tmp_path):
 
 
 def test_the_read_flag_stays(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     run(server, tmp_path, apply=True, uids=[1])
     # Assert
     assert "\\Seen" in server[1].folders[TO][-1].flags
 
 
 def test_mail_that_names_the_keeper_stays(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     plan = run(server, tmp_path, apply=True, uids=[4])
     # Assert
     assert (plan.protected, counts(server[1])) == ([4], (4, 1))
 
 
 def test_a_renumbered_folder_is_refused(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     plan = run(server, tmp_path, apply=True, uidvalidity="999")
     # Assert
     assert ("renumbered" in plan.error, counts(server[1])) == (True, (4, 1))
 
 
 def test_a_destination_that_does_not_exist_is_refused(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     plan = run(server, tmp_path, apply=True, destination="Archive/None")
     # Assert
     assert ("does not exist" in plan.error, len(server[1].folders[FROM])) == (True, 4)
 
 
 def test_a_new_destination_is_made_and_subscribed(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     plan = run(server, tmp_path, apply=True, destination=NEW, create=True)
     # Assert
     state = server[1]
@@ -147,7 +153,8 @@ def test_a_new_destination_is_made_and_subscribed(server, tmp_path):
 
 @pytest.mark.parametrize("options", [{"uidvalidity": "999"}, {"uids": [4, 77]}])
 def test_no_folder_is_made_when_nothing_can_move(server, tmp_path, options):
-    # Arrange / Act
+    # Arrange
+    # Act
     run(server, tmp_path, apply=True, destination=NEW, create=True, **options)
     # Assert
     assert (NEW in server[1].folders, server[1].subscribed) == (False, [])
@@ -163,7 +170,8 @@ def test_a_folder_left_unsubscribed_is_subscribed_by_the_next_run(server, tmp_pa
 
 
 def test_a_dry_run_makes_no_folder(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     plan = run(server, tmp_path, destination=NEW, create=True)
     # Assert
     assert (plan.creates, plan.to_move, NEW in server[1].folders) == (
@@ -184,13 +192,17 @@ def test_a_dry_run_makes_no_folder(server, tmp_path):
     ],
 )
 def test_the_folder_permission_covers_one_name_only(command):
-    # Arrange / Act / Assert
+    # Arrange
+    # Act
+    # Assert
     with pytest.raises(PermissionError):
         check_imap_command(*command, create=NEW)
 
 
 def test_without_permission_no_folder_can_be_made():
-    # Arrange / Act / Assert
+    # Arrange
+    # Act
+    # Assert
     with pytest.raises(PermissionError):
         check_imap_command("CREATE", f'"{NEW}"')
 
@@ -205,14 +217,16 @@ def test_an_ok_without_effect_is_an_error(server, tmp_path):
 
 
 def test_limit_moves_only_the_first(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     plan = run(server, tmp_path, apply=True, limit=1)
     # Assert
     assert (plan.moved, counts(server[1])) == ([1], (3, 2))
 
 
 def test_the_log_names_each_mail_by_its_hash_only(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     run(server, tmp_path, apply=True)
     # Assert
     text = (tmp_path / "logs" / "moves.jsonl").read_text()
@@ -226,7 +240,9 @@ def test_the_log_names_each_mail_by_its_hash_only(server, tmp_path):
 
 
 def test_the_same_folder_twice_is_refused(server, tmp_path):
-    # Arrange / Act / Assert
+    # Arrange
+    # Act
+    # Assert
     with pytest.raises(MoveRefused):
         run(server, tmp_path, destination=FROM)
 

@@ -85,7 +85,8 @@ def test_a_plan_outside_the_limits_is_refused(env, rows):
 
 
 def test_the_password_is_never_printed(env):
-    # Arrange / Act
+    # Arrange
+    # Act
     result = invoke(env, [(FROM, 1, "move")], "--yes")
     # Assert
     assert "unique-secret-value" not in result.output
