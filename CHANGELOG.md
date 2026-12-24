@@ -7,6 +7,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `mail-moves apply PLAN.csv`: move mails named one by one from one pinned folder
+  into another (both given by the launcher), for example back out of Trash. UID
+  MOVE only, a dry run without `--yes`, a log, both folders read back. The guard
+  can allow making exactly one named folder; DELETE and RENAME stay refused.
+- Notice filing can wait (`only_seen`, `min_age_hours`) and leave open questions
+  and flagged notices in INBOX (`keep_open_questions`); `"/"` files into the
+  parent itself; notices from `<name>+<agent>@<domain>` are recognised.
+
 ## [0.9.21] - 2026-12-24
 
 ### Added
