@@ -10,7 +10,8 @@ pin them; a caller supplies the plan and the run mode:
   SCITEX_NOTIFICATION_MOVES_IMAP_PORT    default 993
   SCITEX_NOTIFICATION_MOVES_IMAP_TLS     "0" allowed only for a loopback host (tests)
   SCITEX_NOTIFICATION_MOVES_SOURCE       the one folder mails may leave
-  SCITEX_NOTIFICATION_MOVES_DESTINATION  the one existing folder they may enter
+  SCITEX_NOTIFICATION_MOVES_DESTINATION  the one folder they may enter
+  SCITEX_NOTIFICATION_MOVES_CREATE       "1": make that folder if it does not exist
   SCITEX_NOTIFICATION_MOVES_LOG          log (0600); default
                                          ~/.scitex/notification/runtime/mail-moves/moves-log.jsonl
 
@@ -112,6 +113,7 @@ def apply_cmd(plan_file, dry_run, yes, limit, as_json):
             apply=really,
             limit=limit,
             log_path=_log_path(),
+            create=os.environ.get(ENV + "CREATE", "").strip() == "1",
         )
     except (MoveRefused, PermissionError) as exc:
         _fail(str(exc))

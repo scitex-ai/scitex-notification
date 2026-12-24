@@ -7,7 +7,7 @@ import threading
 
 import pytest
 
-from scitex_notification._imap_archiver import GuardedIMAP4
+from scitex_notification._imap_archiver import GuardedIMAP4, check_imap_command
 from scitex_notification._mail_moves import MoveRefused, describe_move, move_mails
 from tests.scitex_notification._imap_archiver.conftest import (
     MailState,
@@ -20,7 +20,18 @@ from tests.scitex_notification._imap_archiver.conftest import (
 FROM, TO = "Trash", "Archive/Partners"
 
 
+NEW = "Archive/&U9ZfFVFI-"
+
+
 class _MoveHandler(_Handler):
+    def do_CREATE(self, tag, args, state):
+        state.folders[args.strip().strip('"')] = []
+        self.send(f"{tag} OK created")
+
+    def do_SUBSCRIBE(self, tag, args, state):
+        state.subscribed.append(args.strip().strip('"'))
+        self.send(f"{tag} OK subscribed")
+
     def do_UID(self, tag, args, state):
         if args.upper().startswith("MOVE") and state.deaf:
             return self.send(f"{tag} OK done")  # answers OK, moves nothing
@@ -30,7 +41,7 @@ class _MoveHandler(_Handler):
 @pytest.fixture
 def server():
     state = MailState()
-    state.deaf = False
+    state.deaf, state.subscribed = False, []
     for uid in (1, 2, 3):
         state.add(FROM, Message(uid, {"\\Seen"}, make_raw(uid)))
     keeper = make_raw(4).replace(b"To: agent@example.org", b"To: keeper@scitex.ai")
@@ -119,6 +130,52 @@ def test_a_destination_that_does_not_exist_is_refused(server, tmp_path):
     plan = run(server, tmp_path, apply=True, destination="Archive/None")
     # Assert
     assert ("does not exist" in plan.error, len(server[1].folders[FROM])) == (True, 4)
+
+
+def test_a_new_destination_is_made_and_subscribed(server, tmp_path):
+    # Arrange / Act
+    plan = run(server, tmp_path, apply=True, destination=NEW, create=True)
+    # Assert
+    state = server[1]
+    assert (plan.moved, len(state.folders[NEW]), state.subscribed, plan.error) == (
+        [1, 3],
+        2,
+        [NEW],
+        "",
+    )
+
+
+def test_a_dry_run_makes_no_folder(server, tmp_path):
+    # Arrange / Act
+    plan = run(server, tmp_path, destination=NEW, create=True)
+    # Assert
+    assert (plan.creates, plan.to_move, NEW in server[1].folders) == (
+        True,
+        [1, 3],
+        False,
+    )
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        ("CREATE", '"Other"'),
+        ("SUBSCRIBE", '"Archive"'),
+        ("DELETE", f'"{NEW}"'),
+        ("RENAME", f'"{NEW}"', '"x"'),
+        ("UNSUBSCRIBE", f'"{NEW}"'),
+    ],
+)
+def test_the_folder_permission_covers_one_name_only(command):
+    # Arrange / Act / Assert
+    with pytest.raises(PermissionError):
+        check_imap_command(*command, create=NEW)
+
+
+def test_without_permission_no_folder_can_be_made():
+    # Arrange / Act / Assert
+    with pytest.raises(PermissionError):
+        check_imap_command("CREATE", f'"{NEW}"')
 
 
 def test_an_ok_without_effect_is_an_error(server, tmp_path):

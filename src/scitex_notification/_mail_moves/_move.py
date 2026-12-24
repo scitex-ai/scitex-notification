@@ -32,6 +32,7 @@ class MovePlan:
     folder: str
     destination: str
     applied: bool = False
+    creates: bool = False
     asked: int = 0
     uidvalidity: str = ""
     to_move: list[int] = field(default_factory=list)
@@ -65,6 +66,21 @@ def _records(plan: MovePlan, uids, hashes: dict[int, str], status: str) -> list[
     ]
 
 
+def _exists(client, folder: str) -> bool:
+    return client.select(quote_mailbox(folder), readonly=True)[0] == "OK"
+
+
+def _create(client, folder: str) -> None:
+    """Make and subscribe one folder (mail programs show subscribed ones only)."""
+    client.approve_create(folder)
+    try:
+        for command in (client.create, client.subscribe):
+            if command(quote_mailbox(folder))[0] != "OK":
+                raise MoveRefused(f"folder {folder!r} could not be created")
+    finally:
+        client.revoke_create()
+
+
 def _hashes_in(client, folder: str) -> Counter:
     """How often each Message-ID is in ``folder`` (EXAMINE only)."""
     if client.select(quote_mailbox(folder), readonly=True)[0] != "OK":
@@ -78,7 +94,7 @@ def _move(client, plan: MovePlan, hashes, before: Counter, log_path: Path) -> No
     try:
         for start in range(0, len(plan.to_move), CHUNK):
             chunk = plan.to_move[start : start + CHUNK]
-            client.approve_move(chunk, plan.destination)
+            client.approve_move(chunk, plan.destination, plan.folder)
             if client.select(quote_mailbox(plan.folder), readonly=False)[0] != "OK":
                 raise MoveRefused("the folder could not be opened for moving")
             if _response(client, "UIDVALIDITY") != plan.uidvalidity:
@@ -118,12 +134,13 @@ def move_mails(
     apply: bool = False,
     limit: int | None = None,
     log_path: Path | None = None,
+    create: bool = False,
 ) -> MovePlan:
     """Plan (with ``apply=True``: perform) the move of ``uids`` to ``destination``.
 
     ``client`` must be the guarded client; both names are spelled as the server
-    spells them and both folders must exist (none is created). ``uidvalidity``
-    is the numbering under which the mails were listed; a folder renumbered
+    spells them. With ``create`` a destination that does not exist is made and
+    subscribed first; otherwise both must exist. ``uidvalidity`` is the numbering under which the mails were listed; a folder renumbered
     since is refused. A mail without Message-ID or one that names a protected
     address stays where it is. Only UID MOVE is used, so a mail is never in no
     folder; flags stay. What counts as moved is what a second read of both
@@ -143,7 +160,11 @@ def move_mails(
             append_archive_log(Path(log_path), [])  # fail before any change
             if "MOVE" not in server_capabilities(client):
                 raise MoveRefused("the server does not offer MOVE")
-        before = _hashes_in(client, destination)
+        plan.creates = create and not _exists(client, destination)
+        if plan.creates and apply:
+            _create(client, destination)
+        missing = plan.creates and not apply
+        before = Counter() if missing else _hashes_in(client, destination)
         if client.select(quote_mailbox(folder), readonly=True)[0] != "OK":
             raise MoveRefused(f"folder {folder!r} could not be opened")
         plan.uidvalidity = _response(client, "UIDVALIDITY")
@@ -186,6 +207,8 @@ def describe_move(plan: MovePlan) -> str:
     count = len(plan.moved) if plan.applied else len(plan.to_move)
     done = "moved" if plan.applied else "would move (dry run)"
     line = f"{plan.folder} -> {plan.destination}: {plan.asked} asked, {done}: {count}"
+    if plan.creates:
+        line += ", new folder"
     if plan.missing:
         line += f", not there: {len(plan.missing)}"
     if plan.protected:
