@@ -63,8 +63,7 @@ stxn.alert("Training complete!")
 # Specific backend, no fallback
 stxn.alert("Error in pipeline", backend="email", level="error")
 
-# Several channels: one call per backend
-# (a list is a fallback order: it stops at the first success)
+# Several channels: one call each (a list stops at the first success)
 for backend in ("audio", "email"):
     stxn.alert("Critical!", backend=backend)
 
@@ -98,7 +97,7 @@ use `send`, `show-config`, `list-backends`, `send-sms`.
 
 | Tool | Purpose |
 |------|---------|
-| `notify` | Send on `backend`, on every one of `backends`, or on the default; no fallback |
+| `notify` | Send on `backend`, all `backends` or the default; no fallback |
 | `notify_by_level` | Route by info / warning / error / critical to configured backend sets |
 | `list_notification_backends` | List every registered backend with status |
 | `available_notification_backends` | List backends that are currently working (deps + creds OK) |
@@ -108,4 +107,4 @@ use `send`, `show-config`, `list-backends`, `send-sms`.
 | `notification_send_agent_update` | Compose and send an operator notice (dry-run by default) |
 | `notification_skills_list` / `notification_skills_get` | List and read bundled agent-facing skills |
 
-> Twilio: `notify` with `backend="twilio"` makes a phone call. SMS is only `sms()` in Python and `send-sms` on the CLI. Documents: `document_*` tools (see 24).
+> `notify` with `backend="twilio"` phones; SMS only by `sms()` or `send-sms`. Documents: `document_*` tools (see 24).
