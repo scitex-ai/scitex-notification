@@ -23,6 +23,7 @@ from ._helpers import group_to_json, print_help_recursive
 from ._inbox_cmds import COMMANDS as _INBOX_COMMANDS
 from ._mcp_cmds import mcp
 from ._message_cmds import COMMANDS as _MESSAGE_COMMANDS
+from ._mail_tags_cmds import COMMANDS as _MAIL_TAGS_COMMANDS
 from ._notices_cmds import COMMANDS as _NOTICES_COMMANDS
 from ._notify_cmds import (  # noqa: F401
     call,
@@ -135,6 +136,8 @@ for _command in _EMAIL_COMMANDS:
 for _command in _DRAFTS_COMMANDS:
     cli.add_command(_command)
 for _command in _NOTICES_COMMANDS:
+    cli.add_command(_command)
+for _command in _MAIL_TAGS_COMMANDS:
     cli.add_command(_command)
 for _command in _INBOX_COMMANDS:
     cli.add_command(_command)

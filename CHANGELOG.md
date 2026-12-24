@@ -601,6 +601,10 @@ The first published version since 0.9.14.
 ## [Unreleased]
 
 ### Added
+- `mail-tags add|remove PLAN.csv`: our own tags (IMAP keywords, as Thunderbird
+  stores its tags) on mails named one by one. Only tags and one folder tree given
+  by the launcher; the guarded client refuses system flags, moves, copies and
+  deletion while tagging. A dry run without `--yes`, a log, read back after writing.
 - Docs: "Google Calendar Channel Setup" guide (`docs/sphinx/calendar_setup.rst`):
   Google Cloud API / audience / Desktop client, host secrets layout,
   authorize over a forward or reverse SSH tunnel, the Testing-mode ~7-day
