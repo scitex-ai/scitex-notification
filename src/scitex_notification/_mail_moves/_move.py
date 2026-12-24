@@ -70,11 +70,14 @@ def _exists(client, folder: str) -> bool:
     return client.select(quote_mailbox(folder), readonly=True)[0] == "OK"
 
 
-def _create(client, folder: str) -> None:
-    """Make and subscribe one folder (mail programs show subscribed ones only)."""
+def _ensure(client, folder: str, exists: bool) -> None:
+    """Make one folder if needed and subscribe it (mail programs show subscribed ones only).
+
+    An existing folder is subscribed again: an earlier run may have failed in between.
+    """
     client.approve_create(folder)
     try:
-        for command in (client.create, client.subscribe):
+        for command in (client.subscribe,) if exists else (client.create, client.subscribe):
             if command(quote_mailbox(folder))[0] != "OK":
                 raise MoveRefused(f"folder {folder!r} could not be created")
     finally:
@@ -160,11 +163,6 @@ def move_mails(
             append_archive_log(Path(log_path), [])  # fail before any change
             if "MOVE" not in server_capabilities(client):
                 raise MoveRefused("the server does not offer MOVE")
-        plan.creates = create and not _exists(client, destination)
-        if plan.creates and apply:
-            _create(client, destination)
-        missing = plan.creates and not apply
-        before = Counter() if missing else _hashes_in(client, destination)
         if client.select(quote_mailbox(folder), readonly=True)[0] != "OK":
             raise MoveRefused(f"folder {folder!r} could not be opened")
         plan.uidvalidity = _response(client, "UIDVALIDITY")
@@ -186,7 +184,15 @@ def move_mails(
                 hashes[uid] = item.message_id_sha256
         if limit is not None:
             plan.to_move = plan.to_move[: max(0, limit)]
+        # Only now, with a valid source and a mail left to move, may a folder be made.
+        exists = _exists(client, destination)
+        if not exists and not create:
+            raise MoveRefused(f"folder {destination!r} does not exist")
+        plan.creates = not exists and bool(plan.to_move)
         if apply and plan.to_move:
+            if create:
+                _ensure(client, destination, exists)
+            before = _hashes_in(client, destination)
             _move(client, plan, hashes, before, Path(log_path))
     except (
         MoveRefused,

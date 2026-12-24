@@ -145,6 +145,23 @@ def test_a_new_destination_is_made_and_subscribed(server, tmp_path):
     )
 
 
+@pytest.mark.parametrize("options", [{"uidvalidity": "999"}, {"uids": [4, 77]}])
+def test_no_folder_is_made_when_nothing_can_move(server, tmp_path, options):
+    # Arrange / Act
+    run(server, tmp_path, apply=True, destination=NEW, create=True, **options)
+    # Assert
+    assert (NEW in server[1].folders, server[1].subscribed) == (False, [])
+
+
+def test_a_folder_left_unsubscribed_is_subscribed_by_the_next_run(server, tmp_path):
+    # Arrange
+    server[1].folders[NEW] = []
+    # Act
+    plan = run(server, tmp_path, apply=True, destination=NEW, create=True)
+    # Assert
+    assert (plan.moved, plan.creates, server[1].subscribed) == ([1, 3], False, [NEW])
+
+
 def test_a_dry_run_makes_no_folder(server, tmp_path):
     # Arrange / Act
     plan = run(server, tmp_path, destination=NEW, create=True)
