@@ -21,6 +21,7 @@ HEAD = "folder,raw_folder,uidvalidity,uid,subject,tag\n"
 @pytest.fixture
 def env(server, tmp_path):  # noqa: F811
     (host, port), state = server
+    state.uidvalidity = 7
     return (
         {
             "SCITEX_NOTIFICATION_TAGS_USER": "me@example.org",
@@ -41,11 +42,6 @@ def invoke(env, command, rows, *args):
     plan = env[2] / "plan.csv"
     plan.write_text(HEAD + "".join(rows), encoding="utf-8")
     return CliRunner().invoke(cli, ["mail-tags", command, str(plan), *args], env=env[0])
-
-
-@pytest.fixture(autouse=True)
-def numbered(server, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(server[1], "uidvalidity", 7, raising=False)
 
 
 def row(uid, tag, folder=CASE, validity=7):
@@ -121,7 +117,8 @@ def test_remove_takes_them_off_again(env):
     ],
 )
 def test_a_plan_outside_the_limits_is_refused_whole(env, bad):
-    # Arrange / Act
+    # Arrange
+    # Act
     result = invoke(env, "add", [row(2, TAG), bad], "--yes")
     # Assert
     assert (result.exit_code, env[1].commands) == (2, [])
@@ -157,7 +154,8 @@ def test_a_plan_that_is_no_ordinary_file_is_refused(env):
 
 
 def test_the_password_is_never_printed(env):
-    # Arrange / Act
+    # Arrange
+    # Act
     result = invoke(env, "add", [row(1, TAG)], "--yes")
     # Assert
     assert "unique-secret-value" not in result.output

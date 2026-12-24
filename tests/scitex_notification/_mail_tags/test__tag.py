@@ -92,14 +92,16 @@ def test_dry_run_changes_nothing_and_writes_no_log(server, tmp_path):
 
 
 def test_dry_run_never_opens_a_folder_for_writing(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     run(server, tmp_path)
     # Assert
     assert not [c for c in server[1].commands if " SELECT " in c or " STORE " in c]
 
 
 def test_apply_adds_the_keyword_and_keeps_every_other_flag(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     run(server, tmp_path, apply=True)
     # Assert
     assert flags(server[1]) == {
@@ -111,7 +113,8 @@ def test_apply_adds_the_keyword_and_keeps_every_other_flag(server, tmp_path):
 
 
 def test_apply_issues_no_command_that_could_lose_mail(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     run(server, tmp_path, apply=True)
     # Assert
     words = " ".join(server[1].commands).upper()
@@ -119,21 +122,24 @@ def test_apply_issues_no_command_that_could_lose_mail(server, tmp_path):
 
 
 def test_limit_is_a_trial_with_one_mail(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     plan = run(server, tmp_path, apply=True, limit=1)
     # Assert
     assert (plan.changed, flags(server[1])[2]) == ([1], {"\\Seen", "$label1"})
 
 
 def test_only_the_mails_named_are_tagged(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     plan = run(server, tmp_path, apply=True, uids=[2, 99], uidvalidity="1700000000")
     # Assert
     assert (plan.changed, flags(server[1])[1]) == ([2], set())
 
 
 def test_a_renumbered_folder_is_refused_before_any_change(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     plan = run(server, tmp_path, apply=True, uids=[2], uidvalidity="1600000000")
     # Assert
     assert ("renumbered" in plan.error, TAG in flags(server[1])[2]) == (True, False)
@@ -149,7 +155,8 @@ def test_remove_is_the_way_back(server, tmp_path):
 
 
 def test_log_names_each_mail_before_and_after(server, tmp_path):
-    # Arrange / Act
+    # Arrange
+    # Act
     run(server, tmp_path, apply=True)
     # Assert
     lines = (tmp_path / "logs" / "tags.jsonl").read_text().splitlines()
@@ -185,7 +192,8 @@ def test_an_ok_without_effect_is_reported_as_an_error(server, tmp_path):
 def test_only_keywords_of_ours(server, tmp_path, word):
     # Arrange
     call = lambda: run(server, tmp_path, keyword=word)  # noqa: E731
-    # Act / Assert
+    # Act
+    # Assert
     with pytest.raises(TagRefused):
         call()
 
@@ -219,7 +227,8 @@ GUARD = {
 def test_guard_refuses_everything_else_while_tagging(command):
     # Arrange
     call = lambda: check_imap_command(*command, **GUARD)  # noqa: E731
-    # Act / Assert
+    # Act
+    # Assert
     with pytest.raises(PermissionError):
         call()
 
