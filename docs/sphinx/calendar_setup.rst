@@ -10,7 +10,7 @@ dependency and no browser after the one-time setup below.
 Every entry follows these rules, and the package enforces them:
 
 * zero duration (start equals end), **Free**, **Private**, reminders off
-* the calendar's colour if it is SciTeX navy ``#1E293B``, else event colour ``9``
+* the calendar's own colour, no event colour
 * no duplicates: the same title at the same second in the same calendar
   returns ``status: "exists"`` and writes nothing
 * every new entry is read back and verified; a broken rule raises ``CalendarError``
