@@ -27,9 +27,11 @@ _READ_ONLY_VERBS = frozenset(
 )
 _READ_ONLY_UID = frozenset({"SEARCH", "FETCH"})
 _ARCHIVE_UID = frozenset({"MOVE", "COPY", "STORE", "EXPUNGE"})
-# BODY[...] and RFC822 / RFC822.TEXT set \Seen; BODY.PEEK[...], RFC822.SIZE,
-# RFC822.HEADER and FLAGS do not.
-_SEEN_SETTING_FETCH = re.compile(r"BODY\[|\bRFC822(\.TEXT)?(?=[\s)]|$)")
+# BODY[...], BINARY[...] and RFC822 / RFC822.TEXT set \Seen; the .PEEK forms,
+# RFC822.SIZE, RFC822.HEADER and FLAGS do not.
+_SEEN_SETTING_FETCH = re.compile(r"(?:BODY|BINARY)\[|\bRFC822(\.TEXT)?(?=[\s)]|$)")
+# An argument is one line of plain text.
+_CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 MAX_RANGE = 10000
 # Flags a draft may carry on APPEND: \Draft is required, \Seen optional.
 _DRAFT_FLAGS = frozenset({"\\DRAFT", "\\SEEN"})
@@ -185,6 +187,8 @@ def check_imap_command(
     args = tuple(
         a.decode("utf-8", "replace") if isinstance(a, bytes) else a for a in args
     )
+    if any(_CONTROL.search(str(a)) for a in (name, *args)):
+        raise PermissionError("IMAP arguments may not contain control characters")
     name = str(name).upper()
     keywords = frozenset(keywords)
     tagging = bool(keywords)
@@ -251,6 +255,7 @@ class _GuardMixin:
         if not wanted or not all(KEYWORD.fullmatch(word) for word in wanted):
             raise PermissionError(f"not a keyword of ours: {sorted(wanted)}")
         self.revoke_archive()
+        self.revoke_draft_append()
         self._approved_uids = frozenset(int(u) for u in uids)
         self._select_only = folder
         self._keywords = wanted

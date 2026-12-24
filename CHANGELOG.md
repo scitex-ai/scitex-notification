@@ -7,6 +7,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.21] - 2026-12-24
+
+### Added
+- `scitex-notification mail-tags add|remove PLAN.csv`: our own tags (IMAP keywords) on
+  mails that a list names one by one. A dry run without `--yes`; nothing is moved,
+  deleted or marked read; a folder that was renumbered since the list was made is
+  refused.
+
+### Changed
+- The IMAP guard refuses arguments with control characters, and `BINARY[...]` fetches
+  like `BODY[...]` ones.
+
 ## [0.9.20] - 2026-12-24
 
 The first published version since 0.9.14.

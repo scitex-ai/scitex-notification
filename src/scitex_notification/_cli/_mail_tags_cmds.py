@@ -15,8 +15,10 @@ launcher can pin them; a caller supplies the plan and the run mode:
                                       ~/.scitex/notification/runtime/mail-tags/tags-log.jsonl
 
 The plan is a CSV file with the columns ``raw_folder`` (the folder as the
-server spells it), ``uid`` and ``tag`` (empty = leave this mail alone); other
-columns are ignored.
+server spells it), ``uidvalidity`` and ``uid`` (as the server gave them when the
+list was made) and ``tag`` (empty = leave this mail alone); other columns are
+ignored. A folder whose UIDVALIDITY changed since is refused: its UIDs name other
+mails now.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ import csv
 import imaplib
 import json
 import os
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -32,6 +35,11 @@ from pathlib import Path
 import click
 
 ENV = "SCITEX_NOTIFICATION_TAGS_"
+#: A UID or UIDVALIDITY: a positive number in plain digits, at most 32 bits.
+_NUMBER = re.compile(r"[1-9][0-9]{0,9}")
+#: More rows than this is not a list somebody looked through.
+MAX_ROWS = 20_000
+MAX_BYTES = 10_000_000
 
 
 class PlanError(ValueError):
@@ -69,26 +77,42 @@ def _log_path() -> Path:
     return Path(os.environ.get(ENV + "LOG") or default / "tags-log.jsonl")
 
 
-def read_plan(path: Path, root: str, allowed) -> dict[tuple[str, str], list[int]]:
-    """{(folder, tag): [uid, ...]}; anything outside root or the tags is refused."""
-    wanted: dict[tuple[str, str], list[int]] = defaultdict(list)
-    seen = set()
+def read_plan(
+    path: Path, root: str, allowed
+) -> dict[tuple[str, str, str], list[int]]:
+    """{(folder, uidvalidity, tag): [uid, ...]}; anything outside root or the tags
+    is refused."""
+    wanted: dict[tuple[str, str, str], list[int]] = defaultdict(list)
+    seen, numbered = set(), {}
+    if not path.is_file() or path.stat().st_size > MAX_BYTES:
+        raise PlanError("the plan is a CSV file of at most 10 MB")
     with path.open(encoding="utf-8", newline="") as stream:
         rows = csv.DictReader(stream)
-        if not {"raw_folder", "uid", "tag"} <= set(rows.fieldnames or ()):
-            raise PlanError("the plan needs the columns raw_folder, uid and tag")
+        if not {"raw_folder", "uidvalidity", "uid", "tag"} <= set(rows.fieldnames or ()):
+            raise PlanError(
+                "the plan needs the columns raw_folder, uidvalidity, uid and tag"
+            )
         for number, row in enumerate(rows, 2):
+            if number > MAX_ROWS:
+                raise PlanError(f"more than {MAX_ROWS} rows")
             folder, tag = row["raw_folder"] or "", (row["tag"] or "").strip()
             if folder != root and not folder.startswith(root + "/"):
                 raise PlanError(f"line {number}: a folder outside {root}")
+            if not folder.isprintable() or not folder.isascii():
+                raise PlanError(f"line {number}: not a folder name as the server spells it")
             if not tag:
                 continue
             if tag not in allowed:
                 raise PlanError(f"line {number}: {tag!r} is not one of the tags")
-            if not (row["uid"] or "").isdigit() or (folder, row["uid"]) in seen:
+            uid, validity = row["uid"] or "", row["uidvalidity"] or ""
+            if not _NUMBER.fullmatch(uid) or (folder, uid) in seen:
                 raise PlanError(f"line {number}: the uid is missing or listed twice")
-            seen.add((folder, row["uid"]))
-            wanted[folder, tag].append(int(row["uid"]))
+            if not _NUMBER.fullmatch(validity):
+                raise PlanError(f"line {number}: the uidvalidity is missing")
+            if numbered.setdefault(folder, validity) != validity:
+                raise PlanError(f"line {number}: two uidvalidities for one folder")
+            seen.add((folder, uid))
+            wanted[folder, validity, tag].append(int(uid))
     return dict(wanted)
 
 
@@ -110,7 +134,7 @@ def _run(plan_file: Path, yes: bool, limit: int | None, as_json: bool, remove: b
             ident["password"],
             tls=ident["tls"],
         )
-        for (folder, tag), uids in sorted(wanted.items()):
+        for (folder, validity, tag), uids in sorted(wanted.items()):
             if left is not None and left <= 0:
                 break
             plan = tag_folder(
@@ -118,6 +142,7 @@ def _run(plan_file: Path, yes: bool, limit: int | None, as_json: bool, remove: b
                 folder=folder,
                 keyword=tag,
                 uids=uids,
+                uidvalidity=validity,
                 remove=remove,
                 apply=yes,
                 limit=left,
