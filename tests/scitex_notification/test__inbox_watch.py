@@ -115,3 +115,33 @@ def test_cli_email_show_cron_prints_line():
     result = CliRunner().invoke(cli, args)
     # Assert
     assert result.output.strip() == "*/5 * * * * scitex-notification email check-inbox --agent w1"
+
+
+def _show_cron(tmp_path, *options):
+    """Run `email show-cron` with a private config that says 17 minutes."""
+    config = tmp_path / "config.yaml"
+    config.write_text("notification:\n  agent_inbox_watch:\n    minutes: 17\n")
+    env = {
+        "SCITEX_NOTIFICATION_CONFIG": str(config),
+        "SCITEX_NOTIFICATION_AGENT_INBOX_MINUTES": None,
+    }
+    args = ["email", "show-cron", "--agent", "w1", *options]
+    return CliRunner().invoke(cli, args, env=env)
+
+
+def test_cli_email_show_cron_takes_the_step_from_the_config(tmp_path):
+    # Arrange
+    expected = "*/17 * * * * "
+    # Act
+    result = _show_cron(tmp_path)
+    # Assert
+    assert result.output.startswith(expected)
+
+
+def test_cli_email_show_cron_option_wins_over_the_config(tmp_path):
+    # Arrange
+    expected = "*/3 * * * * "
+    # Act
+    result = _show_cron(tmp_path, "--minutes", "3")
+    # Assert
+    assert result.output.startswith(expected)

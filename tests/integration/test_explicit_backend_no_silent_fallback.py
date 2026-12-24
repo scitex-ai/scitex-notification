@@ -232,4 +232,49 @@ def test_bare_default_path_returns_false_without_raising(
     assert is_plain_false is True
 
 
+def test_failing_backend_error_survives_a_running_event_loop(registered_probes):
+    """In a notebook the caller sees the backend's error, not an asyncio one."""
+    # Arrange
+    import asyncio
+
+    async def notebook_cell():
+        try:
+            notif.alert("from a cell", backend="failing_probe")
+        except RuntimeError as exc:
+            return str(exc)
+        return "nothing raised"
+
+    # Act
+    error = asyncio.run(notebook_cell())
+    # Assert
+    assert "sink suspended" in error
+
+
+def test_backend_list_stops_at_the_first_success(registered_probes):
+    """A list is a fallback order, not a broadcast."""
+
+    # Arrange
+    class _First(_RecordingBackend):
+        name = "first_probe"
+
+    BACKENDS["first_probe"] = _First
+    # Act
+    notif.alert("once", backend=["first_probe", "recording_probe"])
+    # Assert
+    assert _RecordingBackend.used is False
+
+
+def test_total_failure_logs_the_reason_per_backend(registered_probes, caplog):
+    """False alone does not say why; the reasons are logged."""
+    # Arrange
+    names = ["unavailable_probe", "failing_probe"]
+    # Act
+    notif.alert("nobody listens", backend=names)
+    # Assert
+    assert (
+        "Alert not delivered: unavailable_probe: not available; "
+        "failing_probe: sink suspended"
+    ) in caplog.text
+
+
 # EOF

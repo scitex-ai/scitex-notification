@@ -113,10 +113,15 @@ def check_agent_inbox(
 def agent_inbox_cron_line(
     *,
     agent: str,
-    minutes: int = 5,
+    minutes: int | None = None,
     command: str = "scitex-notification email check-inbox",
 ) -> str:
-    """Return a crontab line for a read-only watch (no file is modified)."""
+    """Return a crontab line for a read-only watch (no file is modified).
+
+    ``minutes`` left out: ``agent_inbox_watch.minutes`` of the config, else 5.
+    """
+    if minutes is None:
+        minutes = load_agent_inbox_watch_config().minutes
     if not 1 <= minutes <= 59:
         raise ValueError("minutes must be between 1 and 59 for a cron minute step")
     return f"*/{minutes} * * * * {command} --agent {shlex.quote(agent)}"

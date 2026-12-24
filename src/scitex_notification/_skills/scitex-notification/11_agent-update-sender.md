@@ -17,10 +17,15 @@ is handled by this package.
 
 Defaults live in local files, not in code. Resolution order (highest first):
 
-1. `--config PATH` (or `config_path=` in Python)
-2. `SCITEX_NOTIFICATION_CONFIG` / individual `SCITEX_NOTIFICATION_AGENT_UPDATE_*` env vars
-3. `<project>/.scitex/notification/config.yaml`
-4. `~/.scitex/notification/config.yaml` (or `$SCITEX_DIR/notification/config.yaml`)
+1. Options and arguments of the call
+2. `SCITEX_NOTIFICATION_AGENT_UPDATE_{AGENT,HOST,SEND_SCRIPT,EVENT_PREFIX,DRY_RUN}`;
+   they also win over the file of `--config`
+3. `--config PATH` (or `load_agent_update_config(PATH)` in Python)
+4. The file named by `SCITEX_NOTIFICATION_CONFIG`
+5. `<project>/.scitex/notification/config.yaml`
+6. `~/.scitex/notification/config.yaml` (or `$SCITEX_DIR/notification/config.yaml`)
+
+CLI and MCP take the agent from `SCITEX_CARDS_AGENT_ID` before this configuration.
 
 ```yaml
 notification:
@@ -28,12 +33,13 @@ notification:
     agent: paper-scitex-clew
     host: compute-02          # optional; hostname is the default
     refs: [paper-scitex-clew] # optional
-    send_script: /path/to/send.sh  # optional; resolved under the notification root
+    send_script: /path/to/send.sh  # required, full path; no default
     event_prefix: paper-scitex-clew
     dry_run: true             # safe default; override per call
 ```
 
-Secrets never go in this file. A template is at
+Without `send_script` (here, in the variable or as `--send-script`) every call
+fails, dry runs too. Secrets never go in this file. A template is at
 `examples/agent-update-config.yaml`.
 
 ## Python API
@@ -63,14 +69,17 @@ scitex-notification send-agent-update --title "paper gates green" \
     --agent paper-scitex-clew --done "101 tests passed" \
     --event-id paper:gates:20261130 --dry-run
 
-scitex-notification send-agent-update --title "two decisions" \
+# really sends
+scitex-notification send-agent-update --title "two decisions" --no-dry-run \
     --question '{"text":"PR?","options":["yes","wait"],"recommend":"yes"}' \
     --event-id paper:decisions:20261130
 ```
 
 Options: `--title` (required), `--event-id` (required), `--agent` (default
 `SCITEX_CARDS_AGENT_ID`), `--kind`, `--question` (repeatable JSON), `--done`,
-`--running`, `--host`, `--ref`, `--send-script`, `--out`, `--dry-run`.
+`--running`, `--host`, `--ref`, `--send-script`, `--out`, `--dry-run` /
+`--no-dry-run`. With neither, `dry_run` of the configuration decides; its default
+is true, so a real send needs `--no-dry-run`.
 
 ## MCP tool
 

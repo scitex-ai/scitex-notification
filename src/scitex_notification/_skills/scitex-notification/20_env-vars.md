@@ -13,8 +13,8 @@ Read at import time and on demand by `scitex_notification`.
 
 | Variable                                 | Purpose                                        |
 |------------------------------------------|------------------------------------------------|
-| `SCITEX_NOTIFICATION_DEFAULT_BACKEND`    | Default single backend (e.g. `audio`, `email`) |
-| `SCITEX_NOTIFICATION_ENV_SRC`            | Path to a `.env` file auto-loaded on import    |
+| `SCITEX_NOTIFICATION_DEFAULT_BACKEND`    | Backend tried first (e.g. `audio`, `email`)    |
+| `SCITEX_NOTIFICATION_ENV_SRC`            | `.env`/`.src` file or directory loaded on import; replaces variables already set |
 | `SCITEX_NOTIFICATION_CONFIG`             | Path to a YAML config file                     |
 
 ## Twilio (phone + SMS)
@@ -30,12 +30,11 @@ Read at import time and on demand by `scitex_notification`.
 
 | Variable                              | Purpose                          |
 |---------------------------------------|----------------------------------|
-| `SCITEX_NOTIFICATION_SMTP_HOST`       | SMTP server hostname             |
-| `SCITEX_NOTIFICATION_SMTP_PORT`       | SMTP server port                 |
-| `SCITEX_NOTIFICATION_SMTP_USER`       | SMTP user                        |
-| `SCITEX_NOTIFICATION_SMTP_PASSWORD`   | SMTP password                    |
-| `SCITEX_NOTIFICATION_SMTP_FROM`       | Default `From:` address          |
-| `SCITEX_NOTIFICATION_SMTP_TO`         | Default `To:` address            |
+| `SCITEX_NOTIFICATION_EMAIL_FROM`      | `From:` address and SMTP login   |
+| `SCITEX_NOTIFICATION_EMAIL_PASSWORD`  | SMTP password                    |
+| `SCITEX_NOTIFICATION_EMAIL_TO`        | Recipient                        |
+| `SCITEX_NOTIFICATION_EMAIL_SMTP_HOST` | Default `smtp.gmail.com`         |
+| `SCITEX_NOTIFICATION_EMAIL_SMTP_PORT` | Default `587`                    |
 
 ## Webhook / Telegram
 
@@ -44,17 +43,21 @@ Read at import time and on demand by `scitex_notification`.
 | `SCITEX_NOTIFICATION_WEBHOOK_URL`       | HTTP POST destination            |
 | `SCITEX_NOTIFICATION_TELEGRAM_TOKEN`    | Telegram bot token               |
 | `SCITEX_NOTIFICATION_TELEGRAM_CHAT_ID`  | Telegram chat ID                 |
+| `SCITEX_NOTIFICATION_TELEGRAM_POLLING_ENABLED` | `true`: `telegram-channel` also receives (default `false`) |
 
 ## Precedence
 
+For the backends, highest first:
+
 ```
 1. Explicit kwargs to alert / call / sms
-2. ./config.yaml (project-local)
-3. $SCITEX_NOTIFICATION_CONFIG file
-4. ~/.scitex/notification/config.yaml
-5. Environment variables above
-6. Built-in defaults
+2. Environment variables above
+3. One YAML file: $SCITEX_NOTIFICATION_CONFIG, else ~/.scitex/notification/config.yaml
+4. Built-in defaults
 ```
+
+A project's `.scitex/notification/config.yaml` is not read for the backends; the
+agent notices and the inbox watch do read it (`11_agent-update-sender.md`).
 
 See `08_configuration.md` for the YAML schema and `05_backends.md` for
 per-backend availability checks.
@@ -88,5 +91,6 @@ selects the link scheme of drive-letter paths. See
 
 `SCITEX_NOTIFICATION_FILING_{USER,PASSWORD,IMAP_HOST,IMAP_PORT,IMAP_TLS,PARENT,SENDER,LOG}`
 pin the mailbox, the parent folder and the sender for `notices
-list-folders|move`; `SCITEX_NOTIFICATION_NOTICE_FILING_{ENABLED,NEW_MAIL_ONLY,DEFAULT_FOLDER,BACKLOG_DAYS,MAX_MESSAGES}`
+list-folders|move`; `notices rescue` also needs
+`SCITEX_NOTIFICATION_FILING_{JUNK,AUTHSERV}`; `SCITEX_NOTIFICATION_NOTICE_FILING_{ENABLED,NEW_MAIL_ONLY,DEFAULT_FOLDER,BACKLOG_DAYS,MAX_MESSAGES}`
 fill knob keys the YAML omits. See [21_notice-filing](21_notice-filing.md).

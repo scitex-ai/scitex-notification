@@ -60,15 +60,16 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
                 "Send an alert through any of 9 backends — `audio` (spoken TTS), "
                 "`desktop` (OS popup), `emacs` (minibuffer), `matplotlib` (banner), "
                 "`playwright` (browser toast), `email` (SMTP), `webhook` (HTTP "
-                "POST), `telegram`, `twilio` (phone call / SMS) — with automatic "
-                "fallback if a backend fails. Drop-in replacement for `smtplib`, "
+                "POST), `telegram`, `twilio` (phone call, not SMS). There is no "
+                "fallback: only the given or the default backend is used, so read "
+                "`results`. Drop-in replacement for `smtplib`, "
                 "`plyer.notification`, `requests.post(slack_webhook)`, "
                 "`python-telegram-bot`. Use whenever the user asks to 'notify me', "
                 "'alert me when this finishes', 'beep when done', 'email me the "
                 "result', 'ping me on Telegram', 'send a desktop notification', or "
                 "is wiring up monitoring from scripts / CI / AI agents. Pass "
                 "`backend='email'` for a specific channel, or `backends=['audio', "
-                "'email']` for multi-channel. `level` sets urgency (info / warning "
+                "'email']` to send on each of them. `level` sets urgency (info / warning "
                 "/ error / critical)."
             ),
             inputSchema={
@@ -92,18 +93,21 @@ def get_tool_schemas() -> list[types.Tool]:  # type: ignore[name-defined]
                         "type": "string",
                         "description": (
                             "Backend to use (audio, desktop, email, matplotlib, "
-                            "playwright, webhook). If not specified, uses default from config."
+                            "playwright, emacs, webhook, telegram, twilio). If not "
+                            "specified, uses default from config."
                         ),
                     },
                     "backends": {
                         "type": "array",
                         "items": {"type": "string"},
-                        "description": "Multiple backends to use simultaneously",
+                        "description": "Backends to use; the message goes out on each one",
                     },
                     "timeout": {
                         "type": "number",
-                        "description": "Timeout for visual backends (matplotlib, playwright)",
-                        "default": 5.0,
+                        "description": (
+                            "Seconds a popup stays (matplotlib, playwright, emacs). "
+                            "Default: `timeouts` of the config, else 5"
+                        ),
                     },
                     "idempotency_key": {
                         "type": "string",

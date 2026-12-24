@@ -36,8 +36,9 @@ python $S --agent paper-scitex-clew --title 'check only' \
 
 `--agent` defaults to `SCITEX_CARDS_AGENT_ID`. Use a stable `--event-id` so a
 retry cannot send twice; the client dedupes per host. `--out PATH` keeps the
-generated notice JSON (mode 0600) for inspection. `--send-script PATH`
-overrides the installed skill client path when testing.
+generated notice JSON (mode 0600) for inspection. The client path has
+no default: set `notification.agent_update.send_script` or pass
+`--send-script PATH`, also for a dry run.
 
 `--kind` is inferred when omitted (questions -> NEEDS-YOU, done -> DONE,
 else FYI). Pass it to say what the operator should do, most urgent first:

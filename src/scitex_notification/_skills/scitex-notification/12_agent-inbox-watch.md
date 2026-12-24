@@ -53,7 +53,7 @@ notification:
   agent_inbox_watch:
     agent: paper-scitex-clew
     inbox_script: /path/to/signed/inbox/client
-    minutes: 5
+    minutes: 5              # step of show-cron without --minutes
 ```
 
 Env overrides: `SCITEX_NOTIFICATION_AGENT_INBOX_AGENT`, `_INBOX_SCRIPT`,

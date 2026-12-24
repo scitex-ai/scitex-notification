@@ -85,8 +85,9 @@ def cli(ctx, help_recursive, as_json):
     Notification and alerting tools
 
     \b
-    Config is loaded with the SciTeX precedence chain:
-      config.yaml -> $SCITEX_NOTIFICATION_CONFIG -> ~/.scitex/notification/config.yaml -> defaults
+    Config precedence, highest first:
+      SCITEX_NOTIFICATION_* variables -> $SCITEX_NOTIFICATION_CONFIG,
+      else ~/.scitex/notification/config.yaml -> defaults
 
     \b
     Backends (fallback order):
@@ -95,7 +96,7 @@ def cli(ctx, help_recursive, as_json):
       matplotlib - Visual popup
       playwright - Browser popup
       email      - SMTP email (slowest, most reliable)
-      twilio     - Phone call (explicit only)
+      desktop, webhook, telegram, twilio (phone call) - explicit only
 
     \b
     Documents (send/receive PDF, or FAX via gateway/provider API):
@@ -170,6 +171,9 @@ def telegram_channel_group():
 )
 def telegram_channel_start(dry_run, yes):
     """Start the Telegram channel MCP server for Claude Code.
+
+    It receives messages only with
+    SCITEX_NOTIFICATION_TELEGRAM_POLLING_ENABLED=true (default: send only).
 
     \b
     Example:
