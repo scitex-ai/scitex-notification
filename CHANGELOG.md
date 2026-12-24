@@ -11,20 +11,6 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 - `calendar add-milestone` sets no event colour any more: the calendar's own
   colour shows. `--color-id` still sets one.
-
-## [0.9.22] - 2026-12-24
-
-### Added
-
-- `mail-moves apply PLAN.csv`: move mails named one by one from one pinned folder
-  into another (both given by the launcher), for example back out of Trash. UID
-  MOVE only, a dry run without `--yes`, a log, both folders read back. The guard
-  can allow making exactly one named folder; DELETE and RENAME stay refused.
-- Notice filing can wait (`only_seen`, `min_age_hours`) and leave open questions
-  and flagged notices in INBOX (`keep_open_questions`); `"/"` files into the
-  parent itself; notices from `<name>+<agent>@<domain>` are recognised.
-
-### Changed
 - `notify()` and `send_gmail()` have no built-in default for the mail server. Set
   `SCITEX_SCHOLAR_FROM_EMAIL_SMTP_SERVER` (or pass `smtp_server=` to `send_gmail()`);
   without it they raise `ValueError`. A `@gmail.com` sender needs no setting.
@@ -45,6 +31,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 - Skill pages, README and docs: a backend list stops at the first success, and `level` never phones.
 - Skill pages: return values and errors of `alert()`, config precedence, the required
   `send_script`, the `notices rescue` variables, explicit-only backends, `docs list|get`.
+
+## [0.9.22] - 2026-12-24
+
+### Added
+
+- `mail-moves apply PLAN.csv`: move mails named one by one from one pinned folder
+  into another (both given by the launcher), for example back out of Trash. UID
+  MOVE only, a dry run without `--yes`, a log, both folders read back. The guard
+  can allow making exactly one named folder; DELETE and RENAME stay refused.
+- Notice filing can wait (`only_seen`, `min_age_hours`) and leave open questions
+  and flagged notices in INBOX (`keep_open_questions`); `"/"` files into the
+  parent itself; notices from `<name>+<agent>@<domain>` are recognised.
+
+### Fixed
 - `scitex-notification skills install` put the skills into the old folder
   `~/.scitex/dev/skills/`. It now puts them into
   `~/.scitex/skills/notification/public/` and links them into `~/.agents/skills/`
