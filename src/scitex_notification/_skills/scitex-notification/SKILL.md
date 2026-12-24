@@ -63,7 +63,7 @@ stxn.alert("Training complete!")
 # Specific backend, no fallback
 stxn.alert("Error in pipeline", backend="email", level="error")
 
-# Several: one call each (a list stops at the first success)
+# Several: one call each (a list stops at first success)
 for backend in ("audio", "email"):
     stxn.alert("Critical!", backend=backend)
 
@@ -83,7 +83,7 @@ scitex-notification send-agent-update --title "paper gates green" \
     --done "101 tests passed" --event-id paper:gates:20261130
 scitex-notification call "Wake up!" --repeat 2
 scitex-notification send-sms "Build complete"
-scitex-notification list-backends     # List available backends
+scitex-notification list-backends     # List backends
 scitex-notification show-config       # Show configuration
 scitex-notification mcp start         # Start MCP stdio server
 scitex-notification skills list       # Bundled agent-facing skills
