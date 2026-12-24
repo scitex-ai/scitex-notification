@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.22] - 2026-12-24
+
 ### Added
 
 - `mail-moves apply PLAN.csv`: move mails named one by one from one pinned folder
