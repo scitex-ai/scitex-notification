@@ -455,19 +455,28 @@ def _mail_env(**values):
         os.environ.update(saved)
 
 
+def _value_error_of(func, *args, **kwargs):
+    """The text of the ValueError ``func`` raises, or "" when it raises none."""
+    try:
+        func(*args, **kwargs)
+    except ValueError as exc:
+        return str(exc)
+    return ""
+
+
 def test_send_gmail_without_a_mail_server_raises_and_opens_no_connection():
     # Arrange
     from scitex_notification import send_gmail
 
     transport = SMTPTranscript()
     # Act
-    with _mail_env(), pytest.raises(ValueError, match="No mail server configured"):
-        send_gmail(
-            "sender@example.invalid", "synthetic-password", "recipient@example.invalid",
-            "Finished", "Public unit body", smtp_factory=transport,
+    with _mail_env():
+        error = _value_error_of(
+            send_gmail, "sender@example.invalid", "synthetic-password",
+            "recipient@example.invalid", "Finished", "Body", smtp_factory=transport,
         )
     # Assert
-    assert transport.calls == []
+    assert ("No mail server configured" in error, transport.calls) == (True, [])
 
 
 def test_notify_without_a_mail_server_raises():
@@ -476,10 +485,12 @@ def test_notify_without_a_mail_server_raises():
 
     env = {"SCITEX_EMAIL_AGENT": "sender@example.invalid"}
     # Act
-    with _mail_env(**env), pytest.raises(ValueError) as caught:
-        notify("Finished", recipient_email="recipient@example.invalid")
+    with _mail_env(**env):
+        error = _value_error_of(
+            notify, "Finished", recipient_email="recipient@example.invalid"
+        )
     # Assert
-    assert "SCITEX_SCHOLAR_FROM_EMAIL_SMTP_SERVER" in str(caught.value)
+    assert "SCITEX_SCHOLAR_FROM_EMAIL_SMTP_SERVER" in error
 
 
 def test_notify_returns_false_when_the_server_is_unreachable():

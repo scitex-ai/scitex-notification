@@ -238,13 +238,16 @@ def test_failing_backend_error_survives_a_running_event_loop(registered_probes):
     import asyncio
 
     async def notebook_cell():
-        return notif.alert("from a cell", backend="failing_probe")
+        try:
+            notif.alert("from a cell", backend="failing_probe")
+        except RuntimeError as exc:
+            return str(exc)
+        return "nothing raised"
 
     # Act
-    with pytest.raises(RuntimeError) as excinfo:
-        asyncio.run(notebook_cell())
+    error = asyncio.run(notebook_cell())
     # Assert
-    assert "sink suspended" in str(excinfo.value)
+    assert "sink suspended" in error
 
 
 def test_backend_list_stops_at_the_first_success(registered_probes):
