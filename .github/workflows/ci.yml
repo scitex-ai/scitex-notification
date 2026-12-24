@@ -4,12 +4,10 @@ name: ci
 # CANONICAL scitex CI — thin org-reusable caller (the ONE per-repo shape).
 # Rendered for scitex-notification by `scitex-dev ecosystem ci-template apply`.
 #
-# Job bodies live ONCE, org-side, at one reviewed immutable revision — a shared
+# Job bodies live ONCE, org-side, in scitex-ai/.github@main — a shared
 # workflow cannot drift per-repo (operator decision, 2026-07-21, superseding
 # the retired consolidated pr-ci.yml/release-ci.yml pair). This file carries
 # only triggers, concurrency, and thin `uses:` calls.
-# Pin the actual production commit qualified after the ordinary source merge;
-# runner-group SHA admission must not assume branch/SHA alias equivalence.
 #
 # Runner policy (operator 2026-10-03): company compute02/03/04 runners are
 # organization-only and require confirmed original actor, triggering actor
@@ -57,23 +55,29 @@ concurrency:
 # workflows that between them want one optional token. Fixed on merit.
 jobs:
   pytest-matrix:
-    uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@cd4e545a20a1e35385ffe88f4a963ae3c500819b
+    uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@main
     with:
       runs_on: ${{ vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
     secrets:
       CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   import-smoke:
-    uses: scitex-ai/.github/.github/workflows/import-smoke.yml@cd4e545a20a1e35385ffe88f4a963ae3c500819b
+    uses: scitex-ai/.github/.github/workflows/import-smoke.yml@main
     with:
       runs_on: ${{ vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
 
   quality-audit:
-    uses: scitex-ai/.github/.github/workflows/quality-audit.yml@cd4e545a20a1e35385ffe88f4a963ae3c500819b
+    uses: scitex-ai/.github/.github/workflows/quality-audit.yml@main
     with:
       runs_on: ${{ vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
 
   rtd-sphinx-build:
-    uses: scitex-ai/.github/.github/workflows/rtd-sphinx-build.yml@cd4e545a20a1e35385ffe88f4a963ae3c500819b
+    # The callee's publish-sphinx-bundle / dev-original-sphinx jobs request these.
+    # GitHub checks them at startup even when those jobs are skipped, so a repo
+    # whose default GITHUB_TOKEN is read-only must grant them here explicitly.
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: scitex-ai/.github/.github/workflows/rtd-sphinx-build.yml@main
     with:
       runs_on: ${{ vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
