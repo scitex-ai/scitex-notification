@@ -14,6 +14,8 @@ from __future__ import annotations
 import os
 from contextlib import contextmanager
 
+import pytest
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -283,6 +285,39 @@ def test_reload_runs_without_raising():
 
     # Assert
     assert completed is True
+
+
+# ---------------------------------------------------------------------------
+# configured popup timeouts reach the popup backends
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("name", ["matplotlib", "playwright"])
+def test_timeout_env_var_sets_the_popup_time(name, tmp_path):
+    # Arrange
+    from scitex_notification._backends import get_backend
+    from scitex_notification._backends._config import UIConfig
+
+    env = {
+        "SCITEX_DIR": str(tmp_path),
+        f"SCITEX_NOTIFICATION_TIMEOUT_{name.upper()}": "12.5",
+    }
+    # Act
+    with _scoped_env(env):
+        UIConfig.reset()
+        timeout = get_backend(name).timeout
+    UIConfig.reset()
+    # Assert
+    assert timeout == 12.5
+
+
+@pytest.mark.parametrize("name", ["matplotlib", "playwright"])
+def test_timeout_argument_wins_over_the_config(name):
+    # Arrange
+    from scitex_notification._backends import get_backend
+
+    # Act
+    timeout = get_backend(name, timeout=1.5).timeout
+    # Assert
+    assert timeout == 1.5
 
 
 # EOF

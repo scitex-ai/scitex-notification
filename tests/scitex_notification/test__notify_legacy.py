@@ -18,8 +18,10 @@ SMTP or email delivery. notify and other notification backends are not sent.
 from __future__ import annotations
 
 import logging
+import os
 import socket
 import types
+from contextlib import contextmanager
 
 import pytest
 
@@ -257,7 +259,7 @@ def test_send_gmail_requested_confirmation_is_verbatim_stdout(
 
     # Assert
     assert (result, captured.out, captured.err, transport.calls, _logger_state()) == (
-        None, expected, "",
+        True, expected, "",
         [("construct", "smtp.example.invalid", 2525), ("starttls",),
          ("login", "sender@example.invalid", "synthetic-password"),
          ("send_message",), ("quit",)], before,
@@ -283,7 +285,7 @@ def test_send_gmail_quiet_success_keeps_the_full_synthetic_transaction(
 
     # Assert
     assert (result, captured.out, captured.err, transport.calls, _logger_state()) == (
-        None, "", "",
+        True, "", "",
         [("construct", "smtp.gmail.com", 587), ("starttls",),
          ("login", "sender@gmail.com", "synthetic-password"),
          ("send_message",), ("quit",)], before,
@@ -337,7 +339,7 @@ def test_send_gmail_cc_mime_and_summary_are_unchanged(
         message["To"], message["Cc"], transport.recipients,
         message.get_payload()[0].get_payload(decode=True).decode("utf-8"),
     ) == (
-        None, expected, "", "Finished", "Unit Sender <sender@example.invalid>",
+        True, expected, "", "Finished", "Unit Sender <sender@example.invalid>",
         "recipient@example.invalid", cc_header, recipients, "日本語 public body",
     )
 
@@ -378,24 +380,24 @@ def test_send_gmail_real_attachment_mime_and_verbatim_paths(
         [part.get_payload(decode=True) for part in parts],
         [part.get_filename() for part in parts[1:]], transport.calls[-1],
     ) == (
-        None, expected, "", "ID: public-unit-47",
+        True, expected, "", "ID: public-unit-47",
         [b"Public unit body", b"ERROR done\n", bytes([0, 1, 2, 255])],
         [log_path.name, binary_path.name], ("quit",),
     )
 
 
 @pytest.mark.parametrize(
-    "failure", ["construct", "starttls", "login", "send_message", "quit"]
+    "failure", ["construct", "starttls", "login", "send_message"]
 )
 def test_send_gmail_failed_stage_stays_diagnostic_and_never_confirms(
     failure, diagnostic_threshold, capsys, caplog
 ):
-    """Synthetic failures retain existing stop/error/None behavior, not delivery."""
+    """Synthetic failures retain existing stop/error behavior and return False."""
     # Arrange
     from scitex_notification import send_gmail
 
     transport = SMTPTranscript(failure=failure)
-    stages = ["construct", "starttls", "login", "send_message", "quit"]
+    stages = ["construct", "starttls", "login", "send_message"]
     expected_stages = stages[: stages.index(failure) + 1]
     before = _logger_state()
 
@@ -419,4 +421,81 @@ def test_send_gmail_failed_stage_stays_diagnostic_and_never_confirms(
         or "Email was sent:" in captured.err,
         [call[0] for call in transport.calls],
         _logger_state(),
-    ) == (None, "", True, False, expected_stages, before)
+    ) == (False, "", True, False, expected_stages, before)
+
+
+def test_send_gmail_counts_as_sent_when_only_the_goodbye_fails():
+    """The server accepted the mail; False would invite a second send."""
+    # Arrange
+    from scitex_notification import send_gmail
+
+    transport = SMTPTranscript(failure="quit")
+    # Act
+    result = send_gmail(
+        "sender@example.invalid", "synthetic-password", "recipient@example.invalid",
+        "Finished", "Public unit body", verbose=False,
+        smtp_server="smtp.example.invalid", smtp_factory=transport,
+    )
+    # Assert
+    assert result is True
+
+
+@contextmanager
+def _mail_env(**values):
+    """Only the given SCITEX_* mail variables are set; the rest is restored."""
+    saved = {k: v for k, v in os.environ.items() if "EMAIL" in k}
+    for key in saved:
+        del os.environ[key]
+    os.environ.update(values)
+    try:
+        yield
+    finally:
+        for key in values:
+            os.environ.pop(key, None)
+        os.environ.update(saved)
+
+
+def test_send_gmail_without_a_mail_server_raises_and_opens_no_connection():
+    # Arrange
+    from scitex_notification import send_gmail
+
+    transport = SMTPTranscript()
+    # Act
+    with _mail_env(), pytest.raises(ValueError, match="No mail server configured"):
+        send_gmail(
+            "sender@example.invalid", "synthetic-password", "recipient@example.invalid",
+            "Finished", "Public unit body", smtp_factory=transport,
+        )
+    # Assert
+    assert transport.calls == []
+
+
+def test_notify_without_a_mail_server_raises():
+    # Arrange
+    from scitex_notification import notify
+
+    env = {"SCITEX_EMAIL_AGENT": "sender@example.invalid"}
+    # Act
+    with _mail_env(**env), pytest.raises(ValueError) as caught:
+        notify("Finished", recipient_email="recipient@example.invalid")
+    # Assert
+    assert "SCITEX_SCHOLAR_FROM_EMAIL_SMTP_SERVER" in str(caught.value)
+
+
+def test_notify_returns_false_when_the_server_is_unreachable():
+    """A closed loopback port: a real connection error, nothing can be sent."""
+    # Arrange
+    from scitex_notification import notify
+
+    with socket.create_server(("127.0.0.1", 0)) as probe:
+        port = probe.getsockname()[1]
+    env = {
+        "SCITEX_EMAIL_AGENT": "sender@example.invalid",
+        "SCITEX_SCHOLAR_FROM_EMAIL_SMTP_SERVER": "127.0.0.1",
+        "SCITEX_SCHOLAR_FROM_EMAIL_SMTP_PORT": str(port),
+    }
+    # Act
+    with _mail_env(**env):
+        result = notify("Finished", recipient_email="recipient@example.invalid")
+    # Assert
+    assert result is False

@@ -7,17 +7,17 @@
 Usage:
     import scitex_notification as stxn
 
-    # Simple alert - uses fallback priority (audio -> emacs -> desktop -> ...)
+    # Simple alert - audio -> emacs -> matplotlib -> playwright -> email
     stxn.alert("2FA required!")
 
     # Specify backend (no fallback)
     stxn.alert("Error", backend="email")
 
-    # Multiple backends (tries all)
-    stxn.alert("Critical", backend=["audio", "email"])
+    # Own fallback list: tried in order, stops at the first success
+    stxn.alert("Critical", backend=["email", "audio"])
 
-    # Use fallback explicitly
-    stxn.alert("Important", fallback=True)
+    # Named backend first, then the default order
+    stxn.alert("Important", backend="email", fallback=True)
 
     # Make a phone call via Twilio
     stxn.call("Critical alert!")
@@ -26,7 +26,7 @@ Usage:
     stxn.sms("Build done!")
 
 Environment Variables:
-    SCITEX_NOTIFICATION_DEFAULT_BACKEND: audio, email, desktop, webhook
+    SCITEX_NOTIFICATION_DEFAULT_BACKEND: any backend name; tried first (audio)
     SCITEX_NOTIFICATION_ENV_SRC: path to .env file to auto-load on import
 """
 
@@ -35,6 +35,8 @@ from __future__ import annotations
 import asyncio
 import os
 from typing import Optional, Union
+
+import scitex_logging as _slogging
 
 from ._env_loader import load_scitex_notification_env as _load_env
 
@@ -259,6 +261,8 @@ __all__ = [
     "__version__",
 ]
 
+_log = _slogging.getLogger(__name__)
+
 # Default fallback priority order
 DEFAULT_FALLBACK_ORDER = [
     "audio",  # 1st: TTS audio (non-blocking, immediate)
@@ -292,6 +296,8 @@ async def alert_async(
         Alert title
     backend : str or list[str], optional
         Backend(s) to use. If None, walks the default fallback priority order.
+        A list is tried in order until ONE backend succeeds; it does not send
+        on every backend.
         If a single backend name is given, ONLY that backend is used (no
         silent substitution) unless ``fallback=True`` is passed explicitly.
     level : str
@@ -307,7 +313,8 @@ async def alert_async(
     Returns
     -------
     bool
-        True if the requested backend(s) delivered the alert.
+        True if one backend delivered the alert. False if none did; the
+        reason per backend is logged as a warning.
 
     Raises
     ------
@@ -316,6 +323,8 @@ async def alert_async(
         that backend is not currently available — the caller asked for a
         specific channel that cannot fire, so we fail loud instead of
         returning a quiet ``False`` that looks like a transient send failure.
+    RuntimeError
+        If that single explicit backend is available but its send fails.
     """
     try:
         lvl = _AlertLevel(level.lower())
@@ -361,8 +370,10 @@ async def alert_async(
 
     # Try backends until one succeeds.
     last_error: Optional[str] = None
+    failures: list[str] = []
     for name in backends:
         if name not in available:
+            failures.append(f"{name}: not available")
             continue
         try:
             b = _get_backend(name)
@@ -370,8 +381,10 @@ async def alert_async(
             if result.success:
                 return True
             last_error = result.error or last_error
+            failures.append(f"{name}: {result.error}")
         except Exception as e:
             last_error = str(e)
+            failures.append(f"{name}: {e}")
 
     # Fail loud for the explicit single-backend case: the one channel the
     # caller demanded tried and failed — surface its error rather than a
@@ -379,6 +392,7 @@ async def alert_async(
     if explicit_single and last_error:
         raise RuntimeError(f"Notification backend {backends[0]!r} failed: {last_error}")
 
+    _log.warning(f"Alert not delivered: {'; '.join(failures)}")
     return False
 
 
@@ -400,6 +414,7 @@ def alert(
         Alert title
     backend : str or list[str], optional
         Backend(s) to use. If None, walks the fallback priority order. A
+        list is tried in order until one backend succeeds. A
         single explicit backend is used on its own (no silent substitution)
         unless ``fallback=True`` is passed.
     level : str
@@ -411,7 +426,7 @@ def alert(
     Returns
     -------
     bool
-        True if the requested backend(s) delivered the alert.
+        True if one backend delivered the alert.
 
     Raises
     ------
@@ -430,18 +445,21 @@ def alert(
     """
     try:
         asyncio.get_running_loop()
-        import concurrent.futures
-
-        with concurrent.futures.ThreadPoolExecutor() as executor:
-            future = executor.submit(
-                asyncio.run,
-                alert_async(message, title, backend, level, fallback, **kwargs),
-            )
-            return future.result(timeout=30)
     except RuntimeError:
         return asyncio.run(
             alert_async(message, title, backend, level, fallback, **kwargs)
         )
+
+    # Outside the ``try``: a RuntimeError raised by the backend must reach the
+    # caller, not be read as "no running loop".
+    import concurrent.futures
+
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        future = executor.submit(
+            asyncio.run,
+            alert_async(message, title, backend, level, fallback, **kwargs),
+        )
+        return future.result(timeout=30)
 
 
 def call(

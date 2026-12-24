@@ -57,10 +57,13 @@ async def notify_handler(
     level: str = "info",
     backend: Optional[str] = None,
     backends: Optional[list[str]] = None,
-    timeout: float = 5.0,
+    timeout: Optional[float] = None,
     **kwargs,
 ) -> dict:
-    """Send notification via specified backend(s)."""
+    """Send via every given backend; there is no fallback to other ones.
+
+    ``timeout`` (popup seconds) left out: the backend's configured value.
+    """
     from .._backends import BACKENDS, NotifyLevel, get_backend
     from .._backends._config import get_config
 
@@ -79,6 +82,10 @@ async def notify_handler(
             backend_list = [backend]
         else:
             backend_list = [config.default_backend]
+
+        send_kwargs = dict(kwargs)
+        if timeout is not None:
+            send_kwargs["timeout"] = timeout
 
         results = []
         success_count = 0
@@ -103,8 +110,7 @@ async def notify_handler(
                     message,
                     title=title,
                     level=notify_level,
-                    timeout=timeout,
-                    **kwargs,
+                    **send_kwargs,
                 )
 
                 results.append(

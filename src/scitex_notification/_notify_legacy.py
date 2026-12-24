@@ -132,12 +132,12 @@ def send_gmail(
     smtp_port: Optional[int] = None,
     *,
     smtp_factory: Optional[Callable[[str, int], smtplib.SMTP]] = None,
-) -> None:
+) -> bool:
     """Send an email via SMTP.
 
-    Despite the name, supports any SMTP server. Uses
-    ``mail1030.onamae.ne.jp`` by default (for scitex.ai emails) and falls back
-    to Gmail's server when the sender address ends in ``@gmail.com``.
+    Despite the name, supports any SMTP server: ``smtp_server``, else Gmail's
+    for a ``@gmail.com`` sender, else ``SCITEX_SCHOLAR_FROM_EMAIL_SMTP_SERVER``.
+    There is no built-in default for the mail server.
 
     Parameters
     ----------
@@ -167,6 +167,17 @@ def send_gmail(
         Construct the SMTP transport from host and port. Defaults to
         ``smtplib.SMTP``; an explicit in-memory collaborator permits offline
         transaction tests without contacting a mail server.
+
+    Returns
+    -------
+    bool
+        ``True`` if the server accepted the mail, ``False`` if sending failed
+        (the reason is logged as an error).
+
+    Raises
+    ------
+    ValueError
+        No mail server is configured; nothing was sent.
     """
     if ID == "auto":
         ID = _gen_id()
@@ -183,10 +194,12 @@ def send_gmail(
             smtp_server = "smtp.gmail.com"
             smtp_port = smtp_port or 587
         else:
-            # Use scitex.ai mail server for scitex.ai emails
-            smtp_server = os.getenv(
-                "SCITEX_SCHOLAR_FROM_EMAIL_SMTP_SERVER", "mail1030.onamae.ne.jp"
-            )
+            smtp_server = os.getenv("SCITEX_SCHOLAR_FROM_EMAIL_SMTP_SERVER")
+            if not smtp_server:
+                raise ValueError(
+                    "No mail server configured, nothing was sent. Set "
+                    "SCITEX_SCHOLAR_FROM_EMAIL_SMTP_SERVER or pass smtp_server=."
+                )
             smtp_port = smtp_port or int(
                 os.getenv("SCITEX_SCHOLAR_FROM_EMAIL_SMTP_PORT", "587")
             )
@@ -249,7 +262,11 @@ def send_gmail(
                 recipients.extend(cc)
         server.send_message(gmail, to_addrs=recipients)
 
-        server.quit()
+        try:
+            server.quit()
+        except Exception as e:
+            # The server already accepted the mail: do not report a failure.
+            log.warning(f"Email was sent; closing the connection failed: {e}")
 
         if verbose:
             cc_info = f" (CC: {cc})" if cc else ""
@@ -262,9 +279,11 @@ def send_gmail(
                     out += f"        {ap}\n"
             # Requested confirmation is stdout, independent of diagnostics.
             click.echo(out, color=True)
+        return True
 
     except Exception as e:
         log.error(f"Email was not sent: {e}")
+        return False
 
 
 # This is an automated system notification. If received outside working hours,
@@ -279,7 +298,7 @@ def notify(
     cc: Optional[Union[str, list]] = None,
     attachment_paths: Optional[list] = None,
     verbose: bool = False,
-) -> None:
+) -> bool:
     """Send a script-aware notification email.
 
     Builds a subject/body from the calling script's name and appends a footer
@@ -296,6 +315,11 @@ def notify(
       ``SCITEX_SCHOLAR_FROM_EMAIL_PASSWORD`` / ``SCITEX_EMAIL_PASSWORD``
     - recipient: ``SCITEX_SCHOLAR_EMAIL_RECIPIENT`` /
       ``SCITEX_SCHOLAR_TO_EMAIL_ADDRESS`` (or pass ``recipient_email=``)
+    - mail server: ``SCITEX_SCHOLAR_FROM_EMAIL_SMTP_SERVER`` (required unless the
+      sender is a ``@gmail.com`` address) and ``..._SMTP_PORT`` (default 587)
+
+    Returns ``True`` if the mail was accepted, ``False`` if sending failed.
+    Raises ``ValueError`` when no mail server is configured.
     """
     import scitex_notification as _pkg
 
@@ -366,7 +390,7 @@ def notify(
         """
         )
 
-    send_gmail(
+    return send_gmail(
         sender_gmail,
         sender_password,
         recipient_email,
