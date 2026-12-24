@@ -22,7 +22,12 @@ import scitex_logging as slogging
 from ._attachments import check_attachments
 from ._local_config import AgentUpdateConfig, load_agent_update_config
 from ._profiles import get_profile, send_with_profile
-from ._templates import MessageFormatError, render_message_html, render_template
+from ._templates import (
+    NOTICE_KINDS,
+    MessageFormatError,
+    render_message_html,
+    render_template,
+)
 
 log = slogging.getLogger(__name__)
 
@@ -225,7 +230,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--kind",
-        choices=("NEEDS-YOU", "DONE", "STOPPED", "FYI"),
+        choices=NOTICE_KINDS,
         help="notice kind (default: from questions/done)",
     )
     parser.add_argument(

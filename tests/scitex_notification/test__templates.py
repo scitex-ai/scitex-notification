@@ -15,7 +15,7 @@ from scitex_notification import (
 )
 from scitex_notification._templates import NOTICE_MAX_LINES, NOTICE_RULE
 
-SUBJECT = "[SciTeX][worker-1] NEEDS-YOU: storage quota decision"
+SUBJECT = "[SciTeX-worker-1] NEEDS-YOU: storage quota decision"
 BODY = f"""\
 ■ NEEDS YOU
 1. Raise the archive quota to 2 TB?
@@ -104,8 +104,67 @@ def test_render_notice_omits_empty_sections():
     subject, body = render_template("notice", data)
     # Assert
     assert (subject, body) == (
-        "[SciTeX][a] DONE: release 1.2.3",
+        "[SciTeX-a] DONE: release 1.2.3",
         f"■ DONE\n  - published\n\n{NOTICE_RULE}\nagent: a | host: h | card/PR: -\n",
+    )
+
+
+@pytest.mark.parametrize("kind", ["AWAITING-OPERATOR", "AWAITING-CLIENT"])
+def test_render_notice_accepts_awaiting_kinds(kind):
+    # Arrange
+    data = {
+        "kind": kind.lower(),
+        "title": "client reply drafted",
+        "done": ["draft saved in Drafts"],
+        "meta": {"agent": "a", "host": "h"},
+    }
+    # Act
+    subject, body = render_template("notice", data)
+    # Assert
+    assert (subject, validate_message("notice", subject, body, agent="a")) == (
+        f"[SciTeX-a] {kind}: client reply drafted",
+        None,
+    )
+
+
+@pytest.mark.parametrize("kind", ["AWAITING-OPERATOR", "AWAITING-CLIENT"])
+def test_validate_notice_accepts_awaiting_kinds_in_subject_and_reply(kind):
+    # Arrange
+    subject = f"[SciTeX-worker-1] {kind}: waiting"
+    body = "■ DONE\n  - b\n" + FOOTER
+    # Act
+    results = (
+        validate_message("notice", subject, body),
+        validate_message("notice", "Re: " + subject, body, reply=True),
+    )
+    # Assert
+    assert results == (None, None)
+
+
+@pytest.mark.parametrize("kind", ["AWAITING-OPERATOR", "AWAITING-CLIENT"])
+def test_awaiting_kinds_may_not_carry_needs_you_questions(kind):
+    # Arrange
+    subject = SUBJECT.replace("NEEDS-YOU", kind)
+    # Act
+    joined = _violations(subject, BODY)
+    # Assert
+    assert "requires the subject KIND NEEDS-YOU" in joined
+
+
+def test_notice_kinds_are_ordered_most_urgent_first():
+    # Arrange
+    from scitex_notification._templates import NOTICE_KINDS
+
+    # Act
+    kinds = NOTICE_KINDS
+    # Assert
+    assert kinds == (
+        "NEEDS-YOU",
+        "AWAITING-OPERATOR",
+        "STOPPED",
+        "AWAITING-CLIENT",
+        "DONE",
+        "FYI",
     )
 
 
@@ -130,8 +189,8 @@ def test_render_notice_reports_all_data_problems_at_once():
     "subject, expected",
     [
         ("storage quota decision", "subject must be"),
-        ("[SciTeX][worker-1] LATER: x", "KIND 'LATER'"),
-        ("[SciTeX][worker-1] NEEDS-YOU: two\nlines", "subject must be"),
+        ("[SciTeX-worker-1] LATER: x", "KIND 'LATER'"),
+        ("[SciTeX-worker-1] NEEDS-YOU: two\nlines", "subject must be"),
     ],
 )
 def test_notice_rejects_bad_subject(subject, expected):
@@ -163,7 +222,7 @@ def test_notice_rejects_unknown_first_line():
 
 def test_notice_rejects_sections_out_of_order():
     # Arrange
-    subject = "[SciTeX][worker-1] DONE: x"
+    subject = "[SciTeX-worker-1] DONE: x"
     body = "■ RUNNING (no action needed)\n  - a\n\n■ DONE\n  - b\n" + FOOTER
     # Act
     joined = _violations(subject, body)

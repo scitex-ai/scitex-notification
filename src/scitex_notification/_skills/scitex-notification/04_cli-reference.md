@@ -22,7 +22,7 @@ Global options:
 Send a notification via configured backends.
 
 ```bash
-scitex-notification send-notification MESSAGE [OPTIONS]
+scitex-notification send MESSAGE [OPTIONS]
 ```
 
 | Option | Short | Default | Description |
@@ -59,11 +59,11 @@ scitex-notification send-agent-update --title "paper gates green" \
 | `--title TEXT` | required | one-line subject |
 | `--event-id TEXT` | required | stable dedupe key |
 | `--agent TEXT` | `SCITEX_CARDS_AGENT_ID` | agent identity |
-| `--kind CHOICE` | inferred | `NEEDS-YOU`, `DONE`, `STOPPED`, `FYI` |
+| `--kind CHOICE` | inferred | `NEEDS-YOU`, `AWAITING-OPERATOR`, `STOPPED`, `AWAITING-CLIENT`, `DONE`, `FYI` (see 09 for meanings) |
 | `--question JSON` | — | repeatable `{text, options, recommend}` |
 | `--done LINE` / `--running LINE` | — | repeatable bullets |
 | `--host TEXT` / `--ref ID` | hostname / — | footer metadata |
-| `--send-script PATH` | installed skill | operator client `send.sh` |
+| `--send-script PATH` | config `send_script` | operator client `send.sh`; without either the command fails |
 | `--out PATH` | scratch | save notice JSON (0600) |
 | `--dry-run` / `--no-dry-run` | local config | validate without SMTP / really send |
 | `--config PATH` | resolution chain | config.yaml override |
@@ -125,7 +125,7 @@ List all notification backends and their availability.
 scitex-notification list-backends [--json]
 ```
 
-Output shows fallback-order backends with `available`/`not available` status, plus explicit-only backends (`twilio`, `telegram`).
+Output shows fallback-order backends with `available`/`not available` status, plus the explicit-only ones (`desktop`, `webhook`, `telegram`, `twilio`), which are never tried on their own.
 
 ## show-config
 
@@ -135,7 +135,8 @@ Show current notification configuration.
 scitex-notification show-config [--json]
 ```
 
-Displays: default backend, priority order, first available backend.
+Displays: default backend, `backend_priority`, first available backend. `send` does not
+use this priority; see [08_configuration](08_configuration.md).
 
 ## mcp
 
@@ -155,9 +156,11 @@ See [12_agent-inbox-watch](12_agent-inbox-watch.md) for commands, config and rul
 
 ## telegram-channel
 
-Telegram bidirectional channel for Claude Code.
+Telegram channel for Claude Code. By default it only sends; to receive messages too,
+set the polling variable:
 
 ```bash
+export SCITEX_NOTIFICATION_TELEGRAM_POLLING_ENABLED=true
 scitex-notification telegram-channel start
 ```
 
@@ -169,11 +172,11 @@ List public Python APIs of the package.
 
 ## docs
 
-Build and view package documentation (via `scitex_dev` plugin, if installed).
+View package documentation (via `scitex_dev`, if installed).
 
 ```bash
-scitex-notification docs build
-scitex-notification docs serve
+scitex-notification docs list
+scitex-notification docs get [PAGE_NAME]
 ```
 
 

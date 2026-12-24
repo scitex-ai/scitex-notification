@@ -21,11 +21,14 @@ Usage:
                 "args": ["telegram-channel", "start"],
                 "env": {
                     "SCITEX_NOTIFICATION_TELEGRAM_TOKEN": "your-bot-token",
-                    "SCITEX_NOTIFICATION_TELEGRAM_CHAT_ID": "your-chat-id"
+                    "SCITEX_NOTIFICATION_TELEGRAM_CHAT_ID": "your-chat-id",
+                    "SCITEX_NOTIFICATION_TELEGRAM_POLLING_ENABLED": "true"
                 }
             }
         }
     }
+
+    # Without POLLING_ENABLED=true the channel only sends.
 
     # Start Claude Code with the channel:
     claude --dangerously-load-development-channels server:telegram

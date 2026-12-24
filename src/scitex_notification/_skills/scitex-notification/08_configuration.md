@@ -12,13 +12,26 @@ tags: [scitex-notification-configuration]
 Configuration is resolved in this order (later overrides earlier):
 
 1. Built-in defaults (hardcoded in `DEFAULT_CONFIG`)
-2. YAML config file (path from `SCITEX_NOTIFICATION_CONFIG` env var)
+2. One YAML file: `$SCITEX_NOTIFICATION_CONFIG`, else
+   `~/.scitex/notification/config.yaml` (under `$SCITEX_DIR` if set)
 3. Environment variable overrides (`SCITEX_NOTIFICATION_*`)
-4. Direct arguments passed to `alert()` / `UIConfig()`
+4. Direct arguments, such as `alert(..., timeout=10)`
+
+What each caller uses:
+
+| Caller | Reads |
+|---|---|
+| `alert()`, `send` | `SCITEX_NOTIFICATION_DEFAULT_BACKEND` (the variable, not the YAML key) for the first backend, then the fixed order audio, emacs, matplotlib, playwright, email; `timeouts` |
+| MCP `notify` | `default_backend`, `timeouts` |
+| MCP `notify_by_level` | `level_backends`, `timeouts` |
+| `show-config`, MCP `get_notification_config` | only show the values |
+
+`backend_priority` is shown but changes no delivery. `level` in `alert()` does not
+pick a backend.
 
 ## YAML Config File
 
-Point to a YAML file with `SCITEX_NOTIFICATION_CONFIG=/path/to/config.yaml`.
+`~/.scitex/notification/config.yaml`, or `SCITEX_NOTIFICATION_CONFIG=/path/to/config.yaml`.
 
 ```yaml
 notification:
@@ -51,12 +64,12 @@ The canonical prefix is `SCITEX_NOTIFICATION_*`.
 |----------|---------|---------|
 | `SCITEX_NOTIFICATION_CONFIG` | Path to YAML config file | — |
 | `SCITEX_NOTIFICATION_ENV_SRC` | Path to `.env`/`.src` file or directory to auto-load at import | — |
-| `SCITEX_NOTIFICATION_DEFAULT_BACKEND` | Default backend when none specified | `audio` |
-| `SCITEX_NOTIFICATION_BACKEND_PRIORITY` | Comma-separated fallback order | `audio,emacs,desktop,...` |
-| `SCITEX_NOTIFICATION_INFO_BACKENDS` | Backends for `level="info"` | `audio` |
-| `SCITEX_NOTIFICATION_WARNING_BACKENDS` | Backends for `level="warning"` | `audio,emacs` |
-| `SCITEX_NOTIFICATION_ERROR_BACKENDS` | Backends for `level="error"` | `audio,emacs,desktop,email` |
-| `SCITEX_NOTIFICATION_CRITICAL_BACKENDS` | Backends for `level="critical"` | `audio,emacs,desktop,matplotlib,email` |
+| `SCITEX_NOTIFICATION_DEFAULT_BACKEND` | Backend tried first when none is given | `audio` |
+| `SCITEX_NOTIFICATION_BACKEND_PRIORITY` | Shown only; does not change the fallback order | `audio,emacs,desktop,...` |
+| `SCITEX_NOTIFICATION_INFO_BACKENDS` | `notify_by_level` backends for `info` | `audio` |
+| `SCITEX_NOTIFICATION_WARNING_BACKENDS` | Same, for `warning` | `audio,emacs` |
+| `SCITEX_NOTIFICATION_ERROR_BACKENDS` | Same, for `error` | `audio,emacs,desktop,email` |
+| `SCITEX_NOTIFICATION_CRITICAL_BACKENDS` | Same, for `critical` | `audio,emacs,desktop,matplotlib,email` |
 | `SCITEX_NOTIFICATION_PHONE_CALL_N_REPEAT` | Default phone call repeat count | `1` |
 | `SCITEX_NOTIFICATION_TIMEOUT_MATPLOTLIB` | Popup timeout (seconds) | `5.0` |
 | `SCITEX_NOTIFICATION_TIMEOUT_PLAYWRIGHT` | Browser popup timeout (seconds) | `5.0` |
@@ -77,7 +90,8 @@ SCITEX_NOTIFICATION_EMAIL_FROM=agent@example.com
 SCITEX_NOTIFICATION_EMAIL_PASSWORD="app_password_here"
 ```
 
-Variables already set in `os.environ` are **not** overwritten by the env file.
+The file wins: its variables **replace** the ones already set in the environment,
+for example an `export` in your shell or `env` in `.mcp.json`.
 
 ## UIConfig Singleton
 

@@ -9,6 +9,7 @@ import email.policy
 import json
 import os
 import subprocess
+import sys
 
 import pytest
 
@@ -94,15 +95,55 @@ def test_extension_must_match_the_content(name, data):
         call()
 
 
-@pytest.mark.parametrize("name", ["run.sh", "page.html", "image.svg", "noext"])
-def test_unsupported_extensions_are_rejected(name):
+@pytest.mark.parametrize(
+    "name, content_type",
+    [
+        (
+            "質問票_別紙様式9.xlsx",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ),
+        ("data.zip", "application/zip"),
+        ("notes.unknownext", "application/octet-stream"),
+    ],
+)
+def test_other_file_types_are_attached_with_their_extension(name, content_type):
     # Arrange
-    call = lambda: make_attachment(name, PNG)  # noqa: E731
+    data = b"PK\x03\x04 office or zip bytes"
     # Act
-    expected = "is not one of"
+    attachment = make_attachment(name, data)
     # Assert
-    with pytest.raises(AttachmentError, match=expected):
-        call()
+    assert (attachment.filename, attachment.content_type, attachment.inline) == (
+        name,
+        content_type,
+        False,
+    )
+
+
+_WITHOUT_A_SYSTEM_LIST = """
+import mimetypes
+mimetypes.init(files=[])
+from scitex_notification._attachments import OFFICE_TYPES, guess_type
+print(sum(guess_type(e) == t for e, t in OFFICE_TYPES.items()), len(OFFICE_TYPES))
+"""
+
+
+def test_office_files_are_known_where_the_system_has_no_list():
+    # Arrange
+    command = [sys.executable, "-c", _WITHOUT_A_SYSTEM_LIST]
+    # Act
+    known, all_of_them = subprocess.check_output(command, text=True).split()
+    # Assert
+    assert known == all_of_them
+
+
+@pytest.mark.parametrize("name", ["page.html", "image.svg", "noext"])
+def test_other_types_are_never_shown_inline(name):
+    # Arrange
+    data = PNG
+    # Act
+    attachment = make_attachment(name, data)
+    # Assert
+    assert attachment.inline is False
 
 
 def test_empty_file_is_rejected():
@@ -131,7 +172,7 @@ def test_file_over_ten_mib_is_rejected():
         ("../../etc/passwd.png", "image/png", "passwd.png"),
         ("C:\\Users\\me\\Fig 1 (final).PNG", "image/png", "Fig_1_final.png"),
         ('a"b\r\nBcc: x.jpeg', "image/jpeg", "a_b_Bcc_x.jpg"),
-        ("図1.png", "image/png", "1.png"),
+        ("図1.png", "image/png", "図1.png"),  # any script kept; headers use RFC 2231
         ("..png", "image/png", "attachment.png"),
         ("rtl\u202egnp.pdf", "application/pdf", "rtl_gnp.pdf"),
     ],
@@ -249,7 +290,7 @@ def test_images_are_embedded_inline_by_content_id():
         part["Content-ID"],
         part.get_content_disposition(),
         part.get_payload(decode=True),
-    ) == ("multipart/related", True, f"<{image.content_id}>", "inline", PNG)
+    ) == ("multipart/alternative", True, f"<{image.content_id}>", "inline", PNG)
 
 
 def test_pdf_is_an_ordinary_attachment_next_to_inline_images():
@@ -266,7 +307,7 @@ def test_pdf_is_an_ordinary_attachment_next_to_inline_images():
         pdf.get_payload(decode=True),
     ) == (
         "multipart/mixed",
-        ["multipart/related", "application/pdf"],
+        ["multipart/alternative", "application/pdf"],
         "report.pdf",
         PDF,
     )

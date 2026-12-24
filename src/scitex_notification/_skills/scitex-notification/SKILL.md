@@ -32,11 +32,22 @@ Multi-backend alerting with automatic fallback. One `alert()` covers local and r
 * [06_python-api](06_python-api.md) — `alert()`, `call()`, `sms()` signatures, backends table (legacy detail)
 * [07_mcp-tools](07_mcp-tools.md) — MCP tool schemas
 * [08_configuration](08_configuration.md) — YAML config, `UIConfig`, level-based routing
-* [09_email-templates-profiles](09_email-templates-profiles.md) — `notice` template + validation, env-configured email profiles, repeat suppression, `send_email(from_name=)`
-* [10_calendar-milestones](10_calendar-milestones.md) — zero-duration Free/Private Google Calendar milestones: `calendar add-milestone`, account + duplicate checks, owner OAuth setup
-* [11_agent-update-sender](11_agent-update-sender.md) — operator notices from the Python API, `send-agent-update` CLI, and `notification_send_agent_update` MCP tool
+* [09_email-templates-profiles](09_email-templates-profiles.md) — `notice` template + validation, env-configured email profiles, repeat suppression
+* [10_calendar-milestones](10_calendar-milestones.md) — Free/Private Google Calendar milestones: `calendar add-milestone`, duplicate checks, OAuth setup
+* [11_agent-update-sender](11_agent-update-sender.md) — operator notices: Python API, `send-agent-update` CLI, MCP tool
 * [12_agent-inbox-watch](12_agent-inbox-watch.md) — read-only operator-reply checks, cron lines, trust rules and private local config
-* [13_email-attachments](13_email-attachments.md) — images inline via Content-ID, PDFs attached; type, size, count and filename checks; `--attach`
+* [13_email-attachments](13_email-attachments.md) — inline images, attached PDFs; type/size/count/name checks; `--attach`
+* [14_imap-archive](14_imap-archive.md) — opt-in move of read mail to `\Trash`; IMAP guard, dry run, 0600 log
+* [15_reply-threading](15_reply-threading.md) — In-Reply-To / References on `send_email`, `reply_subject`, notice reply subjects (`reply=True`)
+* [16_inbound-images](16_inbound-images.md) — every image in received mail: attachments, inline/cid, octet-stream, HEIC→PNG, remote https
+* [17_email-drafts](17_email-drafts.md) — place drafts in `\Drafts` (guarded IMAP APPEND); never sends; `drafts` CLI
+* [18_notice-file-links](18_notice-file-links.md) — file/folder links: `scitex-open:`/`file:` scheme
+* [19_notice-sub-items](19_notice-sub-items.md) — sub-items, code
+* [21_notice-filing](21_notice-filing.md) — notices to subfolders
+* [22_inbox-routing](22_inbox-routing.md) — one owner per untagged mail
+* [23_drafts-trash-set-cc](23_drafts-trash-set-cc.md) — drafts to Trash; set a draft's Cc
+* [24_documents-pdf-fax](24_documents-pdf-fax.md) — send/receive PDF or FAX, one interface
+* [25_inbox-reply-body](25_inbox-reply-body.md) — reply text, uncut
 
 ### Environment
 * [20_env-vars](20_env-vars.md) — `SCITEX_NOTIFICATION_*` env vars
@@ -52,8 +63,9 @@ stxn.alert("Training complete!")
 # Specific backend, no fallback
 stxn.alert("Error in pipeline", backend="email", level="error")
 
-# Multiple backends simultaneously
-stxn.alert("Critical!", backend=["audio", "email"])
+# Several: one call each (a list stops at first success)
+for backend in ("audio", "email"):
+    stxn.alert("Critical!", backend=backend)
 
 # Phone call via Twilio (requires SCITEX_NOTIFICATION_TWILIO_* env vars)
 stxn.call("Wake up! Server is down!")
@@ -71,30 +83,27 @@ scitex-notification send-agent-update --title "paper gates green" \
     --done "101 tests passed" --event-id paper:gates:20261130
 scitex-notification call "Wake up!" --repeat 2
 scitex-notification send-sms "Build complete"
-scitex-notification list-backends     # List available backends
+scitex-notification list-backends     # List backends
 scitex-notification show-config       # Show configuration
 scitex-notification mcp start         # Start MCP stdio server
 scitex-notification skills list       # Bundled agent-facing skills
 scitex-notification docs list         # Package documentation
 ```
 
-`send-notification`, `config`, `backends`, `print-shell-completion` and
-`mcp show-installation` are not commands of this CLI. The canonical names are
-`send`, `show-config`, `list-backends`, `print-shell-completion`,
-`install-shell-completion` and `mcp install`.
+Old names: `send-notification`, `config`, `backends`, `sms`; use `send`, `show-config`, `list-backends`, `send-sms`.
 
 ## MCP Tools
 
 | Tool | Purpose |
 |------|---------|
-| `notify` | Send alert via one or more backends with fallback |
+| `notify` | Send on `backend`, all `backends` or the default; no fallback |
 | `notify_by_level` | Route by info / warning / error / critical to configured backend sets |
 | `list_notification_backends` | List every registered backend with status |
 | `available_notification_backends` | List backends that are currently working (deps + creds OK) |
-| `get_notification_config` | Show active config (fallback order, level routing, timeouts) |
+| `get_notification_config` | Show active config (default backend, level routing, timeouts) |
 | `notification_render_message` | Render structured data with a message template (validated, not sent) |
 | `notification_validate_message` | Validate a subject/body against a template; returns violations |
 | `notification_send_agent_update` | Compose and send an operator notice (dry-run by default) |
 | `notification_skills_list` / `notification_skills_get` | List and read bundled agent-facing skills |
 
-> Note: `call()` (Twilio phone) and `sms()` (Twilio SMS) are exposed via the Python API and CLI, not as standalone MCP tools. They reach through `notify` when `backend="twilio"`.
+> `notify` with `backend="twilio"` phones; SMS only by `sms()` or `send-sms`. Documents: `document_*` tools (see 24).

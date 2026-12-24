@@ -26,7 +26,13 @@ import os
 
 import pytest
 
-from scitex_notification._backends import DesktopBackend, WebhookBackend, get_backend
+from scitex_notification._backends import (
+    BACKENDS,
+    DesktopBackend,
+    NotifyResult,
+    WebhookBackend,
+    get_backend,
+)
 from scitex_notification._backends._telegram import TelegramBackend
 from scitex_notification._mcp.handlers import (
     _constructor_kwargs,
@@ -213,7 +219,7 @@ def test_render_message_handler_returns_subject():
     # Act
     result = asyncio.run(render_message_handler(data))
     # Assert
-    assert result["subject"] == "[SciTeX][a1] FYI: backup finished"
+    assert result["subject"] == "[SciTeX-a1] FYI: backup finished"
 
 
 def test_render_message_handler_reports_violations():
@@ -234,3 +240,41 @@ def test_validate_message_handler_accepts_a_rendered_notice():
     )
     # Assert
     assert result == {"success": True, "template": "notice", "violations": []}
+
+
+class _TimeoutProbe(DesktopBackend):
+    """A real registered backend that records the send-level arguments."""
+
+    name = "timeout_probe"
+    seen: dict = {}
+
+    async def send(self, message, title=None, level=None, **kwargs):
+        type(self).seen = kwargs
+        return NotifyResult(True, self.name, message, "now")
+
+
+@pytest.fixture
+def timeout_probe():
+    BACKENDS[_TimeoutProbe.name] = _TimeoutProbe
+    try:
+        yield _TimeoutProbe
+    finally:
+        del BACKENDS[_TimeoutProbe.name]
+
+
+def test_notify_without_timeout_leaves_the_configured_one(timeout_probe):
+    # Arrange
+    name = timeout_probe.name
+    # Act
+    asyncio.run(notify_handler("m", backend=name))
+    # Assert
+    assert "timeout" not in timeout_probe.seen
+
+
+def test_notify_forwards_an_explicit_timeout(timeout_probe):
+    # Arrange
+    name = timeout_probe.name
+    # Act
+    asyncio.run(notify_handler("m", backend=name, timeout=2.0))
+    # Assert
+    assert timeout_probe.seen["timeout"] == 2.0

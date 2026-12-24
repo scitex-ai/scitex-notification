@@ -51,7 +51,11 @@ def check_inbox_cmd(agent, inbox_script, since):
 
 @email_group.command("show-cron")
 @click.option("--agent", required=True, help="agent identity")
-@click.option("--minutes", default=5, show_default=True, help="cron minute step (1-59)")
+@click.option(
+    "--minutes",
+    type=int,
+    help="cron minute step, 1-59 (default: agent_inbox_watch.minutes, else 5)",
+)
 @click.option("--json", "as_json", is_flag=True, help="Output as structured JSON")
 @click.option(
     "--command",
@@ -66,8 +70,10 @@ def show_cron_cmd(agent, minutes, command, as_json):
     Example:
       scitex-notification email show-cron --agent paper-scitex-clew --minutes 5
     """
-    from .._inbox_watch import agent_inbox_cron_line
+    from .._inbox_watch import agent_inbox_cron_line, load_agent_inbox_watch_config
 
+    if minutes is None:
+        minutes = load_agent_inbox_watch_config().minutes
     try:
         line = agent_inbox_cron_line(agent=agent, minutes=minutes, command=command)
     except ValueError as exc:

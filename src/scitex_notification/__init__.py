@@ -7,17 +7,17 @@
 Usage:
     import scitex_notification as stxn
 
-    # Simple alert - uses fallback priority (audio -> emacs -> desktop -> ...)
+    # Simple alert - audio -> emacs -> matplotlib -> playwright -> email
     stxn.alert("2FA required!")
 
     # Specify backend (no fallback)
     stxn.alert("Error", backend="email")
 
-    # Multiple backends (tries all)
-    stxn.alert("Critical", backend=["audio", "email"])
+    # Own fallback list: tried in order, stops at the first success
+    stxn.alert("Critical", backend=["email", "audio"])
 
-    # Use fallback explicitly
-    stxn.alert("Important", fallback=True)
+    # Named backend first, then the default order
+    stxn.alert("Important", backend="email", fallback=True)
 
     # Make a phone call via Twilio
     stxn.call("Critical alert!")
@@ -26,7 +26,7 @@ Usage:
     stxn.sms("Build done!")
 
 Environment Variables:
-    SCITEX_NOTIFICATION_DEFAULT_BACKEND: audio, email, desktop, webhook
+    SCITEX_NOTIFICATION_DEFAULT_BACKEND: any backend name; tried first (audio)
     SCITEX_NOTIFICATION_ENV_SRC: path to .env file to auto-load on import
 """
 
@@ -35,6 +35,8 @@ from __future__ import annotations
 import asyncio
 import os
 from typing import Optional, Union
+
+import scitex_logging as _slogging
 
 from ._env_loader import load_scitex_notification_env as _load_env
 
@@ -58,6 +60,12 @@ from ._backends import NotifyLevel as _AlertLevel  # noqa: E402
 from ._backends import available_backends as _available_backends  # noqa: E402
 from ._backends import get_backend as _get_backend  # noqa: E402
 from ._backends import send_email  # noqa: E402
+from ._backends._reply_threading import (  # noqa: E402
+    reply_headers,
+    reply_subject,
+    strip_reply_prefix,
+    thread_references,
+)
 from ._calendar import (  # noqa: E402
     CalendarError,
     CalendarInputError,
@@ -66,6 +74,51 @@ from ._calendar import (  # noqa: E402
     build_milestone_event,
     list_calendars,
     load_credentials,
+)
+from ._documents import (  # noqa: E402
+    CoverSheet,
+    DocumentError,
+    FaxNumberError,
+    get_document_status,
+    list_document_jobs,
+    parse_fax_number,
+    receive_documents,
+    send_document,
+    send_fax,
+)
+from ._html_part import (  # noqa: E402
+    local_path_map,
+    map_posix_path,
+    win_path_link,
+)
+from ._html_part._path_advice import NoticeWarning, notice_warnings  # noqa: E402
+from ._imap_archiver import (  # noqa: E402
+    ArchivePlan,
+    ArchiveRefused,
+    GuardedIMAP4_SSL,
+    archive_processed,
+    check_imap_command,
+    describe_plan,
+)
+from ._imap_drafts import (  # noqa: E402
+    DRAFT_ID_HEADER,
+    Draft,
+    DraftRefused,
+    PlacedDraft,
+    build_draft,
+    connect_drafts_imap,
+    list_drafts,
+    put_draft,
+    scan_drafts,
+    set_draft_cc,
+    show_draft,
+    trash_drafts,
+)
+from ._inbound import (  # noqa: E402
+    MessageImage,
+    RemoteImageRefused,
+    extract_message_images,
+    fetch_remote_image,
 )
 from ._inbox_watch import (  # noqa: E402
     AgentInboxWatchConfig,
@@ -76,6 +129,16 @@ from ._inbox_watch import (  # noqa: E402
 from ._local_config import (  # noqa: E402
     AgentUpdateConfig,
     load_agent_update_config,
+)
+from ._notice_filing import (  # noqa: E402
+    FilingConfig,
+    FilingConfigError,
+    FilingPlan,
+    FilingRefused,
+    file_notices,
+    list_filing_folders,
+    load_filing_config,
+    resolve_folder,
 )
 from ._notify_legacy import notify, send_gmail  # noqa: E402
 from ._profiles import Profile, ProfileError, get_profile, send_with_profile  # noqa: E402
@@ -102,6 +165,15 @@ try:
 except ImportError:  # pragma: no cover — only on ancient Pythons
     __version__ = "0.0.0+local"
 __all__ = [
+    "CoverSheet",
+    "DocumentError",
+    "FaxNumberError",
+    "get_document_status",
+    "list_document_jobs",
+    "parse_fax_number",
+    "receive_documents",
+    "send_document",
+    "send_fax",
     "Attachment",
     "AttachmentError",
     "MAX_ATTACHMENTS",
@@ -114,6 +186,32 @@ __all__ = [
     "CalendarInputError",
     "AgentUpdateConfig",
     "AgentInboxWatchConfig",
+    "ArchivePlan",
+    "ArchiveRefused",
+    "GuardedIMAP4_SSL",
+    "archive_processed",
+    "check_imap_command",
+    "describe_plan",
+    "FilingConfig",
+    "FilingConfigError",
+    "FilingPlan",
+    "FilingRefused",
+    "file_notices",
+    "list_filing_folders",
+    "load_filing_config",
+    "resolve_folder",
+    "DRAFT_ID_HEADER",
+    "Draft",
+    "DraftRefused",
+    "PlacedDraft",
+    "build_draft",
+    "connect_drafts_imap",
+    "list_drafts",
+    "scan_drafts",
+    "show_draft",
+    "put_draft",
+    "set_draft_cc",
+    "trash_drafts",
     "add_milestone",
     "authorize_calendar",
     "agent_inbox_cron_line",
@@ -137,6 +235,19 @@ __all__ = [
     "render_template",
     "send_with_profile",
     "validate_message",
+    "win_path_link",
+    "local_path_map",
+    "NoticeWarning",
+    "notice_warnings",
+    "map_posix_path",
+    "MessageImage",
+    "RemoteImageRefused",
+    "extract_message_images",
+    "fetch_remote_image",
+    "reply_headers",
+    "reply_subject",
+    "strip_reply_prefix",
+    "thread_references",
     "alert",
     "alert_async",
     "available_backends",
@@ -149,6 +260,8 @@ __all__ = [
     "sms_async",
     "__version__",
 ]
+
+_log = _slogging.getLogger(__name__)
 
 # Default fallback priority order
 DEFAULT_FALLBACK_ORDER = [
@@ -183,6 +296,8 @@ async def alert_async(
         Alert title
     backend : str or list[str], optional
         Backend(s) to use. If None, walks the default fallback priority order.
+        A list is tried in order until ONE backend succeeds; it does not send
+        on every backend.
         If a single backend name is given, ONLY that backend is used (no
         silent substitution) unless ``fallback=True`` is passed explicitly.
     level : str
@@ -198,7 +313,8 @@ async def alert_async(
     Returns
     -------
     bool
-        True if the requested backend(s) delivered the alert.
+        True if one backend delivered the alert. False if none did; the
+        reason per backend is logged as a warning.
 
     Raises
     ------
@@ -207,6 +323,8 @@ async def alert_async(
         that backend is not currently available — the caller asked for a
         specific channel that cannot fire, so we fail loud instead of
         returning a quiet ``False`` that looks like a transient send failure.
+    RuntimeError
+        If that single explicit backend is available but its send fails.
     """
     try:
         lvl = _AlertLevel(level.lower())
@@ -252,8 +370,10 @@ async def alert_async(
 
     # Try backends until one succeeds.
     last_error: Optional[str] = None
+    failures: list[str] = []
     for name in backends:
         if name not in available:
+            failures.append(f"{name}: not available")
             continue
         try:
             b = _get_backend(name)
@@ -261,8 +381,10 @@ async def alert_async(
             if result.success:
                 return True
             last_error = result.error or last_error
+            failures.append(f"{name}: {result.error}")
         except Exception as e:
             last_error = str(e)
+            failures.append(f"{name}: {e}")
 
     # Fail loud for the explicit single-backend case: the one channel the
     # caller demanded tried and failed — surface its error rather than a
@@ -270,6 +392,7 @@ async def alert_async(
     if explicit_single and last_error:
         raise RuntimeError(f"Notification backend {backends[0]!r} failed: {last_error}")
 
+    _log.warning(f"Alert not delivered: {'; '.join(failures)}")
     return False
 
 
@@ -291,6 +414,7 @@ def alert(
         Alert title
     backend : str or list[str], optional
         Backend(s) to use. If None, walks the fallback priority order. A
+        list is tried in order until one backend succeeds. A
         single explicit backend is used on its own (no silent substitution)
         unless ``fallback=True`` is passed.
     level : str
@@ -302,7 +426,7 @@ def alert(
     Returns
     -------
     bool
-        True if the requested backend(s) delivered the alert.
+        True if one backend delivered the alert.
 
     Raises
     ------
@@ -321,18 +445,21 @@ def alert(
     """
     try:
         asyncio.get_running_loop()
-        import concurrent.futures
-
-        with concurrent.futures.ThreadPoolExecutor() as executor:
-            future = executor.submit(
-                asyncio.run,
-                alert_async(message, title, backend, level, fallback, **kwargs),
-            )
-            return future.result(timeout=30)
     except RuntimeError:
         return asyncio.run(
             alert_async(message, title, backend, level, fallback, **kwargs)
         )
+
+    # Outside the ``try``: a RuntimeError raised by the backend must reach the
+    # caller, not be read as "no running loop".
+    import concurrent.futures
+
+    with concurrent.futures.ThreadPoolExecutor() as executor:
+        future = executor.submit(
+            asyncio.run,
+            alert_async(message, title, backend, level, fallback, **kwargs),
+        )
+        return future.result(timeout=30)
 
 
 def call(

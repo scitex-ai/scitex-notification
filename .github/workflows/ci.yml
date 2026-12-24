@@ -9,13 +9,12 @@ name: ci
 # the retired consolidated pr-ci.yml/release-ci.yml pair). This file carries
 # only triggers, concurrency, and thin `uses:` calls.
 #
-# Runner policy: SELF-HOSTED ONLY — GitHub-hosted runners are forbidden
-# (PS-169). Runner selection is the Actions Variable CI_RUNS_ON (repo ->
-# org precedence),
-# resolved from THIS repo's context by the called workflows via
-#   runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '["self-hosted","Linux","X64","scitex-ci"]') }}
-# (`vars` in a reusable workflow resolve against the CALLER repo/org, so a
-# per-repo CI_RUNS_ON override still works through the shared bodies).
+# Runner policy (operator 2026-10-03): company compute02/03/04 runners are
+# organization-only and require confirmed original actor, triggering actor
+# and same-repository PR author membership. Forks and unknown membership
+# run on GitHub-hosted hardware. Pass the repository/org CI_RUNS_ON preference
+# to the authoritative reusable admission workflow; the preference and labels
+# confer no authorization. An absent variable defaults to ubuntu-latest.
 #
 # Required-status-check contexts (branch protection must reference these;
 # under workflow_call GitHub renders "<caller-job-id> / <reusable job name>"):
@@ -40,19 +39,49 @@ concurrency:
   # (preserves the retired release-ci.yml coalescing semantic).
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# EACH JOB PASSES ONLY WHAT ITS CALLEE DECLARES. Measured 2026-08-05 against
+# scitex-ai/.github:
+#   pytest-matrix     workflow_call.secrets: CODECOV_TOKEN (required: false)
+#   import-smoke      workflow_call: {}      -- declares nothing
+#   quality-audit     workflow_call: {}      -- declares nothing
+#   rtd-sphinx-build  workflow_call.inputs only, no secrets
+# A callee that declares no secrets cannot RECEIVE one -- passing an undeclared
+# secret is an error -- so those three take no `secrets:` key at all. That is
+# why this is not a uniform "name the secret" edit.
+#
+# These triggers (pull_request / push / schedule) do NOT hand secrets to fork
+# PRs, so this was never the attacker-triggerable exposure that cla.yml had.
+# It is over-broad forwarding: every secret the repo holds, offered to four
+# workflows that between them want one optional token. Fixed on merit.
+#
+# WHERE THE CHECKS RUN: the organization variable CI_CHECKS_RUNS_ON, set only for
+# public repositories, names GitHub's own machines (the operator, 25 December 2026).
+# Without it they follow CI_RUNS_ON, our pool. Releases keep CI_RUNS_ON.
 jobs:
   pytest-matrix:
     uses: scitex-ai/.github/.github/workflows/pytest-matrix.yml@main
-    secrets: inherit
+    with:
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
+    secrets:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
 
   import-smoke:
     uses: scitex-ai/.github/.github/workflows/import-smoke.yml@main
-    secrets: inherit
+    with:
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
 
   quality-audit:
     uses: scitex-ai/.github/.github/workflows/quality-audit.yml@main
-    secrets: inherit
+    with:
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}
 
   rtd-sphinx-build:
+    # The callee's publish-sphinx-bundle / dev-original-sphinx jobs request these.
+    # GitHub checks them at startup even when those jobs are skipped, so a repo
+    # whose default GITHUB_TOKEN is read-only must grant them here explicitly.
+    permissions:
+      contents: write
+      pull-requests: write
     uses: scitex-ai/.github/.github/workflows/rtd-sphinx-build.yml@main
-    secrets: inherit
+    with:
+      runs_on: ${{ vars.CI_CHECKS_RUNS_ON || vars.CI_RUNS_ON || '["ubuntu-latest"]' }}

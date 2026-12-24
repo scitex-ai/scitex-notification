@@ -73,4 +73,7 @@ When no backend is specified, the default fallback order is:
 4. **playwright** — Browser popup
 5. **email** — Email (slowest, most reliable)
 
-Set ``fallback=False`` to disable fallback behavior.
+Desktop, webhook, Telegram and Twilio are used only when named. A named backend
+has no fallback unless ``fallback=True``. ``backend=["email", "audio"]`` is
+tried in order and stops at the first success. ``fallback=False`` without a
+backend uses the default one only.

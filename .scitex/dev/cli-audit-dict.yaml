@@ -13,5 +13,11 @@
 # auditor's documented escape hatch.
 nouns:
   - email
+  - drafts
+  - notices
+  - mail-tags
+  - mail-moves
+  - inbox
 transitive_verbs:
   - call
+  - claim

@@ -7,8 +7,7 @@ tags: [scitex-notification-mcp-tools]
 
 # MCP Tools
 
-The scitex-notification MCP server currently exposes ten tools (verified with
-`scitex-notification mcp list-tools --json`). Start the server with:
+`scitex-notification mcp list-tools` shows every tool. Start the server with:
 
 ```bash
 scitex-notification mcp start
@@ -16,7 +15,8 @@ scitex-notification mcp start
 
 ## notify
 
-Send a notification via specified backend(s).
+Send a notification via the given backend(s), or the default one. There is no
+fallback: when a backend fails nothing else is tried, so read `results`.
 
 **Required**: `message` (string)
 
@@ -25,9 +25,9 @@ Send a notification via specified backend(s).
 | `message` | string | required | Notification message |
 | `title` | string | — | Optional title |
 | `level` | enum | `"info"` | `info` \| `warning` \| `error` \| `critical` |
-| `backend` | string | config default | Single backend name |
-| `backends` | array of string | — | Multiple backends simultaneously |
-| `timeout` | number | `5.0` | Timeout for visual backends (`matplotlib`, `playwright`) |
+| `backend` | string | config default | Single backend name; `twilio` makes a phone call, never an SMS |
+| `backends` | array of string | — | Send on every one of these |
+| `timeout` | number | config `timeouts` | Seconds a popup stays (`matplotlib`, `playwright`, `emacs`) |
 
 Response:
 ```json
@@ -71,7 +71,7 @@ Compose an operator notice and deliver it through the fixed agent email route.
 | `done` / `running` | array of string | — | notice bullets |
 | `agent` | string | `SCITEX_CARDS_AGENT_ID` | agent identity |
 | `host` / `refs` | string / array | hostname / — | footer metadata |
-| `kind` | enum | inferred | `NEEDS-YOU`, `DONE`, `STOPPED`, `FYI` |
+| `kind` | enum | inferred | `NEEDS-YOU`, `AWAITING-OPERATOR`, `STOPPED`, `AWAITING-CLIENT`, `DONE`, `FYI` (see 09 for meanings) |
 | `event_id` | string | — | required for a real send |
 | `dry_run` | boolean | `true` | validate only; never SMTP |
 
@@ -146,7 +146,9 @@ the notification-prefixed ones):
 `available_notification_backends`, `get_notification_config`,
 `notification_skills_list`, `notification_skills_get`,
 `notification_render_message`, `notification_send_agent_update`,
-`notification_validate_message`.
+`notification_validate_message`, and `document_send`, `document_receive`,
+`document_get_status`, `document_list_jobs`, `document_check_fax_number`
+([24_documents-pdf-fax](24_documents-pdf-fax.md)).
 
 There is no second prefixing layer (`notification_send` / `notification_call`
 / `notification_backends` / `notification_config` are not registered names).

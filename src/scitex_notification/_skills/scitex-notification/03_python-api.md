@@ -16,7 +16,9 @@ Top-level public surface re-exported from `scitex_notification`.
 | `alert(msg, ...)`     | Send a notification (sync; spawns thread for async I/O)|
 | `alert_async(msg, ...)` | Async version                                        |
 
-Common kwargs: `backend=str | list[str] | None`, `level="info"|"warning"|"error"|"critical"`, `fallback=bool`.
+Common kwargs: `backend=str | list[str] | None`, `level="info"|"warning"|"error"|"critical"`, `fallback=bool | None`.
+A backend list is tried in order and stops at the first success. `level` never
+changes the channel. Return values and errors: `06_python-api.md`.
 
 ## Twilio (phone / SMS)
 
@@ -29,12 +31,21 @@ Common kwargs: `backend=str | list[str] | None`, `level="info"|"warning"|"error"
 
 Requires `SCITEX_NOTIFICATION_TWILIO_*` env vars (see `20_env-vars.md`).
 
+## Script report by mail
+
+`notify(subject, message, ...)` mails a report with the script name;
+`send_gmail(...)` is its sender. Both return `True` when the server accepted the
+mail and `False` when sending failed. There is no built-in default for the mail
+server: without `SCITEX_SCHOLAR_FROM_EMAIL_SMTP_SERVER` (or `smtp_server=` of
+`send_gmail`) they raise `ValueError`, except for a `@gmail.com` sender.
+
 ## Introspection
 
 | Name                    | Purpose                                          |
 |-------------------------|--------------------------------------------------|
 | `available_backends()`  | List of backend names whose deps + creds are OK  |
 | `__version__`           | Installed package version                        |
+| `win_path_link(path, scheme="file")` | `file://` or `scitex-open:` URL of a Windows path (`18_notice-file-links.md`) |
 
 ## Example
 
@@ -45,7 +56,7 @@ print(stxn.available_backends())            # ['audio', 'email', ...]
 
 stxn.alert("Done")                          # default fallback
 stxn.alert("Err", backend="email", level="error")
-stxn.alert("Critical", backend=["audio", "email"])
+stxn.alert("Critical", backend=["email", "audio"])   # audio only if email fails
 
 # Async
 import asyncio

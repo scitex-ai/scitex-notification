@@ -9,17 +9,18 @@ from __future__ import annotations
 import asyncio
 import os
 import re
-import smtplib
 import ssl
 from datetime import datetime
 from email.mime.application import MIMEApplication
 from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email.utils import formataddr, getaddresses
-from typing import Optional, Sequence
+from email.utils import formataddr
+from typing import Optional, Sequence, Union
 
 from .._attachments import check_attachments, embed_images
+from ._reply_threading import reply_headers
+from ._smtp import _deliver
 from ._types import BaseNotifyBackend, NotifyLevel, NotifyResult
 
 
@@ -35,6 +36,19 @@ def _getenv_email(*names: str) -> Optional[str]:
 _MESSAGE_ID = re.compile(r"^<[^<>\s@]+@[^<>\s@]+>$")
 
 
+_HEADER_FROM = re.compile(r"([A-Za-z0-9._-]+)\+[A-Za-z0-9._-]+@([A-Za-z0-9.-]+)")
+
+
+def _check_header_from(header_from: str, from_addr: str) -> None:
+    """``header_from`` may only be a ``+tag`` variant of the sending mailbox."""
+    match = _HEADER_FROM.fullmatch(header_from)
+    if not match or f"{match[1]}@{match[2]}".lower() != from_addr.lower():
+        raise ValueError(
+            "header_from must be a '+tag' variant of from_addr, "
+            "e.g. agent+worker-1@example.org for agent@example.org"
+        )
+
+
 def _build_message(
     to: str,
     subject: str,
@@ -44,8 +58,17 @@ def _build_message(
     from_name: Optional[str] = None,
     html_body: Optional[str] = None,
     attachments: Optional[Sequence] = None,
+    in_reply_to: Optional[str] = None,
+    references: Optional[Union[str, Sequence[str]]] = None,
+    header_from: Optional[str] = None,
 ):
     """Build the plain-text message, optionally with a caller-chosen Message-ID.
+
+    ``in_reply_to`` (the parent's ``<local@domain>`` Message-ID) and
+    ``references`` (the parent's chain) make the message a reply, so mail
+    clients show it in the same conversation; see
+    :func:`~scitex_notification.reply_headers`. Pair it with
+    :func:`~scitex_notification.reply_subject` for the subject.
 
     A caller-chosen Message-ID lets the sender later match replies by their
     ``In-Reply-To`` / ``References`` headers. Without one the submission
@@ -68,6 +91,9 @@ def _build_message(
     """
     if message_id is not None and not _MESSAGE_ID.match(message_id):
         raise ValueError("message_id must look like <local@domain>")
+    threading = reply_headers(in_reply_to, references)
+    if header_from is not None:
+        _check_header_from(header_from, from_addr)
     if from_name is not None and any(c in from_name for c in "\r\n"):
         raise ValueError("from_name must be a single line (no CR/LF)")
     if html_body is not None and not html_body.strip():
@@ -77,19 +103,30 @@ def _build_message(
     files = [a for a in checked if not a.inline]
     if html_body is not None and images:
         html_body = embed_images(html_body, images)
+    # Canonical nesting, which every client renders (Thunderbird included):
+    #   multipart/mixed
+    #     multipart/alternative
+    #       text/plain
+    #       multipart/related      (only with inline images)
+    #         text/html
+    #         image/* (inline, by Content-ID)
+    #     application/pdf          (Content-Disposition: attachment; filename)
+    # Files are never put inside alternative or related, where some clients
+    # (Thunderbird among them) do not list them as attachments.
     if html_body is None:
         msg = MIMEText(body)
     else:
+        html_part = MIMEText(html_body, "html")
+        if images:
+            related = MIMEMultipart("related", type="text/html")
+            related.attach(html_part)
+            for image in images:
+                related.attach(_image_part(image))
+            html_part = related
+            images = []
         msg = MIMEMultipart("alternative")
         msg.attach(MIMEText(body))
-        msg.attach(MIMEText(html_body, "html"))
-    if images and html_body is not None:
-        related = MIMEMultipart("related")
-        related.attach(msg)
-        for image in images:
-            related.attach(_image_part(image))
-        msg = related
-        images = []
+        msg.attach(html_part)
     if images or files:
         mixed = MIMEMultipart("mixed")
         mixed.attach(msg)
@@ -99,28 +136,47 @@ def _build_message(
             mixed.attach(_file_part(attachment))
         msg = mixed
     msg["Subject"] = subject
-    msg["From"] = formataddr((from_name, from_addr)) if from_name else from_addr
+    shown = header_from or from_addr
+    msg["From"] = formataddr((from_name, shown)) if from_name else shown
+    if header_from is not None:
+        msg["Reply-To"] = from_addr
     msg["To"] = to
     if message_id is not None:
         msg["Message-ID"] = message_id
+    for name, value in threading.items():
+        msg[name] = value
     return msg
+
+
+def _name_param(filename: str):
+    """A header parameter value; non-ASCII names use RFC 2231 (``filename*=``)."""
+    try:
+        filename.encode("ascii")
+    except UnicodeEncodeError:
+        return ("utf-8", "", filename)
+    return filename
+
+
+def _named(part, disposition: str, filename: str):
+    """Set Content-Disposition and the Content-Type ``name`` (older clients read it)."""
+    part.add_header("Content-Disposition", disposition, filename=_name_param(filename))
+    part.set_param("name", _name_param(filename))
+    return part
 
 
 def _image_part(attachment):
     """Inline image part, referenced from the HTML as ``cid:<content_id>``."""
     part = MIMEImage(attachment.data, _subtype=attachment.content_type.split("/")[1])
     part.add_header("Content-ID", f"<{attachment.content_id}>")
-    part.add_header("Content-Disposition", "inline", filename=attachment.filename)
-    return part
+    return _named(part, "inline", attachment.filename)
 
 
 def _file_part(attachment):
-    """Ordinary attachment part (PDF)."""
+    """Ordinary attachment part (PDF), always ``Content-Disposition: attachment``."""
     part = MIMEApplication(
         attachment.data, _subtype=attachment.content_type.split("/")[1]
     )
-    part.add_header("Content-Disposition", "attachment", filename=attachment.filename)
-    return part
+    return _named(part, "attachment", attachment.filename)
 
 
 def _send_email(
@@ -137,6 +193,9 @@ def _send_email(
     ssl_context: Optional[ssl.SSLContext] = None,
     html_body: Optional[str] = None,
     attachments: Optional[Sequence] = None,
+    in_reply_to: Optional[str] = None,
+    references: Optional[Union[str, Sequence[str]]] = None,
+    header_from: Optional[str] = None,
 ) -> None:
     """Send an email via SMTP using stdlib only.
 
@@ -177,6 +236,10 @@ def _send_email(
         files, 10 MiB each, 20 MiB in total, type sniffed from the bytes
         and matching the extension, filenames sanitised. A violation raises
         :class:`~scitex_notification.AttachmentError`.
+    in_reply_to, references : optional
+        Make the message a reply: ``In-Reply-To`` is the parent Message-ID,
+        ``References`` the parent's chain followed by the parent. Invalid
+        IDs raise ``ValueError`` before any SMTP traffic.
     env_fallback : bool
         ``False`` uses exactly the given values and never consults the env
         chains below (a profile must not borrow another identity's password);
@@ -190,13 +253,22 @@ def _send_email(
     """
     if not env_fallback:
         if not from_addr or not smtp_host:
-            raise ValueError("from_addr and smtp_host are required without env fallback")
+            raise ValueError(
+                "from_addr and smtp_host are required without env fallback"
+            )
         msg = _build_message(
-            to, subject, body, from_addr, message_id, from_name, html_body, attachments
+            to,
+            subject,
+            body,
+            from_addr,
+            message_id,
+            from_name,
+            html_body,
+            attachments,
+            in_reply_to=in_reply_to,
+            references=references,
         )
-        _deliver(
-            msg, to, from_addr, password, smtp_host, smtp_port or 587, ssl_context
-        )
+        _deliver(msg, to, from_addr, password, smtp_host, smtp_port or 587, ssl_context)
         return
 
     resolved_from = (
@@ -244,6 +316,9 @@ def _send_email(
         from_name,
         html_body,
         attachments,
+        in_reply_to=in_reply_to,
+        references=references,
+        header_from=header_from,
     )
     _deliver(
         msg,
@@ -254,32 +329,6 @@ def _send_email(
         resolved_port,
         ssl_context,
     )
-
-
-def _envelope_recipients(to: str) -> list[str]:
-    """One envelope address per recipient in a ``To`` string.
-
-    ``to`` may list several recipients (``"a@x.org, Name <b@x.org>"``), as the
-    ``To`` header does. Passed whole as one RCPT it is a single malformed
-    address that a real server rejects, so split it the way the header is read.
-    """
-    addresses = [addr for _name, addr in getaddresses([to]) if addr]
-    if not addresses:
-        raise ValueError("no recipient address in 'to'")
-    return addresses
-
-
-def _deliver(msg, to, from_addr, password, host, port, context=None) -> None:
-    """Verified STARTTLS submission; login and envelope sender are the bare address.
-
-    The certificate is always verified (a default context when none is given):
-    an unverified STARTTLS would hand the SMTP password to any interceptor.
-    """
-    with smtplib.SMTP(host, port) as server:
-        server.starttls(context=context or ssl.create_default_context())
-        if password:
-            server.login(from_addr, password)
-        server.send_message(msg, from_addr=from_addr, to_addrs=_envelope_recipients(to))
 
 
 def send_email(
@@ -296,6 +345,9 @@ def send_email(
     ssl_context: Optional[ssl.SSLContext] = None,
     html_body: Optional[str] = None,
     attachments: Optional[Sequence] = None,
+    in_reply_to: Optional[str] = None,
+    references: Optional[Union[str, Sequence[str]]] = None,
+    header_from: Optional[str] = None,
 ) -> None:
     """Send a plain-text email synchronously with explicit credentials.
 
@@ -309,8 +361,16 @@ def send_email(
 
     Pass ``message_id`` (``<local@domain>``) to fix the ``Message-ID``
     header, so replies can later be matched via ``In-Reply-To``.
+    Pass ``in_reply_to`` (the parent Message-ID) and optionally
+    ``references`` (the parent's chain) to send a reply that mail clients
+    keep in the same conversation; use :func:`reply_subject` for the subject.
     Pass ``from_name`` to show a display name (``"Name" <from_addr>``) in the
     ``From`` header; the SMTP login and envelope sender stay ``from_addr``.
+    Pass ``header_from`` (a ``+tag`` variant of ``from_addr``, for example
+    ``agent+worker-1@example.org``) to show that address in ``From``. Mail apps
+    that replace the display name with their address-book name, such as
+    Thunderbird, then still tell several senders of one mailbox apart. Login and
+    envelope sender stay ``from_addr``, and ``Reply-To`` brings replies there.
     STARTTLS verifies the server certificate (``ssl.create_default_context()``
     unless ``ssl_context`` is given). Pass ``html_body`` to add an HTML
     alternative of the same content (``multipart/alternative``, plain first);
@@ -334,6 +394,9 @@ def send_email(
         ssl_context=ssl_context,
         html_body=html_body,
         attachments=attachments,
+        in_reply_to=in_reply_to,
+        references=references,
+        header_from=header_from,
     )
 
 

@@ -13,12 +13,12 @@ Optional backend dependencies:
 .. code-block:: bash
 
    pip install scitex-notification[audio]   # Audio backend (scitex-audio)
-   pip install scitex-notification[twilio]  # Twilio phone/SMS
-   pip install scitex-notification[email]   # Email
    pip install scitex-notification[playwright]  # Browser popup
-   pip install scitex-notification[matplotlib]  # Visual popup
    pip install scitex-notification[mcp]     # MCP server
    pip install scitex-notification[all]     # Everything
+
+Email, webhook, Telegram and Twilio need no extra. The popup window needs
+``pip install matplotlib``.
 
 Basic Usage
 -----------
