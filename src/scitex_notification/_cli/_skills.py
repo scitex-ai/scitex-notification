@@ -160,8 +160,9 @@ def skills_install(
     \b
     Default: scitex-dev's layout install into
     ~/.scitex/skills/notification/public/, with each skill linked into
-    ~/.claude/skills/ and ~/.codex/skills/. With a scitex-dev that predates
-    the layout, falls back to the deprecated ~/.scitex/dev/skills/ store.
+    ~/.agents/skills/ (read by Codex) and ~/.claude/skills/. With a
+    scitex-dev older than 0.70, which has no such layout, falls back to
+    the deprecated ~/.scitex/dev/skills/ store.
     --dest symlinks (or copies) `_skills/scitex-notification/` into DEST.
 
     \b

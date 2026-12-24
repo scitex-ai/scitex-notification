@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- `scitex-notification skills install` put the skills into the old folder
+  `~/.scitex/dev/skills/`. It now puts them into
+  `~/.scitex/skills/notification/public/` and links them into `~/.agents/skills/`
+  (read by Codex) and `~/.claude/skills/`. The old folder is used only with a
+  scitex-dev older than 0.70.
+
 ## [0.9.20] - 2026-12-24
 
 The first published version since 0.9.14.

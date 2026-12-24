@@ -56,6 +56,19 @@ def test_default_install_leaves_old_store_alone(home):
     assert old.exists() is False
 
 
+@pytest.mark.skipif(not HAS_LAYOUT, reason="scitex-dev predates the skills layout")
+def test_default_install_links_agents_hub(home):
+    # Arrange
+    link = home / ".agents" / "skills" / "scitex-notification"
+    # Act
+    CliRunner().invoke(skills_group, ["install", "--no-link"])
+    # Assert
+    assert (
+        link.resolve()
+        == home / ".scitex/skills/notification/public/scitex-notification"
+    )
+
+
 @pytest.mark.skipif(HAS_LAYOUT, reason="fallback only runs on an older scitex-dev")
 def test_default_install_falls_back_to_old_store(home):
     # Arrange
