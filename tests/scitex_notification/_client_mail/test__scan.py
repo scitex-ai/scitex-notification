@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import ssl
 
 import pytest
@@ -258,7 +259,7 @@ def test_the_number_of_a_neighbouring_case_does_not_match(desk, subject):
     # Act
     output = desk.run("list", "case-1").output
     # Assert
-    assert output == NOTHING
+    assert output.startswith(NOTHING)
 
 
 @pytest.mark.parametrize(
@@ -324,7 +325,7 @@ def test_a_longer_or_shorter_number_is_another_case(desk, word, subject):
     # Act
     output = desk.run("list", "case-1").output
     # Assert
-    assert output == NOTHING
+    assert output.startswith(NOTHING)
 
 
 @pytest.mark.parametrize(
@@ -354,6 +355,74 @@ def test_a_number_written_with_another_dash_is_found(desk, dash):
     numbers = desk.numbers()
     # Assert
     assert len(numbers) == 1
+
+
+LEFT_OUT = "left out because the case number is followed by another number"
+
+
+@pytest.mark.parametrize(
+    "subject",
+    ["R-0001-2 offer", "R-0001 2 files", "R-0001No.2", "R-0001-A", "[R-0001](2)"],
+)
+def test_a_mail_left_out_for_its_number_is_a_date_and_uid(desk, subject):
+    # Arrange
+    desk.state.add("INBOX", make(subject=subject, sender=COUSIN))
+    # Act
+    output = desk.run("list", "case-1").output
+    # Assert
+    assert output == NOTHING + (
+        f"1 mail from this sender was {LEFT_OUT}: 2026-12-10 uid 1\n"
+    )
+
+
+def test_mails_left_out_for_their_number_share_one_line(desk):
+    # Arrange
+    desk.state.add("INBOX", make("R-0001-2 offer", COUSIN, mid="m1"))
+    desk.state.add("INBOX", make("R-0001-3 offer", COUSIN, mid="m2"))
+    # Act
+    output = desk.run("list", "case-1").output
+    # Assert
+    assert output == NOTHING + (
+        f"2 mails from this sender were {LEFT_OUT}: "
+        "2026-12-10 uid 1, 2026-12-10 uid 2\n"
+    )
+
+
+def test_a_left_out_mail_of_an_exact_address_is_named_once(desk):
+    # Arrange
+    desk.state.add("INBOX", make("R-0001-2 offer"))
+    # Act
+    output = desk.run("list", "case-1").output
+    # Assert
+    assert "more mail" not in output
+
+
+def test_a_left_out_mail_is_a_date_and_uid_for_a_program(desk):
+    # Arrange
+    desk.state.add("INBOX", make("R-0001-2 offer", COUSIN))
+    # Act
+    data = json.loads(desk.run("list", "case-1", "--json").output)
+    # Assert
+    assert data["left_out_for_another_number"] == [{"date": "2026-12-10", "uid": 1}]
+
+
+@pytest.mark.parametrize("subject", ["R-00012 offer", "R-0002 offer", "salary 2"])
+def test_a_mail_with_quite_another_number_is_not_mentioned(desk, subject):
+    # Arrange
+    desk.state.add("INBOX", make(subject, COUSIN))
+    # Act
+    output = desk.run("list", "case-1").output
+    # Assert
+    assert output == NOTHING
+
+
+def test_a_left_out_mail_of_another_sender_is_not_mentioned(desk):
+    # Arrange
+    desk.state.add("INBOX", make("R-0001-2 offer", "a@attacker.example"))
+    # Act
+    output = desk.run("list", "case-1").output
+    # Assert
+    assert output == NOTHING
 
 
 # EOF

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Find the mails of one case in every folder; read-only (EXAMINE, BODY.PEEK).
 
-Of mail that does not match nothing leaves this module, not even a count. The
-one exception: a mail from an exact address of the case that the own server
-vouches for, but that names neither the case nor a mail of it, is returned as
-its date alone (:attr:`Scan.more`).
+Of mail that does not match nothing leaves this module, not even a count, with
+two exceptions. A mail from a listed sender whose subject has the case's number
+with another number behind it is returned as its date and UID
+(:attr:`Scan.left_out`). A mail from an exact address of the case that the own
+server vouches for, but that names neither the case nor a mail of it, is
+returned as its date alone (:attr:`Scan.more`).
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from ._headers import (
     answered_ids,
     clean,
     message_id_of,
+    names_a_longer_number,
     names_a_word,
     read_fields,
     single_sender,
@@ -86,6 +89,7 @@ class CaseMail:
 class Scan:
     mails: list[CaseMail] = field(default_factory=list)
     more: list[dt.date] = field(default_factory=list)
+    left_out: list[tuple[dt.date, int]] = field(default_factory=list)
     unopened: int = 0
 
 
@@ -234,11 +238,14 @@ def scan_case(client, case: ClientCase, authserv: str) -> Scan:
     if not is_guarded(client):
         raise ReadRefused("reading needs the guarded IMAP client")
     scan = Scan()
-    waiting = []
+    waiting, longer = [], []
     for mail in _candidates(client, case, authserv, scan):
         if names_a_word(mail.subject, case.words):
             scan.mails.append(mail)
-        elif mail.sender in case.addresses and mail.auth.verified:
+            continue
+        if names_a_longer_number(mail.subject, case.words):
+            longer.append(mail)
+        if mail.sender in case.addresses and mail.auth.verified:
             waiting.append(mail)
     known = {m.message_id for m in scan.mails if m.auth.verified and m.message_id}
     while joined := [m for m in waiting if answered_ids(m.fields) & known]:
@@ -246,7 +253,10 @@ def scan_case(client, case: ClientCase, authserv: str) -> Scan:
         known |= {m.message_id for m in joined if m.message_id}
         waiting = [m for m in waiting if m not in joined]
     scan.mails.sort(key=lambda m: (m.date, m.number))
-    scan.more = sorted(m.date.date() for m in waiting)
+    scan.left_out = sorted(
+        (m.date.date(), m.uid) for m in longer if m not in scan.mails
+    )
+    scan.more = sorted(m.date.date() for m in waiting if m not in longer)
     return scan
 
 

@@ -18,6 +18,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   password are hidden, and so is a text that cannot be decoded for certain. Each read is
   logged before and after, attachments are saved privately and never opened. Skill leaf
   `26_client-mail.md`.
+- `client-mail list` says how many mails of a listed sender were left out because another
+  number follows the case number, with date and UID only.
 - `calendar list-events` / `list_events()`: read-only list of the events in a time range
   (title, start, end, all-day, busy or free) over every calendar the account sees. The
   result names the calendars it searched.

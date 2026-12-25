@@ -70,16 +70,23 @@ The one From address must be listed, and the mail must
   with a letter or digit, no other may follow: `R-0001` is not in `R-00012`,
   and a number with a branch (`R-0001-2`, `R-0001の2`, `R-0001 No.2`) is another
   case; list it to read it. So is every number after which a digit follows with
-  only signs or spaces between: `[R-0001] 12/10` is not found, `R-0001 offer` is.
+  only signs or spaces between: `R-0001 12/10` is not found, `R-0001 offer` is.
+  Brackets round the number with a space behind them end it: `[R-0001] 12/10`.
   A Japanese word may stand inside a longer one; or
 - answer a mail of the case (In-Reply-To, References), come from one of the
   exact `addresses` and be confirmed (below). Only confirmed mails carry a
   thread.
 
 All folders are searched, Archive and Trash too. Of any other mail nothing is
-said, not even a count, with one exception: a confirmed mail from an exact
-address that fits neither rule gives the line
-`1 more mail from a listed sender, 2026-12-10`.
+said, not even a count, with two exceptions:
+
+- A mail from a listed sender with a number that only begins like the case's
+  (also `R-0001-A`) is counted, with date and UID, confirmed or not: `1 mail from
+  this sender was left out because the case number is followed by another number:
+  2026-12-10 uid 5`. The UID counts within its folder. If the mail belongs to the
+  case, the owner of the mailbox adds that number to the subject words.
+- Any other confirmed mail from an exact address that fits neither rule gives the
+  line `1 more mail from a listed sender, 2026-12-10`.
 
 ## Confirmed or not
 

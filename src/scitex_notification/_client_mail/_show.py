@@ -60,7 +60,7 @@ def _header(mail: CaseMail, name: str) -> str:
 
 
 def list_lines(scan: Scan, case: ClientCase) -> list[str]:
-    """The case's mails, then one line per other mail of an exact address."""
+    """The case's mails, then date and UID of what was left out."""
     lines = []
     if scan.mails:
         rows = []
@@ -76,6 +76,14 @@ def list_lines(scan: Scan, case: ClientCase) -> list[str]:
     else:
         lines.append("no mail of this case")
     lines += [f"1 more mail from a listed sender, {date}" for date in scan.more]
+    if scan.left_out:
+        count = len(scan.left_out)
+        lines.append(
+            f"{count} {'mail' if count == 1 else 'mails'} from this sender "
+            f"{'was' if count == 1 else 'were'} left out because the case number is "
+            "followed by another number: "
+            + ", ".join(f"{date} uid {uid}" for date, uid in scan.left_out)
+        )
     if scan.unopened:
         lines.append(
             f"note: {scan.unopened} folder(s) could not be opened; "
@@ -101,6 +109,9 @@ def list_data(scan: Scan, case: ClientCase) -> dict:
             for mail in scan.mails
         ],
         "more_from_listed_senders": [date.isoformat() for date in scan.more],
+        "left_out_for_another_number": [
+            {"date": date.isoformat(), "uid": uid} for date, uid in scan.left_out
+        ],
         "folders_not_opened": scan.unopened,
     }
 

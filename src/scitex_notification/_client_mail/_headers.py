@@ -29,6 +29,8 @@ _LETTER = "[0-9a-z\u00df-\u024f]"
 #: few signs, spaces, "の", "その", "No." or "Nr." before it, whatever the signs are;
 #: also a hyphen, and a letter after a dot or line.
 _BRANCH = rf"(?:[\W_\u30fc]|の|その|no|nr){{0,8}}\d|{_DASH}|[._]{_LETTER}"
+#: Brackets (after NFKC) that close a number: "[R-0001] 12/10".
+_BRACKETS = ("[]", "()", "【】", "〔〕")
 _FOLD = re.compile(r"\r?\n(?=[ \t])")
 _MESSAGE_ID = re.compile(r"<[^<>\s]{1,998}>")
 Fields = tuple[tuple[str, str], ...]
@@ -112,27 +114,49 @@ def names_a_word(subject: str, words) -> bool:
     a digit, no other may follow there: ``r-0001`` is not in ``R-00012``. Nor may
     a longer number begin or end there: ``R-0001-2``, ``R-0001の2``, ``R-0001(2)``
     and ``AB-R-0001`` are other cases, and so is any number with only signs
-    between it and the next digit. All kinds of hyphens are the same. A Japanese
-    word may stand inside a longer one.
+    between it and the next digit. A number in brackets of its own with a space
+    behind them is finished: ``[R-0001] 12/10``. All kinds of hyphens are the
+    same. A Japanese word may stand inside a longer one.
     """
-    text = unicodedata.normalize("NFKC", fold_text(subject).casefold())
-    text = re.sub(r"\s+", " ", text)
+    text = _comparable(subject)
     for word in words:
-        number = re.search(r"\d", word)
-        pattern = r"\s*".join(
-            _DASH if number and re.match(_DASH, char) else re.escape(char)
-            for char in word
-        )
-        if re.match(_LETTER, word[0]):
-            joined = f"(?<!{_LETTER}(?:{_DASH}|[._]))" if number else ""
-            pattern = f"(?<!{_LETTER}){joined}{pattern}"
-        if re.match(_LETTER, word[-1]):
-            pattern += f"(?!{_LETTER})"
-            if number:
-                pattern += f"(?!{_BRANCH})"
-        if re.search(pattern, text):
+        start, plain = _pattern(word)
+        ends = f"(?!{_LETTER})" if re.match(_LETTER, word[-1]) else ""
+        if ends and re.search(r"\d", word):
+            ends += f"(?!{_BRANCH})"
+            for opened, closed in _BRACKETS:
+                own = rf"{re.escape(opened)}\s*{plain}\s*{re.escape(closed)}\s"
+                if re.search(own, text):
+                    return True
+        if re.search(start + plain + ends, text):
             return True
     return False
+
+
+def names_a_longer_number(subject: str, words) -> bool:
+    """A number of the case stands in ``subject`` only as the start of another."""
+    if names_a_word(subject, words):
+        return False
+    text = _comparable(subject)
+    numbers = [w for w in words if re.search(r"\d", w) and re.match(_LETTER, w[-1])]
+    return any(re.search("".join(_pattern(w)) + r"(?!\d)", text) for w in numbers)
+
+
+def _comparable(subject: str) -> str:
+    text = unicodedata.normalize("NFKC", fold_text(subject).casefold())
+    return re.sub(r"\s+", " ", text)
+
+
+def _pattern(word: str) -> tuple[str, str]:
+    """(what may not stand before ``word``, the word with any spaces and dashes)."""
+    number = re.search(r"\d", word)
+    plain = r"\s*".join(
+        _DASH if number and re.match(_DASH, char) else re.escape(char) for char in word
+    )
+    if not re.match(_LETTER, word[0]):
+        return "", plain
+    joined = f"(?<!{_LETTER}(?:{_DASH}|[._]))" if number else ""
+    return f"(?<!{_LETTER}){joined}", plain
 
 
 def clean(text: str, single_line: bool = False) -> str:
