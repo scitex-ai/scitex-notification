@@ -25,6 +25,7 @@ def config(tmp_path):
             "affairs": ("融資", "invoice"),
         },
         claims_dir=str(tmp_path / "claims"),
+        name_prefixes=("bot-",),
     )
 
 

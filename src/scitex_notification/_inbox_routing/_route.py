@@ -19,9 +19,10 @@ TAG = "tag"
 KEYWORD = "keyword"
 AMBIGUOUS = "ambiguous"
 NO_MATCH = "no-match"
-# "[kkj] ...", "@kkj ...", "kkj: ..." at the very start of a line.
+# "[kkj] ...", "@kkj ...", "kkj: ...", "kkj さん、..." at the very start of a line.
 _TAG = re.compile(
-    r"^\s*(?:\[([^\]\s]{1,128})\]|@(\S{1,128})|([^\s:：]{1,128})\s*[:：])"
+    r"^\s*(?:\[([^\]\s]{1,128})\]|@(\S{1,128})|([^\s:：]{1,128})\s*[:：]"
+    r"|([A-Za-z0-9._@-]{1,128})\s*(?:さん|さま|様))"
 )
 _REPLY_PREFIX = re.compile(r"^\s*((re|fwd?|aw|sv|返信|転送)\s*[:：]\s*)+", re.I)
 
@@ -47,25 +48,24 @@ class Route:
         }
 
 
-def _tagged(line: str, names: dict[str, str]) -> str | None:
+def _tagged(line: str, config: RoutingConfig) -> str | None:
     match = _TAG.match(line)
     if not match:
         return None
     word = next(group for group in match.groups() if group)
-    return names.get(word.rstrip(",.").casefold())
+    return config.known_name(word.rstrip(",."))
 
 
 def named_agent(text: str, config: RoutingConfig) -> str | None:
-    """The agent a line names at its start (``[kkj]``, ``@kkj``, ``kkj:``).
+    """The agent a line names at its start.
+
+    ``[kkj]``, ``@kkj``, ``kkj:`` and the Japanese address ``kkj さん``.
 
     A notice subject tag names its agent too: ``[SciTeX-kkj]`` and the older
     ``[SciTeX][kkj]`` both give ``kkj``.
     """
-    names = {name.casefold(): name for name in config.names}
-    tagged = subject_agent(text or "")
-    if tagged and tagged.casefold() in names:
-        return names[tagged.casefold()]
-    return _tagged(_REPLY_PREFIX.sub("", text or ""), names)
+    tagged = config.known_name(subject_agent(text or "") or "")
+    return tagged or _tagged(_REPLY_PREFIX.sub("", text or ""), config)
 
 
 def route_mail(subject: str, body: str, config: RoutingConfig) -> Route:

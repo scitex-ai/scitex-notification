@@ -89,6 +89,7 @@ notification:
     dispatcher: affairs          # required when enabled
     fallback_owner: affairs      # default: the dispatcher
     claim_wait_minutes: 30
+    name_prefixes: [bot-]        # bot-atlas is the agent atlas; default none
     agents:                      # agent name -> keywords
       atlas: [見積もり, 納品]
       paper-scitex-clew: [clew, manuscript]

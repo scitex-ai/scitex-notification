@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from scitex_notification._inbox_routing import RoutingConfigError, load_routing_config
+from scitex_notification._inbox_routing import (
+    RoutingConfig,
+    RoutingConfigError,
+    load_routing_config,
+)
 
 KNOB = """
 notification:
@@ -84,9 +88,51 @@ def test_claims_default_under_the_notification_runtime(tmp_path):
 def test_an_unusable_knob_is_refused(tmp_path, bad):
     # Arrange
     text = "notification:\n  inbox_routing:\n    " + bad + "\n"
+
     # Act
     def call():
         return _load(tmp_path, text)
+
     # Assert
     with pytest.raises(RoutingConfigError):
         call()
+
+
+@pytest.mark.parametrize(
+    "given, known",
+    [
+        ("kkj", "kkj"),
+        ("KKJ", "kkj"),
+        ("bot-kkj", "kkj"),
+        ("bot-", None),
+        ("bot-x", None),
+        ("", None),
+    ],
+)
+def test_known_name_ignores_case_and_a_listed_prefix(config, given, known):
+    # Arrange
+    # Act
+    name = config.known_name(given)
+    # Assert
+    assert name == known
+
+
+def test_a_name_written_in_full_wins_over_its_prefix():
+    # Arrange
+    config = RoutingConfig(agents={"bot-a": (), "a": ()}, name_prefixes=("bot-",))
+    # Act
+    name = config.known_name("bot-a")
+    # Assert
+    assert name == "bot-a"
+
+
+@pytest.mark.parametrize("value", ["bot-", "[1]", "['a b']"])
+def test_name_prefixes_that_cannot_be_used_are_refused(tmp_path, value):
+    # Arrange
+    knob = tmp_path / "knob.yaml"
+    knob.write_text(f"notification:\n  inbox_routing:\n    name_prefixes: {value}\n")
+    # Act
+    refused = pytest.raises(RoutingConfigError, match="name_prefixes")
+    # Assert
+    with refused:
+        load_routing_config(knob, {"SCITEX_DIR": str(tmp_path)})
