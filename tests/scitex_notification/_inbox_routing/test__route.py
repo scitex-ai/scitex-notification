@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from scitex_notification._inbox_routing import named_agent, route_mail
@@ -150,3 +152,16 @@ def test_a_line_about_somebody_else_names_nobody(config, line):
     route = route_mail("お願い", line, config)
     # Assert
     assert route.how == "no-match"
+
+
+@pytest.mark.parametrize(
+    "subject, agent",
+    [("入札 官公需 clew", "paper-scitex-clew"), ("入札 官公需", "kkj")],
+)
+def test_a_general_agent_counts_only_when_no_other_matches(config, subject, agent):
+    # Arrange
+    general = replace(config, general_agents=("kkj",))
+    # Act
+    route = route_mail(subject, "", general)
+    # Assert
+    assert (route.agent, route.how) == (agent, "keyword")

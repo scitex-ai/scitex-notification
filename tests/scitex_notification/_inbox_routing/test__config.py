@@ -136,3 +136,18 @@ def test_name_prefixes_that_cannot_be_used_are_refused(tmp_path, value):
     # Assert
     with refused:
         load_routing_config(knob, {"SCITEX_DIR": str(tmp_path)})
+
+
+@pytest.mark.parametrize("value", ["kkj", "[nobody]"])
+def test_general_agents_that_cannot_be_used_are_refused(tmp_path, value):
+    # Arrange
+    knob = tmp_path / "knob.yaml"
+    knob.write_text(
+        "notification:\n  inbox_routing:\n    agents: {kkj: [xx]}\n"
+        f"    general_agents: {value}\n"
+    )
+    # Act
+    refused = pytest.raises(RoutingConfigError, match="general_agents")
+    # Assert
+    with refused:
+        load_routing_config(knob, {"SCITEX_DIR": str(tmp_path)})

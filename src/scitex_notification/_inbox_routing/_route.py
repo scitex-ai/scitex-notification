@@ -73,7 +73,8 @@ def route_mail(subject: str, body: str, config: RoutingConfig) -> Route:
 
     Order: a tag at the start of the subject, then at the start of the first
     non-empty body line; then keywords (the agent matching the most of its
-    own keywords, anywhere in subject or body, case ignored). A tie or no
+    own keywords, anywhere in subject or body, case ignored). One of
+    ``general_agents`` counts only when no other agent matches. A tie or no
     match goes to the dispatcher, marked so it knows it has to choose.
     """
     first_line = next((line for line in (body or "").splitlines() if line.strip()), "")
@@ -89,8 +90,9 @@ def route_mail(subject: str, body: str, config: RoutingConfig) -> Route:
     hits = tuple(name for name, score in scores.items() if score)
     if not hits:
         return Route(config.dispatcher, NO_MATCH)
-    best = max(scores.values())
-    winners = [name for name in hits if scores[name] == best]
+    rivals = [name for name in hits if name not in config.general_agents] or hits
+    best = max(scores[name] for name in rivals)
+    winners = [name for name in rivals if scores[name] == best]
     if len(winners) == 1:
         return Route(winners[0], KEYWORD, hits)
     return Route(config.dispatcher, AMBIGUOUS, hits)
