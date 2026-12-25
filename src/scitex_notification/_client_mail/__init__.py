@@ -10,7 +10,7 @@ The agent's name is a statement of the caller, not a proof. What limits a
 caller is the setting file and the launcher that holds the mailbox password.
 """
 
-from ._auth import AuthResult, read_auth
+from ._auth import PLACES, AuthResult, MailServer, read_auth
 from ._content import ReceivedFile, body_text, parse_message, received_files, save_files
 from ._redact import HIDDEN, hide_passwords
 from ._scan import CaseMail, ReadRefused, Scan, fetch_message, pick, scan_case
@@ -31,6 +31,8 @@ __all__ = [
     "CaseMail",
     "ClientCase",
     "HIDDEN",
+    "MailServer",
+    "PLACES",
     "ReadRefused",
     "ReceivedFile",
     "Scan",

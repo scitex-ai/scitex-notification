@@ -223,10 +223,10 @@ def imap(certificate):
 def results(sender: str, dmarc="pass", dkim="pass", server=SERVER) -> str:
     domain = getaddresses([sender])[0][1].rsplit("@", 1)[-1]
     return (
-        f"Received: from out.example.net (out.example.net [192.0.2.1])\r\n"
-        f"\tby {SERVER} with ESMTPS id 1; Thu, 10 Dec 2026 10:00:00 +0000\r\n"
         f"Authentication-Results: {server};\r\n\tspf=pass smtp.mailfrom=x@{domain};\r\n"
         f"\tdkim={dkim} header.d={domain}; dmarc={dmarc} header.from={domain}\r\n"
+        f"Received: from out.example.net (out.example.net [192.0.2.1])\r\n"
+        f"\tby {SERVER} with ESMTPS id 1; Thu, 10 Dec 2026 10:00:00 +0000\r\n"
     )
 
 
@@ -285,6 +285,7 @@ def desk(imap, certificate, tmp_path):
             ENV + "IMAP_HOST": "127.0.0.1",
             ENV + "IMAP_PORT": str(port),
             ENV + "AUTHSERV": SERVER,
+            ENV + "RESULT_PLACE": "above",
             ENV + "LOG": str(tmp_path / "log" / "reads.jsonl"),
             "SSL_CERT_FILE": str(certificate[0]),
         }

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Does a mail server write its own result on every mail from outside?
+"""Where does a mail server write its own result, and on every mail from outside?
 
-:func:`._auth.read_auth` cannot see one thing: a server that writes no
-Authentication-Results for a mail and leaves one in place that the sender forged
-under its name. Both stand in the same place, so no rule about places helps.
-What helps is to count over the mails that are already there, spam above all:
-when ``outside_without_result`` stays 0, the server always writes one.
+:class:`._auth.MailServer` must be told the place. Count over the mails that are
+already there, spam above all. When every result stands above the entry hop, pin
+``above``: a sender cannot write there. When they stand below it, a forged one
+would stand in the same place; pin ``below`` only when ``outside_without_result``
+and ``result_further_down`` stay 0, which says that the server always writes one.
 
 :func:`count_server_results` returns numbers only, nothing of any mail;
 :func:`describe_server_result` says the same of one mail, to find the exceptions.
@@ -17,7 +17,7 @@ import re
 from collections import Counter
 from collections.abc import Iterable
 
-from ._auth import _RESULT, _TRACE, MAX_TRACE, METHODS, _is_inside, _structure
+from ._auth import _RESULT, METHODS, _structure, entry_hop
 from ._headers import Fields, read_fields
 
 NO_RESULT = "outside_without_result"
@@ -54,7 +54,7 @@ def describe_server_result(
     """The names under which :func:`count_server_results` counts this one mail."""
     server = server.strip().lower()
     fields = read_fields(header)
-    entry = _entry_hop(fields, server)
+    entry = entry_hop(fields, server)
     if entry is None:
         return ["unclear"]
     place, hop = entry
@@ -95,19 +95,6 @@ def describe_server_result(
     if not any(verdict == "pass" for _, verdict in said):
         seen.append("outside_nothing_passes")
     return seen
-
-
-def _entry_hop(fields: Fields, server: str) -> tuple[int, re.Match] | None:
-    """Where the mail came in: the first Received that is no hand-over inside."""
-    for place, (name, value) in enumerate(fields):
-        if name != "received":
-            continue
-        plain = " ".join(value.split())
-        hop = _TRACE.match(plain) if len(plain) <= MAX_TRACE else None
-        if _is_inside(hop, server):
-            continue
-        return (place, hop) if hop and hop["by"].lower() == server else None
-    return None
 
 
 def _is_own_host(hop: re.Match, own_hosts: Iterable[str]) -> bool:

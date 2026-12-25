@@ -10,6 +10,8 @@ the environment, which a launcher pins, and from the setting file:
   SCITEX_NOTIFICATION_CLIENT_MAIL_IMAP_HOST  IMAP server (implicit TLS, verified)
   SCITEX_NOTIFICATION_CLIENT_MAIL_IMAP_PORT  default 993
   SCITEX_NOTIFICATION_CLIENT_MAIL_AUTHSERV   name the server writes in Authentication-Results
+  SCITEX_NOTIFICATION_CLIENT_MAIL_RESULT_PLACE  above or below: where it writes them,
+                                             seen from its entry Received; no default
   SCITEX_NOTIFICATION_CLIENT_MAIL_LOG        log (0600); default
                                              ~/.scitex/notification/runtime/client-mail/reads.jsonl
 """
@@ -36,8 +38,10 @@ def _fail(message: str, code: int = 2) -> None:
 
 def _identity() -> dict:
     """The pinned values; the password leaves the environment here."""
+    from .._client_mail import PLACES
+
     password = os.environ.pop(ENV + "PASSWORD", None)
-    names = ("CONFIG", "USER", "IMAP_HOST", "AUTHSERV")
+    names = ("CONFIG", "USER", "IMAP_HOST", "AUTHSERV", "RESULT_PLACE")
     found = {name: os.environ.get(ENV + name, "").strip() for name in names}
     missing = [name for name in names if not found[name]]
     if not password:
@@ -47,6 +51,8 @@ def _identity() -> dict:
     port = os.environ.get(ENV + "IMAP_PORT", "993")
     if not re.fullmatch(r"\d{1,5}", port):
         _fail(ENV + "IMAP_PORT must be a number")
+    if found["RESULT_PLACE"] not in PLACES:
+        _fail(ENV + "RESULT_PLACE must be " + " or ".join(PLACES))
     return {**found, "password": password, "port": int(port)}
 
 
@@ -58,7 +64,7 @@ def _log_path() -> Path:
 @contextlib.contextmanager
 def _session(agent: str, case_name: str):
     """(client, case, authserv) after every check that needs no server."""
-    from .._client_mail import ReadRefused, SettingsRefused, load_case
+    from .._client_mail import MailServer, ReadRefused, SettingsRefused, load_case
     from .._imap_archiver import ArchiveRefused
     from .._imap_drafts import connect_drafts_imap
 
@@ -70,7 +76,7 @@ def _session(agent: str, case_name: str):
         client = connect_drafts_imap(
             ident["IMAP_HOST"], ident["port"], ident["USER"], ident.pop("password")
         )
-        yield client, case, ident["AUTHSERV"]
+        yield client, case, MailServer(ident["AUTHSERV"], ident["RESULT_PLACE"])
     except (SettingsRefused, ReadRefused, ArchiveRefused, PermissionError) as exc:
         _fail(str(exc))
     except (imaplib.IMAP4.error, OSError) as exc:
