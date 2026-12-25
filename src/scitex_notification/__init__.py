@@ -73,6 +73,7 @@ from ._calendar import (  # noqa: E402
     authorize_calendar,
     build_milestone_event,
     list_calendars,
+    list_events,
     load_credentials,
 )
 from ._documents import (  # noqa: E402
@@ -220,6 +221,7 @@ __all__ = [
     "check_agent_inbox",
     "deliver_agent_notice",
     "list_calendars",
+    "list_events",
     "load_agent_update_config",
     "load_agent_inbox_watch_config",
     "load_credentials",

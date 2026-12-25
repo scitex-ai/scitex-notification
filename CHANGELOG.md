@@ -7,6 +7,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `calendar list-events` / `list_events()`: read-only list of the events in a time range
+  (title, start, end, all-day, busy or free) over every calendar the account sees. The
+  result names the calendars it searched.
+
 ## [0.10.1] - 2026-12-25
 
 ### Fixed
