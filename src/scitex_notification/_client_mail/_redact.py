@@ -6,8 +6,9 @@ is hidden as a whole, and the text after it too: at least three lines, and alway
 up to the next empty line. So is a paragraph with signs that could not be decoded.
 Without any such word a line is hidden when it holds one single value-like token
 or one that looks made up (small and capital letters with digits, or letters with
-special signs). Dates, times, prices, telephone numbers, measures and product
-names are neither: a filter that hides ordinary mails is of no use.
+special signs). Dates, times, prices, telephone numbers, measures and known
+product names are neither (:mod:`._values`). So is a link with a user name in it,
+and one with a random path in a mail that speaks of logging in.
 
 Not found: a password that looks like an ordinary word and stands far from any
 word of the list, and one inside an attachment.
@@ -17,7 +18,8 @@ from __future__ import annotations
 
 import re
 
-from ._headers import ADDRESS, fold_text, squeeze
+from ._headers import fold_text, squeeze
+from ._values import holds_made_up_value, holds_secret_link, is_lone_value
 
 HIDDEN = "[password hidden]"
 #: So many lines after a line with such a word are hidden, over empty lines too.
@@ -65,90 +67,21 @@ _SHORT = re.compile(
     r"|(?:^|[^a-z\s-])[ ]*pass[ ]+\S+[ ]*$",
     re.M,
 )
-_NUMBER = r"\d[\d,.:/]*"
-_UNIT = (
-    r"(?:[kmgtnpuµμcdh]?(?:hz|pa|bps|b|bit|byte|m|g|s|w|wh|v|a|ah|va|f|h|n|j|l|ω|mol)"
-    r"|db[mi]?|k|°?c|rpm|ppm|ppb|px|pt|pcs|dpi|fps|cal|kcal|hours?|days?|min|sec|years?"
-    r"|st|nd|rd|th|am|pm|x|d|f|in|ft|%|円|yen|jpy|usd|eur)(?:/[a-z]{1,4}|[²³23])?"
-)
-_MONEY = r"(?:us|a|hk|c|nt|s)?[$€£¥]"
-#: A number that says what it is by its signs, currency or unit; also from-to.
-_MEASURE = re.compile(
-    rf"@?[+±-]?(?:{_MONEY})?{_NUMBER}(?:{_UNIT})?"
-    rf"(?:[-~x*()](?:(?:{_MONEY})?{_NUMBER}(?:{_UNIT})?)?)*(?:\([a-z]{{2,4}}\)?)?",
-    re.I,
-)
-#: "Windows11", "iPhone15", "No.123", "Ver.3.2", "R-0001", "AB-12-3".
-_NAMED = re.compile(
-    r"i?[A-Z][a-z]{2,}[-.]?\d{1,4}(?:\.\d+)*|[Nn]o\.?\d+|[Vv]er\.?\d+(?:\.\d+)*"
-    r"|[A-Z]{1,6}(?:-\d{1,8})+|[A-Z]{2,6}\d{1,4}|[A-Z]{3,6}\d{1,4}[A-Za-z]{1,2}|IPv[46]|IEEE802\.\d+[a-z]{0,2}"
-)
-#: "GitHub", "LinkedIn": two or three capitalised words in one.
-_BRAND = re.compile(r"(?:[A-Z][a-z]{1,9}){2,3}")
-_FILE = re.compile(
-    r".+\.(?:pdf|docx?|xlsx?|pptx?|csv|txt|zip|jpe?g|png|gif|tiff?|dwg|dxf|html?|xml|json)",
-    re.I,
-)
-_NAME_BEFORE = re.compile(r"^[A-Za-z./-]{2,12}:(?=.)")
-#: What makes of a bare number no value: "120000円", "2026年度", "3号館".
-_COUNTED = re.compile(
-    r"\d\s*[年月日時分秒円万千百億名人個件枚台号階回頁歳本室番丁社式週度割]"
-)
-#: A longer token is no measure or name.
-_MAX_NAMED = 80
 _NOT_COMPARED = re.compile(r"[-_\u2010-\u2015\u2212\u30fc]")
+#: A mail with such a word may bring a link that logs its reader in.
+_LOGIN = re.compile(
+    r"log[ -]?(?:in|on)\b|sign[ -]?in\b|\breset|\bverif|\bactivat|\bconfirm your|\binvit"
+    r"|magic link|ログイン|サインイン|再設定|リセット|本人確認|有効化|アクティベ|認証|招待"
+)
+_CODE = (
+    r"(?:(?<!zip )(?<!postal )(?<!country )(?<!source )(?<!area )\bcodes?\b"
+    r"|\blog[ -]?(?:in|on)\b|\bsign[ -]?in\b|\bverif[a-z]*|ログイン|サインイン"
+    r"|(?<![ァ-ヶー一-鿿])コード|認証)"
+)
+_DIGITS = r"(?<![\d/.,:$€£¥-])(?:\d{4,8}|\d{3}[ -]\d{3})(?![\d/,:-]|\.\d|\s*[円年])"
+#: "482913 is your code", "Use 482913 to sign in".
+_CODE_NEAR = re.compile(rf"{_CODE}.{{0,60}}?{_DIGITS}|{_DIGITS}.{{0,60}}?{_CODE}", re.S)
 _QUOTE = re.compile(r"^[\s>|]+")
-_TOKEN = re.compile(r"[!-~]{6,}")
-_WRAPPED = re.compile(r"^[^0-9A-Za-z!-~]*([!-~]{4,128})[^0-9A-Za-z!-~]*$")
-
-
-def _is_ordinary(token: str, alone: bool = False) -> bool:
-    """An address, a link, a file, a measure, a date, a product or case number.
-
-    ``alone`` is for a token with nothing around it: there only what cannot well
-    be a value counts, so "Sunflower26" on a line of its own stays hidden.
-    """
-    if "://" in token or token.startswith("www.") or ADDRESS.fullmatch(token):
-        return True
-    if len(token) > _MAX_NAMED:
-        return False
-    if _FILE.fullmatch(token):
-        return True
-    token = _NAME_BEFORE.sub("", token)
-    if _MEASURE.fullmatch(token) and not token.isdigit():
-        return True
-    if _BRAND.fullmatch(token):
-        return True
-    parts = token.split("/")
-    return not alone and all(
-        _NAMED.fullmatch(part) or (_MEASURE.fullmatch(part) and not part.isdigit())
-        for part in parts
-    )
-
-
-def _is_lone_value(plain: str) -> bool:
-    """One token with a digit, a special sign or mixed case, and it is not ordinary."""
-    match = _WRAPPED.match(plain)
-    if not match or _COUNTED.search(plain):
-        return False
-    token = match[1].strip("<>()[]{}\"'`.,:;")
-    if not re.search("[0-9A-Za-z]", token):
-        return False
-    if _is_ordinary(token, alone=match[1] == plain):
-        return False
-    return bool(re.search(r"\d|[!#$%&*+=?^~|\\;]|[a-z][A-Z]", token))
-
-
-def _holds_made_up_value(plain: str) -> bool:
-    """A token no word, measure or case number looks like."""
-    for token in _TOKEN.findall(plain):
-        token = token.strip("<>()[]{}\"'`.,:;/")
-        if not re.search("[A-Za-z]", token) or _is_ordinary(token):
-            continue
-        mixed = all(re.search(kind, token) for kind in ("[a-z]", "[A-Z]", r"\d"))
-        if mixed or re.search(r"[!#$%^*=?~|\\][^!?]", token):
-            return True
-    return False
 
 
 def _last_line(pattern: re.Pattern, parts: list[str], between: str = "") -> int | None:
@@ -172,6 +105,7 @@ def _suspicious(lines: list[str]) -> int | None:
         _last_line(_WORDS, [_NOT_COMPARED.sub("", line) for line in close]),
         _last_line(_SHORT_KANA, close),
         _last_line(_SHORT, [line.casefold() for line in lines], "\n"),
+        _last_line(_CODE_NEAR, [line.casefold() for line in lines], "\n"),
     )
     return max((number for number in found if number is not None), default=None)
 
@@ -184,6 +118,7 @@ def hide_passwords(text: str, single_line: bool = False) -> str:
     """
     lines = text.split("\n")
     plain = [_QUOTE.sub("", fold_text(line)).strip() for line in lines]
+    login = bool(_LOGIN.search("\n".join(plain).casefold()))
     hide, start, reach = [False] * len(lines), 0, 0
     while start < len(lines):
         if not plain[start]:
@@ -198,7 +133,10 @@ def hide_passwords(text: str, single_line: bool = False) -> str:
             hide[start:end] = [True] * (end - start)
         elif not single_line:
             hide[start:end] = [
-                _is_lone_value(line) or _holds_made_up_value(line) for line in block
+                is_lone_value(line)
+                or holds_made_up_value(line)
+                or holds_secret_link(line, login)
+                for line in block
             ]
         reach = max(0, reach - len(block))
         if word is not None:

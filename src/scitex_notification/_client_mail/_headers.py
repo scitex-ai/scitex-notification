@@ -22,6 +22,8 @@ _INVISIBLE = re.compile(
 _HEAD_END = re.compile(rb"\r?\n\r?\n")
 _NAME_SPACE = re.compile(rb"(?m)^([!-9;-~]+)[ \t]+:")
 _BARE_CR = re.compile(rb"\r(?!\n)")
+#: Signs that join the parts of one number.
+_JOINT = r"[-._\u2010-\u2015\u2212\u30fc]"
 _LETTER = "[0-9a-z\u00df-\u024f]"
 _FOLD = re.compile(r"\r?\n(?=[ \t])")
 _MESSAGE_ID = re.compile(r"<[^<>\s]{1,998}>")
@@ -103,16 +105,21 @@ def names_a_word(subject: str, words) -> bool:
     """One of the (squeezed) ``words`` stands in ``subject``.
 
     Spaces and case do not count. Where a word begins or ends with a letter or
-    a digit, no other may follow there: ``r-0001`` is not in ``R-00012``. A
-    Japanese word may stand inside a longer one.
+    a digit, no other may follow there: ``r-0001`` is not in ``R-00012``. Nor may
+    a longer number begin or end there: ``R-0001-2`` and ``AB-R-0001`` are other
+    cases. A Japanese word may stand inside a longer one.
     """
     text = unicodedata.normalize("NFKC", fold_text(subject).casefold())
     for word in words:
         pattern = r"\s*".join(map(re.escape, word))
+        number = re.search(r"\d", word)
         if re.match(_LETTER, word[0]):
-            pattern = f"(?<!{_LETTER})" + pattern
+            joined = f"(?<!{_LETTER}{_JOINT})" if number else ""
+            pattern = f"(?<!{_LETTER}){joined}{pattern}"
         if re.match(_LETTER, word[-1]):
             pattern += f"(?!{_LETTER})"
+            if number:
+                pattern += rf"(?!{_JOINT}{_LETTER}|\s*(?:{_JOINT}|/)\s*\d)"
         if re.search(pattern, text):
             return True
     return False

@@ -263,7 +263,13 @@ def test_the_number_of_a_neighbouring_case_does_not_match(desk, subject):
 
 @pytest.mark.parametrize(
     "subject",
-    ["R-0001", "Re:R-0001/2", "案件R-0001について", "R-0001 2 files", "R - 0001"],
+    [
+        "R-0001",
+        "Re:R-0001: 2 questions",
+        "案件R-0001について",
+        "R-0001 2 files",
+        "R - 0001",
+    ],
 )
 def test_the_number_of_the_case_matches_between_other_text(desk, subject):
     # Arrange
@@ -292,6 +298,53 @@ def test_a_folder_line_nobody_can_read_is_said(desk):
     output = desk.run("list", "case-1").output
     # Assert
     assert "1 folder(s) could not be opened" in output
+
+
+@pytest.mark.parametrize(
+    "word, subject",
+    [
+        ("R-0001", "R-0001-2"),
+        ("R-0001", "[R-0001－2] offer"),
+        ("R-0001", "R-0001‐2"),
+        ("R-0001", "R-0001 - 2"),
+        ("R-0001", "R-0001.5"),
+        ("R-0001", "R-0001_2"),
+        ("R-0001", "R-0001/2"),
+        ("R-0001", "R-0001-A"),
+        ("R-0001", "AB-R-0001"),
+        ("R-0001-2", "R-0001"),
+        ("R-0001-2", "R-0001-23"),
+        ("R-0001-2", "R-0001-2-1"),
+    ],
+)
+def test_a_longer_or_shorter_number_is_another_case(desk, word, subject):
+    # Arrange
+    desk.edit('"R-0001"', f'"{word}"')
+    desk.state.add("INBOX", make(subject=subject, sender=COUSIN))
+    # Act
+    output = desk.run("list", "case-1").output
+    # Assert
+    assert output == NOTHING
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [
+        "R-0001 - question",
+        "R-0001. Question",
+        "R-0001-の件",
+        "Re: R-0001/R-0003",
+        "R-0001-2 and R-0001",
+        "Pre-network test-2",
+    ],
+)
+def test_the_whole_number_between_other_signs_still_matches(desk, subject):
+    # Arrange
+    desk.state.add("INBOX", make(subject=subject, sender=COUSIN))
+    # Act
+    numbers = desk.numbers()
+    # Assert
+    assert len(numbers) == 1
 
 
 # EOF

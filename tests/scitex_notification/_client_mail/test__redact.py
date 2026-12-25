@@ -183,7 +183,6 @@ def test_text_after_the_hidden_paragraph_is_shown_again():
         "周波数：2.4GHz/5GHz",
         "14:00-15:30(JST)",
         "IPv6/IPv4 are both used.",
-        "GitHub",
         "請求書番号：INV-20261201-01",
         "参加者：1200名",
         "Total: $1,234.56",
@@ -234,6 +233,93 @@ def test_an_ordinary_word_after_a_telling_one_is_hidden(text):
     result = hide_passwords(text)
     # Assert
     assert (HIDDEN in result, "sunflower" in result) == (True, False)
+
+
+@pytest.mark.parametrize(
+    "text, value",
+    [
+        ("Click to log in:\nhttps://app.example.com/m/Xy7kP2qR9sLmN4", "Xy7kP2qR9s"),
+        ("Click to log in:\n\nhttps://app.example.com/m/Xy7kP2qR9sLmN4", "Xy7kP2qR9s"),
+        (
+            "https://app.example.com/m/Xy7kP2qR9sLmN4\n\n上のリンクからログインしてください。",
+            "Xy7kP2qR9s",
+        ),
+        (
+            "Reset it here: https://app.example.com/r?t=3f2a9c1e-77ab-4c1d-9e2f-a1b2c3d4e5f6",
+            "3f2a9c1e",
+        ),
+        ("Verify: https://app.example.com/v/482913", "482913"),
+        ("The file: https://guest:Xy7kP2@files.example.com/a", "Xy7kP2"),
+        ("The file: ftp://guest:sunflower@files.example.com/a", "sunflower"),
+        ("482913 is your code", "482913"),
+        ("Use 482913 to sign in.", "482913"),
+        ("Use 482 913 to log in.", "482 913"),
+        ("Your sign-in number\nis 4829 today", "4829"),
+        ("ログインには 482913 をお使いください。", "482913"),
+        ("guest / Sunflower26", "Sunflower26"),
+        ("guest / sunflower26", "sunflower26"),
+        ("次の値です：Sunflower26", "Sunflower26"),
+        ("次の値です：SunFlower", "SunFlower"),
+        ("次の値です：ABCD-1234", "ABCD-1234"),
+        ("次の値です：ABCD1234", "ABCD1234"),
+        ("次の値です：4829-1300", "4829-1300"),
+        ("SunFlower", "SunFlower"),
+        ("4829-1300", "4829-1300"),
+        ("482-913", "482-913"),
+        ("4829/1300", "4829/1300"),
+        ("482913m", "482913m"),
+        ("Sent: Xy7kP2@qR9s.txt", "Xy7kP2"),
+    ],
+)
+def test_links_and_codes_that_open_something_are_hidden(text, value):
+    # Arrange
+    # Act
+    result = hide_passwords(f"first\n\n{text}\n\n\nlast")
+    # Assert
+    assert (value in result, HIDDEN in result) == (False, True)
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "The offer: https://client.example.com/files/2026/offer-12.pdf",
+        "How to log in: https://client.example.com/help/how-to-log-in-to-the-2026-portal",
+        "The file is at https://client.example.com/s/Xy7kP2qR9sLmN4",
+        "OS：Windows11",
+        "Office2021 と Excel2019",
+        "Dec.10 と Fig.12 と Vol.3",
+        "JIS規格：ISO9001",
+        "株式会社GitHub",
+        "郵便番号：100-0001",
+        "期間：2026-2027",
+        "1-2-3",
+        "555-123-4567",
+        "192.0.2.10",
+        "幅：2-4mm",
+        "2026/10~12",
+        "TEL.03-1234-5678",
+    ],
+)
+def test_what_only_resembles_them_is_shown(line):
+    # Arrange
+    text = f"first\n{line}\nlast"
+    # Act
+    result = hide_passwords(text)
+    # Assert
+    assert result == text
+
+
+@pytest.mark.parametrize(
+    "piece", ["10-", "1:23-", "1,234", "x@", "a.txt", "1-1-", "482913 ", "code "]
+)
+def test_repeated_pieces_are_done_in_time(piece):
+    # Arrange
+    text = "\n".join([piece * (75 // len(piece)) + "!"] * 200)
+    start = time.monotonic()
+    # Act
+    hide_passwords(text)
+    # Assert
+    assert time.monotonic() - start < 2
 
 
 # EOF
