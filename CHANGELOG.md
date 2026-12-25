@@ -7,6 +7,20 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-25
+
+### Fixed
+
+- `strip_quoted()` / `extract_reply_body()` show every line of a reply, also answers
+  written between or below quoted lines; everything after the first quote was lost.
+  The quoted line directly above each answer is kept, shortened to 100 characters.
+- Text dropped below a quoted head without `>` marks (Outlook, forwarded mail) is
+  announced: `[text below the quoted head was not shown (N lines)]`.
+- HTML-only replies: the lines of a `<blockquote>` count as quoted; `plain_text()`
+  starts them with `> `.
+- A line of the writer that only resembles an attribution ("On it.", a date with a
+  colon, `--` without the trailing space) is no longer cut.
+
 ## [0.10.0] - 2026-12-25
 
 ### Added
