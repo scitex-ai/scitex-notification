@@ -193,6 +193,8 @@ def test_a_number_with_a_branch_is_another_case(subject):
         "R–0001の件",
         "R-0001 Notes",
         "[R-0001] 12/10 meeting",
+        "[R-0001] No.2",
+        "[R-0001] (2)",
         "[ R-0001 ] 12/10 meeting",
         "【R-0001】　12/10の打合せ",
         "（R-0001） 2 questions",

@@ -71,7 +71,9 @@ The one From address must be listed, and the mail must
   and a number with a branch (`R-0001-2`, `R-0001の2`, `R-0001 No.2`) is another
   case; list it to read it. So is every number after which a digit follows with
   only signs or spaces between: `R-0001 12/10` is not found, `R-0001 offer` is.
-  Brackets round the number with a space behind them end it: `[R-0001] 12/10`.
+  A number closed by its own brackets, with a space behind them, counts as
+  finished: `[R-0001] 12/10`, `[R-0001] No.2` and `[R-0001] (2)` match, because
+  they are mostly the second mail of the same case.
   A Japanese word may stand inside a longer one; or
 - answer a mail of the case (In-Reply-To, References), come from one of the
   exact `addresses` and be confirmed (below). Only confirmed mails carry a
