@@ -25,12 +25,10 @@ _BARE_CR = re.compile(rb"\r(?!\n)")
 #: Every sign people type for a hyphen (after NFKC).
 _DASH = "[-\u2010-\u2015\u2212\u30fc]"
 _LETTER = "[0-9a-z\u00df-\u024f]"
-#: What makes another case of a number when it follows: a hyphen, a part after a
-#: dot or line, a branch as in "/2", "の2" and "(2)".
-_BRANCH = (
-    rf"{_DASH}|[._]{_LETTER}|\s*(?:{_DASH}|[._/の])\s*\d"
-    r"|\s*[(\[〔【]\s*\d[\d.-]*\s*[)\]〕】]"
-)
+#: What makes another case of a number when it follows: a digit with nothing but a
+#: few signs, spaces, "の", "その", "No." or "Nr." before it, whatever the signs are;
+#: also a hyphen, and a letter after a dot or line.
+_BRANCH = rf"(?:[\W_\u30fc]|の|その|no|nr){{0,8}}\d|{_DASH}|[._]{_LETTER}"
 _FOLD = re.compile(r"\r?\n(?=[ \t])")
 _MESSAGE_ID = re.compile(r"<[^<>\s]{1,998}>")
 Fields = tuple[tuple[str, str], ...]
@@ -113,10 +111,12 @@ def names_a_word(subject: str, words) -> bool:
     Spaces and case do not count. Where a word begins or ends with a letter or
     a digit, no other may follow there: ``r-0001`` is not in ``R-00012``. Nor may
     a longer number begin or end there: ``R-0001-2``, ``R-0001の2``, ``R-0001(2)``
-    and ``AB-R-0001`` are other cases. All kinds of hyphens are the same. A
-    Japanese word may stand inside a longer one.
+    and ``AB-R-0001`` are other cases, and so is any number with only signs
+    between it and the next digit. All kinds of hyphens are the same. A Japanese
+    word may stand inside a longer one.
     """
     text = unicodedata.normalize("NFKC", fold_text(subject).casefold())
+    text = re.sub(r"\s+", " ", text)
     for word in words:
         number = re.search(r"\d", word)
         pattern = r"\s*".join(

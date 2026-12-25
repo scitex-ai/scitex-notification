@@ -72,14 +72,22 @@ _NOT_COMPARED = re.compile(r"[-_\u2010-\u2015\u2212\u30fc]")
 _LOGIN = re.compile(
     r"log[ -]?(?:in|on)\b|sign[ -]?in\b|\breset|\bverif|\bactivat|\bconfirm your|\binvit"
     r"|magic link|ログイン|サインイン|再設定|リセット|本人確認|有効化|アクティベ|認証|招待"
+    r"|\bvalid for\b|有効期限|[1一]回限り|入室|マイページ"
 )
 _CODE = (
     r"(?:(?<!zip )(?<!postal )(?<!country )(?<!source )(?<!area )\bcodes?\b"
-    r"|\blog[ -]?(?:in|on)\b|\bsign[ -]?in\b|\bverif[a-z]*|ログイン|サインイン"
+    r"|\blog[ -]?(?:in|on)\b|\bsign[ -]?in\b|\bverif[a-z]*|\benter\b|ログイン|サインイン|入力"
     r"|(?<![ァ-ヶー一-鿿])コード|認証)"
 )
-_DIGITS = r"(?<![\d/.,:$€£¥-])(?:\d{4,8}|\d{3}[ -]\d{3})(?![\d/,:-]|\.\d|\s*[円年])"
-#: "482913 is your code", "Use 482913 to sign in".
+#: Four to eight digits that are no date, amount or measure; also "G-482913".
+_DIGITS = (
+    r"(?:(?<![\d/.,:$€£¥-])|(?<=(?<![a-z\d])[a-z]-)(?=\d{6}(?!\d)))"
+    r"(?!(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?!\d))"
+    r"(?:\d{4,8}|\d{3}[ -]\d{3})"
+    r"(?![\d/,:-]|\.\d|\s*[円年月日時分名人個件枚台本点%]"
+    r"|\s*(?:[kmg]?(?:hz|w|v|a|m|g|b|pa)|mm|cm|yen|jpy|usd|eur)\b)"
+)
+#: "482913 is your code", "Use 482913 to sign in", "Enter 482913".
 _CODE_NEAR = re.compile(rf"{_CODE}.{{0,60}}?{_DIGITS}|{_DIGITS}.{{0,60}}?{_CODE}", re.S)
 _QUOTE = re.compile(r"^[\s>|]+")
 

@@ -68,8 +68,9 @@ The one From address must be listed, and the mail must
 - have a word of the case in its subject, compared after decoding and NFKC,
   without regard to case, spaces and line folds. Where a word begins or ends
   with a letter or digit, no other may follow: `R-0001` is not in `R-00012`,
-  and a number with a branch (`R-0001-2`, `R-0001の2`, `R-0001(2)`) is another
-  case; list it to read it.
+  and a number with a branch (`R-0001-2`, `R-0001の2`, `R-0001 No.2`) is another
+  case; list it to read it. So is every number after which a digit follows with
+  only signs or spaces between: `[R-0001] 12/10` is not found, `R-0001 offer` is.
   A Japanese word may stand inside a longer one; or
 - answer a mail of the case (In-Reply-To, References), come from one of the
   exact `addresses` and be confirmed (below). Only confirmed mails carry a

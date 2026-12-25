@@ -265,9 +265,9 @@ def test_the_number_of_a_neighbouring_case_does_not_match(desk, subject):
     "subject",
     [
         "R-0001",
-        "Re:R-0001: 2 questions",
+        "Re:R-0001: two questions",
         "案件R-0001について",
-        "R-0001 2 files",
+        "R-0001 files",
         "R - 0001",
     ],
 )
@@ -340,6 +340,16 @@ def test_a_longer_or_shorter_number_is_another_case(desk, word, subject):
 def test_the_whole_number_between_other_signs_still_matches(desk, subject):
     # Arrange
     desk.state.add("INBOX", make(subject=subject, sender=COUSIN))
+    # Act
+    numbers = desk.numbers()
+    # Assert
+    assert len(numbers) == 1
+
+
+@pytest.mark.parametrize("dash", "\u2010\u2011\u2012\u2013\u2014\u2212\uff0d")
+def test_a_number_written_with_another_dash_is_found(desk, dash):
+    # Arrange
+    desk.state.add("INBOX", make(subject=f"R{dash}0001 offer", sender=COUSIN))
     # Act
     numbers = desk.numbers()
     # Assert
