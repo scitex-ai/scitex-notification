@@ -197,6 +197,7 @@ scitex-notification send "Done" --backend email  # Send via specific backend
 scitex-notification send-agent-update --title "update" --done "tests green" \
     --event-id agent:update:1                    # Operator notice (dry-run by config)
 scitex-notification email check-inbox --agent review-agent  # Read-only replies
+scitex-notification client-mail list case-1 --agent agent-1  # Read-only: one client, one case
 scitex-notification show-config                  # Show configuration
 scitex-notification list-backends                # List available backends
 scitex-notification mcp list-tools              # List MCP tools

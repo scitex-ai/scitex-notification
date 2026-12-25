@@ -154,6 +154,12 @@ scitex-notification mcp install           # Show MCP server installation instruc
 Read-only agent-inbox operations: `email check-inbox` and `email show-cron`.
 See [12_agent-inbox-watch](12_agent-inbox-watch.md) for commands, config and rules.
 
+## client-mail
+
+Read one client's mails about one case, read-only: `client-mail list CASE`,
+`client-mail read CASE NUMBER`, `client-mail save-attachments CASE NUMBER`, each
+with `--agent NAME`. See [26_client-mail](26_client-mail.md).
+
 ## telegram-channel
 
 Telegram channel for Claude Code. By default it only sends; to receive messages too,

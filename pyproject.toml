@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-notification"
-version = "0.10.1"
+version = "0.11.0"
 description = "Multi-backend notification system for SciTeX"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -35,6 +35,7 @@ classifiers = [
 ]
 dependencies = [
     "click>=8.0",
+    "pyyaml>=6.0",
     "scitex_dev",
     "scitex-dev>=0.11.7",
     # Declared because package source logs via scitex-logging (PS-220):

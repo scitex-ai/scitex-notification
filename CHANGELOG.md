@@ -7,6 +7,30 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-25
+
+### Added
+
+- `client-mail list|read|save-attachments`: an agent reads the mails of one client about
+  one case, in every folder, and nothing else. A YAML setting file that others cannot
+  write says which senders, subject words and dates belong to a case; the caller names
+  only the case and a mail's number. Read-only (EXAMINE, BODY.PEEK, IMAP guard).
+- The text is shown only when the mailbox's own server confirms the sender (DMARC, or
+  DKIM of the sender's domain); a case can allow the others. Paragraphs that may hold a
+  password are hidden, and so is a text that cannot be decoded for certain. Each read is
+  logged before and after, attachments are saved privately and never opened. Skill leaf
+  `26_client-mail.md`.
+- `client-mail list` says how many mails of a listed sender were left out because another
+  number follows the case number, with date and UID only.
+- `count_server_results()`: counts over the headers of mails you already have whether
+  your mail server writes its own Authentication-Results on every mail from outside, and
+  whether above or below its entry `Received`. Numbers only.
+- `client-mail` needs that place (`SCITEX_NOTIFICATION_CLIENT_MAIL_RESULT_PLACE`, `above`
+  or `below`, no default). With `above` a result a sender forged never counts.
+- `calendar list-events` / `list_events()`: read-only list of the events in a time range
+  (title, start, end, all-day, busy or free) over every calendar the account sees. The
+  result names the calendars it searched.
+
 ## [0.10.1] - 2026-12-25
 
 ### Fixed

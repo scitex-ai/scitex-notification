@@ -35,7 +35,7 @@ def _read_note(note, note_file):
 
 @click.group("calendar")
 def calendar_group():
-    """Record milestones in Google Calendar (zero duration, Free, Private).
+    """Record milestones in Google Calendar and read the schedule.
 
     \b
     Configure SCITEX_NOTIFICATION_GCAL_ACCOUNT (and optionally
@@ -99,6 +99,33 @@ def list_calendars_cmd(as_json):
 
     try:
         _emit(list_calendars())
+    except CalendarError as exc:
+        _fail(exc, 1)
+
+
+@calendar_group.command("list-events")
+@click.option("--from", "start", required=True, help="ISO 8601 time with offset or Z.")
+@click.option("--to", "end", required=True, help="ISO 8601 time with offset or Z.")
+@click.option("--calendar", "-c", help="Exact calendar name (default: all visible).")
+@click.option("--json", "as_json", is_flag=True, help="Output as JSON (default).")
+def list_events_cmd(start, end, calendar, as_json):
+    """List the events of a time range, read-only (title, times, busy or free).
+
+    "searched" names the calendars that were read. A calendar that is not
+    shared with the account does not appear, so no event there is no proof
+    of a free slot.
+
+    \b
+    Example:
+      $ scitex-notification calendar list-events \\
+          --from 2026-12-29T13:00+09:00 --to 2026-12-29T15:00+09:00
+    """
+    from scitex_notification import CalendarError, CalendarInputError, list_events
+
+    try:
+        _emit(list_events(start, end, calendar))
+    except CalendarInputError as exc:
+        _fail(exc, 2)
     except CalendarError as exc:
         _fail(exc, 1)
 

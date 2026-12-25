@@ -94,3 +94,10 @@ pin the mailbox, the parent folder and the sender for `notices
 list-folders|move`; `notices rescue` also needs
 `SCITEX_NOTIFICATION_FILING_{JUNK,AUTHSERV}`; `SCITEX_NOTIFICATION_NOTICE_FILING_{ENABLED,NEW_MAIL_ONLY,DEFAULT_FOLDER,BACKLOG_DAYS,MAX_MESSAGES}`
 fill knob keys the YAML omits. See [21_notice-filing](21_notice-filing.md).
+
+
+## Client mail
+
+`SCITEX_NOTIFICATION_CLIENT_MAIL_{CONFIG,USER,PASSWORD,IMAP_HOST,IMAP_PORT,AUTHSERV,RESULT_PLACE,LOG}`
+pin the setting file, the mailbox and its server for `client-mail
+list|read|save-attachments`. See [26_client-mail](26_client-mail.md).

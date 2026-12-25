@@ -17,6 +17,7 @@ nouns:
   - notices
   - mail-tags
   - mail-moves
+  - client-mail
   - inbox
 transitive_verbs:
   - call
