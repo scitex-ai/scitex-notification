@@ -332,7 +332,6 @@ def test_a_longer_or_shorter_number_is_another_case(desk, word, subject):
     [
         "R-0001 - question",
         "R-0001. Question",
-        "R-0001-の件",
         "Re: R-0001/R-0003",
         "R-0001-2 and R-0001",
         "Pre-network test-2",

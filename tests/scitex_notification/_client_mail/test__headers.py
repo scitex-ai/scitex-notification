@@ -8,6 +8,7 @@ import pytest
 
 from scitex_notification._client_mail._headers import (
     clean,
+    names_a_word,
     normalise_words,
     read_fields,
     single_sender,
@@ -102,6 +103,76 @@ def test_a_from_line_with_a_space_before_the_colon_counts():
     result = single_sender(read_fields(raw))
     # Assert
     assert result is None
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [
+        "R-0001の2",
+        "R-0001 の 2",
+        "R-0001の２",
+        "R-0001(2)",
+        "R-0001（2）",
+        "R-0001（２）",
+        "R-0001 (2)",
+        "R-0001［2］",
+        "R-0001【2-1】",
+        "R-0001②",
+        "R-0001/2",
+        "R-0001／２",
+        "R-0001_2",
+        "R-0001＿２",
+        "R-0001.2",
+        "R-0001．２",
+        "R-0001２",
+        "R-0001-2",
+        "R-0001－２",
+        "R-0001‐2",
+        "R-0001‑2",
+        "R-0001–2",
+        "R-0001—2",
+        "R-0001−2",
+        "R-0001ー2",
+        "R-0001ｰ2",
+        "Ｒ－０００１－２",
+        "R‐0001‐2",
+        "R-0001-の件",
+    ],
+)
+def test_a_number_with_a_branch_is_another_case(subject):
+    # Arrange
+    # Act
+    result = names_a_word(subject, ["r-0001"])
+    # Assert
+    assert not result
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [
+        "R-0001の件",
+        "R-0001（株式会社サンプル）",
+        "R-0001（2026年度）",
+        "R-0001 について",
+        "R-0001：見積",
+        "R-0001：",
+        "R-0001",
+        "R-0001 - question",
+        "Ｒ－０００１の件",
+        "R‐0001の件",
+        "R‑0001の件",
+        "R–0001の件",
+        "R—0001の件",
+        "R−0001の件",
+        "Rー0001の件",
+    ],
+)
+def test_the_number_itself_is_the_case(subject):
+    # Arrange
+    # Act
+    result = names_a_word(subject, ["r-0001"])
+    # Assert
+    assert result
 
 
 # EOF

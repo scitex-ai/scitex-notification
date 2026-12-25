@@ -68,7 +68,8 @@ The one From address must be listed, and the mail must
 - have a word of the case in its subject, compared after decoding and NFKC,
   without regard to case, spaces and line folds. Where a word begins or ends
   with a letter or digit, no other may follow: `R-0001` is not in `R-00012`,
-  and a number with more parts (`R-0001-2`) is another case; list it to read it.
+  and a number with a branch (`R-0001-2`, `R-0001の2`, `R-0001(2)`) is another
+  case; list it to read it.
   A Japanese word may stand inside a longer one; or
 - answer a mail of the case (In-Reply-To, References), come from one of the
   exact `addresses` and be confirmed (below). Only confirmed mails carry a
@@ -109,7 +110,8 @@ from outside and removes forged ones, before you pin it.
   word such as "password", "認証コード", "API key" or "token" as a whole, the text
   after it (at least three lines, up to the next empty line), an HTML table
   with such a word, and each line with a token that looks made up (`Ab3cd9`)
-  or is alone with its digits. Links that log somebody in are hidden too. Dates,
+  or is alone with its digits. Links that log somebody in are hidden too; an
+  ordinary share link stays visible, and the agent does not follow links. Dates,
   times, prices, telephone numbers, measures and known product names are shown.
   Some harmless text is hidden, an order number for example; ask the owner of the
   mailbox for it. No filter finds every password, and none looks into attachments.

@@ -22,9 +22,15 @@ _INVISIBLE = re.compile(
 _HEAD_END = re.compile(rb"\r?\n\r?\n")
 _NAME_SPACE = re.compile(rb"(?m)^([!-9;-~]+)[ \t]+:")
 _BARE_CR = re.compile(rb"\r(?!\n)")
-#: Signs that join the parts of one number.
-_JOINT = r"[-._\u2010-\u2015\u2212\u30fc]"
+#: Every sign people type for a hyphen (after NFKC).
+_DASH = "[-\u2010-\u2015\u2212\u30fc]"
 _LETTER = "[0-9a-z\u00df-\u024f]"
+#: What makes another case of a number when it follows: a hyphen, a part after a
+#: dot or line, a branch as in "/2", "の2" and "(2)".
+_BRANCH = (
+    rf"{_DASH}|[._]{_LETTER}|\s*(?:{_DASH}|[._/の])\s*\d"
+    r"|\s*[(\[〔【]\s*\d[\d.-]*\s*[)\]〕】]"
+)
 _FOLD = re.compile(r"\r?\n(?=[ \t])")
 _MESSAGE_ID = re.compile(r"<[^<>\s]{1,998}>")
 Fields = tuple[tuple[str, str], ...]
@@ -106,20 +112,24 @@ def names_a_word(subject: str, words) -> bool:
 
     Spaces and case do not count. Where a word begins or ends with a letter or
     a digit, no other may follow there: ``r-0001`` is not in ``R-00012``. Nor may
-    a longer number begin or end there: ``R-0001-2`` and ``AB-R-0001`` are other
-    cases. A Japanese word may stand inside a longer one.
+    a longer number begin or end there: ``R-0001-2``, ``R-0001の2``, ``R-0001(2)``
+    and ``AB-R-0001`` are other cases. All kinds of hyphens are the same. A
+    Japanese word may stand inside a longer one.
     """
     text = unicodedata.normalize("NFKC", fold_text(subject).casefold())
     for word in words:
-        pattern = r"\s*".join(map(re.escape, word))
         number = re.search(r"\d", word)
+        pattern = r"\s*".join(
+            _DASH if number and re.match(_DASH, char) else re.escape(char)
+            for char in word
+        )
         if re.match(_LETTER, word[0]):
-            joined = f"(?<!{_LETTER}{_JOINT})" if number else ""
+            joined = f"(?<!{_LETTER}(?:{_DASH}|[._]))" if number else ""
             pattern = f"(?<!{_LETTER}){joined}{pattern}"
         if re.match(_LETTER, word[-1]):
             pattern += f"(?!{_LETTER})"
             if number:
-                pattern += rf"(?!{_JOINT}{_LETTER}|\s*(?:{_JOINT}|/)\s*\d)"
+                pattern += f"(?!{_BRANCH})"
         if re.search(pattern, text):
             return True
     return False
