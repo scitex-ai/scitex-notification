@@ -7,6 +7,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Inbox routing: `name_prefixes: [bot-]` in the settings lets an agent called
+  `bot-billing` claim, hand on and receive the mails of the entry `billing`. Without it
+  such an agent got `skip` and `assign` refused its name, so a mail looked ownerless.
+- A line that begins with `<agent> さん` (`さま`, `様`) names that agent, like `<agent>:`.
+
+### Changed
+
+- `inbox assign` to an unknown name lists the names it knows.
+
 ## [0.11.0] - 2026-12-25
 
 ### Added

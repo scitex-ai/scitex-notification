@@ -133,6 +133,7 @@ def claim_cmd(agent, subject, body_file, received, dry_run, message_id, mailbox,
     if arrived is not None and arrived.tzinfo is None:
         arrived = arrived.replace(tzinfo=dt.timezone.utc)
     route = route_mail(subject, _body(body_file), config)
+    agent = config.known_name(agent) or agent
     try:
         decision = decide(
             key,
@@ -169,11 +170,15 @@ def assign_cmd(to, by, message_id, mailbox, uid):
     from .._inbox_routing import ClaimRefused, ClaimStore
 
     config = _config()
-    if to not in config.names:
-        _fail(f"{to!r} is not an agent of the routing knob")
+    owner = config.known_name(to)
+    if owner is None:
+        _fail(
+            f"{to!r} is not an agent of the routing knob; it has: "
+            + ", ".join(config.names)
+        )
     try:
         claim = ClaimStore(config.claims_dir).assign(
-            _key(message_id, mailbox, uid), to, by
+            _key(message_id, mailbox, uid), owner, config.known_name(by) or by
         )
     except ClaimRefused as exc:
         _fail(str(exc))
