@@ -16,6 +16,7 @@ import click
 
 from . import _drafts_edit_cmds  # noqa: F401  (adds trash, set-cc to drafts)
 from ._calendar_cmds import calendar_group
+from ._client_mail_cmds import COMMANDS as _CLIENT_MAIL_COMMANDS
 from ._document_cmds import COMMANDS as _DOCUMENT_COMMANDS
 from ._drafts_cmds import COMMANDS as _DRAFTS_COMMANDS
 from ._email_cmds import COMMANDS as _EMAIL_COMMANDS
@@ -142,6 +143,8 @@ for _command in _NOTICES_COMMANDS:
 for _command in _MAIL_TAGS_COMMANDS:
     cli.add_command(_command)
 for _command in _MAIL_MOVES_COMMANDS:
+    cli.add_command(_command)
+for _command in _CLIENT_MAIL_COMMANDS:
     cli.add_command(_command)
 for _command in _INBOX_COMMANDS:
     cli.add_command(_command)

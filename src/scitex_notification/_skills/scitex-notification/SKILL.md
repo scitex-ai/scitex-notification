@@ -33,13 +33,13 @@ Multi-backend alerting with automatic fallback. One `alert()` covers local and r
 * [07_mcp-tools](07_mcp-tools.md) — MCP tool schemas
 * [08_configuration](08_configuration.md) — YAML config, `UIConfig`, level-based routing
 * [09_email-templates-profiles](09_email-templates-profiles.md) — `notice` template + validation, env-configured email profiles, repeat suppression
-* [10_calendar-milestones](10_calendar-milestones.md) — Free/Private Google Calendar milestones: `calendar add-milestone`, duplicate checks, OAuth setup
+* [10_calendar-milestones](10_calendar-milestones.md) — Free/Private Google Calendar milestones: `calendar add-milestone`, OAuth setup
 * [11_agent-update-sender](11_agent-update-sender.md) — operator notices: Python API, `send-agent-update` CLI, MCP tool
 * [12_agent-inbox-watch](12_agent-inbox-watch.md) — read-only operator-reply checks, cron lines, trust rules and private local config
-* [13_email-attachments](13_email-attachments.md) — inline images, attached PDFs; type/size/count/name checks; `--attach`
-* [14_imap-archive](14_imap-archive.md) — opt-in move of read mail to `\Trash`; IMAP guard, dry run, 0600 log
+* [13_email-attachments](13_email-attachments.md) — inline images, attached PDFs; checks; `--attach`
+* [14_imap-archive](14_imap-archive.md) — opt-in move of read mail to `\Trash`; IMAP guard, dry run
 * [15_reply-threading](15_reply-threading.md) — In-Reply-To / References on `send_email`, `reply_subject`, notice reply subjects (`reply=True`)
-* [16_inbound-images](16_inbound-images.md) — every image in received mail: attachments, inline/cid, octet-stream, HEIC→PNG, remote https
+* [16_inbound-images](16_inbound-images.md) — every image in received mail: attachments, inline/cid, HEIC→PNG, remote https
 * [17_email-drafts](17_email-drafts.md) — place drafts in `\Drafts` (guarded IMAP APPEND); never sends; `drafts` CLI
 * [18_notice-file-links](18_notice-file-links.md) — file/folder links: `scitex-open:`/`file:` scheme
 * [19_notice-sub-items](19_notice-sub-items.md) — sub-items, code
@@ -48,6 +48,7 @@ Multi-backend alerting with automatic fallback. One `alert()` covers local and r
 * [23_drafts-trash-set-cc](23_drafts-trash-set-cc.md) — drafts to Trash; set a draft's Cc
 * [24_documents-pdf-fax](24_documents-pdf-fax.md) — send/receive PDF or FAX, one interface
 * [25_inbox-reply-body](25_inbox-reply-body.md) — reply text, uncut
+* [26_client-mail](26_client-mail.md) — one client, one case
 
 ### Environment
 * [20_env-vars](20_env-vars.md) — `SCITEX_NOTIFICATION_*` env vars
