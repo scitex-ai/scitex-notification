@@ -7,6 +7,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `client-mail list|read|save-attachments`: an agent reads the mails of one client about
+  one case, in every folder, and nothing else. A YAML setting file that others cannot
+  write says which senders, subject words and dates belong to a case; the caller names
+  only the case and a mail's number. Read-only (EXAMINE, BODY.PEEK, IMAP guard).
+- The text is shown only when the mailbox's own server confirms the sender (DMARC, or
+  DKIM of the sender's domain); a case can allow the others. Lines with a password
+  are hidden, each read writes one log line, attachments are saved privately and never
+  opened. Skill leaf `26_client-mail.md`.
+
 ## [0.10.0] - 2026-12-25
 
 ### Added
