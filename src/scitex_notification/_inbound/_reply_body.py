@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The new text of an operator's reply: plain text, quotes and attribution cut.
+"""The new text of an operator's reply: every line he wrote, quotes cut.
 
 Moved from the private email-notify skill (``notify_inbox.py``) so the reading
 logic lives in the package. Behaviour is the same except one thing: the body is
@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .._local_config import read_config_section
+from ._quotes import own_lines
 
 #: Keys live under ``notification.inbox`` in config.yaml.
 SECTION = "inbox"
@@ -32,15 +33,6 @@ LIMIT_KEY = "notification.inbox.max_body_chars"
 _CONTROL = re.compile(
     r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069]"
 )
-
-_ATTRIBUTION = [
-    re.compile(r"^\s*On\b.*\bwrote:\s*$", re.I),
-    re.compile(r"^\s*-{2,}\s*Original Message\s*-{2,}", re.I),
-    re.compile(r"^\s*-{2,}\s*Forwarded message\s*-{2,}", re.I),
-    re.compile(r"^\s*_{10,}\s*$"),
-    re.compile(r"^\s*\d{4}[年/-]\s*\d{1,2}[月/-]\s*\d{1,2}.*[:：]\s*$"),
-    re.compile(r"(のメッセージ|が書きました|wrote)\s*[:：]?\s*$", re.I),
-]
 
 
 @dataclass(frozen=True)
@@ -86,27 +78,54 @@ def clean_text(text: str, single_line: bool = False) -> str:
 
 
 class _Text(html.parser.HTMLParser):
+    """HTML as text; the lines of a <blockquote> get the "> " of a plain mail."""
+
     def __init__(self):
         super().__init__()
-        self.parts, self.skip = [], 0
+        self.lines, self.skip = [[0, ""]], 0
+        self.quotes = []  # one entry per open <blockquote>: is it a quotation?
 
     def handle_starttag(self, tag, attrs):
         if tag in ("script", "style"):
             self.skip += 1
         elif tag in ("br", "p", "div", "li", "tr", "blockquote"):
-            self.parts.append("\n")
+            self._add("\n")
+        if tag == "blockquote":
+            given = {name: value or "" for name, value in attrs}
+            # Gmail's "indent" button also makes a blockquote, without a border.
+            indent = "border:none" in given.get("style", "").replace(" ", "").lower()
+            cited = any(given.get(name) for name in ("type", "cite", "class"))
+            self.quotes.append(cited or not indent)
 
     def handle_endtag(self, tag):
         if tag in ("script", "style") and self.skip:
             self.skip -= 1
+        elif tag == "blockquote" and self.quotes:
+            self._add("\n")
+            self.quotes.pop()
 
     def handle_data(self, data):
         if not self.skip:
-            self.parts.append(data)
+            self._add(data)
+
+    def _add(self, data):
+        for number, words in enumerate(data.split("\n")):
+            if number:
+                self.lines.append([0, ""])
+            if words.strip():
+                self.lines[-1][0] = sum(self.quotes)
+            self.lines[-1][1] += words
+
+    def text(self):
+        return "\n".join(
+            ">" * depth + " " + words if depth else words for depth, words in self.lines
+        )
 
 
 def plain_text(message: email.message.EmailMessage) -> str:
     """The text/plain body (or text/html converted); attachments are never read.
+
+    In converted HTML the lines of a ``<blockquote>`` start with ``> ``.
 
     ``message`` must be parsed with ``email.policy.default`` (an
     ``EmailMessage``), as ``get_body`` requires.
@@ -121,7 +140,8 @@ def plain_text(message: email.message.EmailMessage) -> str:
     if part.get_content_subtype() == "html":
         parser = _Text()
         parser.feed(text)
-        text = "".join(parser.parts)
+        parser.close()
+        text = parser.text()
     return text
 
 
@@ -147,39 +167,26 @@ def strip_quoted(
     *,
     max_body_chars: int | None = None,
 ) -> str:
-    """Keep only the new reply text: cut at the first attribution or quote.
+    """Every line he wrote, above, between and below the quoted lines.
+
+    Quoted lines (``>``) are left out, except the one directly above each
+    answer, shortened to 100 characters: it shows what he answers. Lines that
+    introduce a quote ("On ... wrote:") and the signature below ``-- `` are
+    left out too. Below a head whose old text carries no ``>`` (Outlook, a
+    forwarded mail) his lines cannot be told from the old ones: the rest is
+    dropped, and a last line says how many lines that were.
 
     ``mailbox`` is the agent's own address; a line naming it and ending with a
     colon is treated as an attribution line (the skill passes its sender).
     The body is returned whole unless ``max_body_chars`` is given.
     """
-    lines = clean_text(text).split("\n")
-    kept = []
-    for index, line in enumerate(lines):
-        stripped = line.strip()
-        joined = " ".join(l.strip() for l in lines[index : index + 3])  # noqa: E741
-        if stripped.startswith(">"):
-            if kept and any(k.strip() for k in kept):
-                break
-            continue
-        if any(p.search(stripped) for p in _ATTRIBUTION):
-            break
-        if stripped.startswith("On ") and re.search(r"\bwrote\s*:", joined, re.I):
-            break
-        if (
-            mailbox
-            and mailbox.lower() in stripped.lower()
-            and stripped.endswith((":", "："))
-        ):
-            break
-        if re.match(r"^(From|差出人)\s*[:：]", stripped) and re.search(
-            r"\b(Sent|Date|To|送信日時|日付)\s*[:：]", joined
-        ):
-            break
-        if stripped == "--":
-            break
-        kept.append(line.rstrip())
-    return limit_body("\n".join(kept).strip(), max_body_chars)
+    kept, dropped = own_lines(clean_text(text).split("\n"), mailbox)
+    body = limit_body("\n".join(kept).strip(), max_body_chars)
+    if not dropped:
+        return body
+    count = "1 line" if dropped == 1 else f"{dropped} lines"
+    notice = f"[text below the quoted head was not shown ({count})]"
+    return f"{body}\n{notice}" if body else notice
 
 
 def extract_reply_body(
