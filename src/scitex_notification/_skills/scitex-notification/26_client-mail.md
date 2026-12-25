@@ -108,8 +108,10 @@ confirmed. Mail that claims the mailbox's own domain is never confirmed.
 
 One thing this cannot see: a server that writes no result for a mail and leaves
 one in place that the sender forged under its name. RFC 8601 tells servers to
-remove those. Check with a test mail that yours writes the header on every mail
-from outside and removes forged ones, before you pin it.
+remove those. Before you pin a server, count over the headers of mails you already
+have, spam above all: `count_server_results(headers, server)` in
+`scitex_notification._client_mail` returns numbers only. Pin the server when
+`outside_without_result` and `result_further_down` are 0 over many mails.
 
 ## What is printed and saved
 
