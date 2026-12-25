@@ -145,3 +145,38 @@ def test_cli_show_config_prints_the_dispatcher(env):
     payload = _run(env, "show-config")[1]
     # Assert
     assert payload["dispatcher"] == "affairs"
+
+
+@pytest.fixture
+def prefixed(env, tmp_path):
+    knob = tmp_path / "scitex" / "notification" / "inbox-routing.yaml"
+    knob.write_text(KNOB + "    name_prefixes: [bot-]\n", encoding="utf-8")
+    return env
+
+
+def test_cli_an_agent_with_a_prefix_claims_under_the_known_name(prefixed):
+    # Arrange
+    # Act
+    payload = _claim(prefixed, "bot-kkj")
+    # Assert
+    assert (payload["action"], payload["owner"]) == ("answer", "kkj")
+
+
+def test_cli_a_mail_is_handed_on_with_prefixed_names(prefixed):
+    # Arrange
+    _claim(prefixed, "bot-kkj")
+    # Act
+    payload = _run(
+        prefixed, "assign", "--uid", "600", "--by", "bot-kkj", "--to", "bot-affairs"
+    )[1]
+    # Assert
+    assert payload["owner"] == "affairs"
+
+
+def test_cli_assign_to_an_unknown_name_lists_the_known_ones(env):
+    # Arrange
+    _claim(env, "kkj")
+    # Act
+    payload = _run(env, "assign", "--uid", "600", "--by", "kkj", "--to", "nobody")[1]
+    # Assert
+    assert payload["error"].endswith("it has: kkj, paper-scitex-clew, affairs")

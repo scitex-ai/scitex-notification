@@ -32,12 +32,31 @@ class RoutingConfig:
     claim_wait_minutes: int = 30
     agents: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     claims_dir: str = ""
+    name_prefixes: tuple[str, ...] = ()
+    general_agents: tuple[str, ...] = ()
 
     @property
     def names(self) -> tuple[str, ...]:
         """Every agent a mail can be handed to, in the order written."""
         ordered = [*self.agents, self.dispatcher, self.fallback_owner]
         return tuple(dict.fromkeys(name for name in ordered if name))
+
+    def known_name(self, name: str) -> str | None:
+        """The knob's own spelling of ``name``, or ``None`` when it has no such agent.
+
+        Case is ignored, and so is one of ``name_prefixes``: with ``bot-`` listed,
+        ``bot-billing`` is the agent ``billing``. A name written in full wins.
+        """
+        names = {known.casefold(): known for known in self.names}
+        given = (name or "").strip().casefold()
+        if given in names:
+            return names[given]
+        for prefix in self.name_prefixes:
+            if given.startswith(prefix.casefold()):
+                known = names.get(given[len(prefix) :])
+                if known:
+                    return known
+        return None
 
     def as_dict(self) -> dict:
         return {
@@ -47,6 +66,8 @@ class RoutingConfig:
             "claim_wait_minutes": self.claim_wait_minutes,
             "agents": {name: list(words) for name, words in self.agents.items()},
             "claims_dir": self.claims_dir,
+            "name_prefixes": list(self.name_prefixes),
+            "general_agents": list(self.general_agents),
         }
 
 
@@ -66,6 +87,26 @@ def _keywords(value: Any, agent: str) -> tuple[str, ...]:
     if any(len(word) < 2 for word in words):
         raise RoutingConfigError(f"agents.{agent}: a keyword needs 2+ characters")
     return words
+
+
+def _prefixes(value: Any) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list) or not all(
+        isinstance(p, str) and AGENT_NAME.fullmatch(p) for p in value
+    ):
+        raise RoutingConfigError(
+            "name_prefixes must be a list of name beginnings, e.g. [bot-]"
+        )
+    return tuple(value)
+
+
+def _general(value: Any, agents: Mapping) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list) or any(name not in agents for name in value):
+        raise RoutingConfigError("general_agents must be a list of names from agents")
+    return tuple(value)
 
 
 def routing_config_paths(
@@ -124,6 +165,8 @@ def load_routing_config(
             for name, words in agents.items()
         },
         claims_dir=str(merged.get("claims_dir") or default_claims_dir(environ)),
+        name_prefixes=_prefixes(merged.get("name_prefixes")),
+        general_agents=_general(merged.get("general_agents"), agents),
     )
 
 

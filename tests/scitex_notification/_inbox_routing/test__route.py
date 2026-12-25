@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from scitex_notification._inbox_routing import named_agent, route_mail
@@ -127,3 +129,39 @@ def test_the_same_mail_gets_the_same_agent_every_time(config):
     routes = {route_mail("相談", "官公需の件", config).agent for _ in range(20)}
     # Assert
     assert routes == {"kkj"}
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["Kkj さん、これを見て", "kkjさんへ", "bot-kkj 様", "[bot-kkj] x", "@BOT-kkj x"],
+)
+def test_a_line_that_addresses_an_agent_names_it(config, line):
+    # Arrange
+    # Act
+    route = route_mail("お願い", line, config)
+    # Assert
+    assert (route.agent, route.how) == ("kkj", "tag")
+
+
+@pytest.mark.parametrize(
+    "line", ["田中さん、これを見て", "other さん、これ", "今日 kkj さんに聞いた"]
+)
+def test_a_line_about_somebody_else_names_nobody(config, line):
+    # Arrange
+    # Act
+    route = route_mail("お願い", line, config)
+    # Assert
+    assert route.how == "no-match"
+
+
+@pytest.mark.parametrize(
+    "subject, agent",
+    [("入札 官公需 clew", "paper-scitex-clew"), ("入札 官公需", "kkj")],
+)
+def test_a_general_agent_counts_only_when_no_other_matches(config, subject, agent):
+    # Arrange
+    general = replace(config, general_agents=("kkj",))
+    # Act
+    route = route_mail(subject, "", general)
+    # Assert
+    assert (route.agent, route.how) == (agent, "keyword")
