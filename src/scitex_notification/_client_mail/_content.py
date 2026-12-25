@@ -38,40 +38,58 @@ _ENCODINGS = ("", "7bit", "8bit", "binary", "quoted-printable", "base64")
 
 
 class _Html(_Text):
-    """As the inbox reader's, with cells kept apart and a table as one paragraph.
+    """As the inbox reader's, with paragraphs, cells and tables told apart.
 
-    So a head cell "Password" hides the whole table, wherever its value stands.
+    A data table is one paragraph, so a head cell "Password" hides all of it,
+    wherever its value stands. A table with a single cell or another table in it
+    only lays out the page; its paragraphs stay apart.
     """
+
+    _BLOCKS = ("p", "ul", "ol", "dl", "hr", "h1", "h2", "h3", "h4", "h5", "h6")
 
     def __init__(self):
         super().__init__()
-        self.tables, self.start = 0, 0
+        self.tables = []  # [index of the first part, cells, holds a table]
 
     def handle_starttag(self, tag, attrs):
         super().handle_starttag(tag, attrs)
-        if tag in ("td", "th"):
+        if tag in self._BLOCKS:
+            self.parts.append("\n\n")
+        elif tag in ("td", "th"):
             self.parts.append(" ")
+            if self.tables:
+                self.tables[-1][1] += 1
         elif tag == "table":
-            if not self.tables:
-                self.start = len(self.parts)
-            self.tables += 1
+            if self.tables:
+                self.tables[-1][2] = True
+            self.tables.append([len(self.parts), 0, False])
 
     def handle_endtag(self, tag):
         super().handle_endtag(tag)
-        if tag == "table" and self.tables:
-            self.tables -= 1
-            if not self.tables:
-                self._join_table()
+        if tag in self._BLOCKS:
+            self.parts.append("\n\n")
+        elif tag == "table" and self.tables:
+            self._end_table()
 
-    def _join_table(self):
-        text = "".join(self.parts[self.start :])
-        rows = [line for line in re.split(r"[\r\n]+", text) if line.strip()]
-        self.parts[self.start :] = ["\n\n", "\n".join(rows), "\n\n"]
+    def _end_table(self):
+        start, cells, holds_table = self.tables.pop()
+        if cells > 1 and not holds_table:
+            text = "".join(self.parts[start:])
+            rows = [line for line in re.split(r"[\r\n]+", text) if line.strip()]
+            self.parts[start:] = ["\n".join(rows)]
+        self.parts.insert(start, "\n\n")
+        self.parts.append("\n\n")
 
     def text(self) -> str:
-        if self.tables:
-            self._join_table()
-        return "".join(self.parts)
+        while self.tables:
+            self._end_table()
+        lines = "".join(self.parts).replace("\r\n", "\n").split("\n")
+        kept = [
+            line
+            for number, line in enumerate(lines)
+            if line.strip() or (number and lines[number - 1].strip())
+        ]
+        return "\n".join(kept)
 
 
 def _html_text(source: str) -> tuple[str, bool]:

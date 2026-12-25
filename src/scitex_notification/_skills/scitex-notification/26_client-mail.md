@@ -107,12 +107,15 @@ from outside and removes forged ones, before you pin it.
 - What may be a password becomes `[password hidden]`: every paragraph with a
   word such as "password", "認証コード", "API key" or "token" as a whole, the text
   after it (at least three lines, up to the next empty line), an HTML table
-  with such a word, and each line with a token that looks made up (`Ab3cd9`). This
-  hides harmless text too. Not found: a password that looks like an ordinary word
-  far from any word of the list, and one in an attachment.
+  with such a word, and each line with a token that looks made up (`Ab3cd9`). Dates,
+  times, prices, telephone numbers, measures and product names are shown. Some
+  harmless text is hidden too. Not found: a password that looks like an ordinary
+  word, name or number of that kind far from any word of the list, and one in an
+  attachment.
 - A text whose character set or encoding is unknown or not kept to is not shown,
   because a password in it could not be recognised; a line says so. Read are
-  UTF-8 and the Japanese sets, others only when they are plain ASCII.
+  UTF-8, the Japanese sets, and windows-1252 and iso-8859-1/-15 when their special
+  letters stand as in Western words; others only when they are plain ASCII.
 - At most 50,000 characters of a text and 300 of a subject are shown. A cut,
   damaged HTML and another version of the text (HTML, calendar) are each named.
 - `read` names attachments with type and size. `save-attachments` writes them

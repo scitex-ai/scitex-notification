@@ -141,4 +141,99 @@ def test_text_after_the_hidden_paragraph_is_shown_again():
     assert result.endswith("\n\nThe meeting is on Friday.")
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        "日時：2026/12/10",
+        "時間：10:00-12:00",
+        "時間：１０：００～１２：００",
+        "場所：本社 3号館",
+        "金額：120,000円",
+        "金額：120000円",
+        "納期は2026/12/25です。",
+        "電話：03-1234-5678",
+        "TEL:03-1234-5678",
+        "+81-3-1234-5678",
+        "2026-12-25",
+        "案件番号：R-0001",
+        "2026年度の計画",
+        "contact1@client.example.com",
+        "見積書2026.pdf",
+        "The price is US$1,200 per unit.",
+        "The band is 10GHz at 200kPa and 25%.",
+        "帯域：10GHz",
+        "10kHz-20kHz",
+        "See No.123 for Windows11 and iPhone15.",
+        "I gave the report to Kenji on the way to Kenya.",
+        "The secretary will call.",
+        "東キャンパスで会いましょう。",
+        "パースペクティブを変える",
+        "スーパーストアとオリンパスとバイパス",
+        "200キロパスカル",
+        "ご確認キャンセルの件",
+        "確認キットを送ります。",
+        "アクセス情報は地図をご覧ください。",
+        "商品コード：A-100",
+        "A 24pin connector and a low-pass filter",
+        "The key is to answer early.",
+        "Postal code: 100-0001",
+        "Did it pass inspection",
+        "Private keynote and access keyboard",
+        "型番：RTX4090 と GTX1080Ti を比較",
+        "周波数：2.4GHz/5GHz",
+        "14:00-15:30(JST)",
+        "IPv6/IPv4 are both used.",
+        "GitHub",
+        "請求書番号：INV-20261201-01",
+        "参加者：1200名",
+        "Total: $1,234.56",
+    ],
+)
+def test_an_ordinary_line_is_shown(line):
+    # Arrange
+    text = f"first\n{line}\nlast"
+    # Act
+    result = hide_passwords(text)
+    # Assert
+    assert result == text
+
+
+@pytest.mark.parametrize("line", ["482913", "コードです：482913", SECRET, "aB3dE9fG"])
+def test_a_lone_value_stays_hidden(line):
+    # Arrange
+    # Act
+    result = hide_passwords(f"first\n{line}\nlast")
+    # Assert
+    assert result == f"first\n{HIDDEN}\nlast"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "pass sunflower",
+        "資料(pass sunflower).zip",
+        "鍵は sunflower です",
+        "解凍用：sunflower",
+        "The passwrod is sunflower",
+        "token sunflower",
+        "access_token=sunflower",
+        "client secret: sunflower",
+        "access\ncode sunflower",
+        "解凍パス sunflower",
+        "ゲストパス：sunflower",
+        "パ ス：sunflower",
+        "解凍キーワードは sunflower",
+        "t o k e n sunflower",
+        "PIN code sunflower",
+        "暗号化zip：sunflower",
+    ],
+)
+def test_an_ordinary_word_after_a_telling_one_is_hidden(text):
+    # Arrange
+    # Act
+    result = hide_passwords(text)
+    # Assert
+    assert (HIDDEN in result, "sunflower" in result) == (True, False)
+
+
 # EOF

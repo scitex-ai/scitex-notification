@@ -2,9 +2,10 @@
 """Bytes of a mail -> text, or None when it is not certain what they say.
 
 A wrong guess would turn the word "password" into signs nobody recognises while
-the password next to it stays readable. So there is no replacement character and
-no second try: UTF-8, ASCII and the Japanese character sets are read strictly,
-everything else only when it is plain ASCII.
+the password next to it stays readable. So UTF-8, ASCII and the Japanese character
+sets are read strictly. Western European ones are read when their special letters
+stand alone or in pairs, as in real words and not in Japanese under a wrong name.
+Everything else is read only when it is plain ASCII.
 """
 
 from __future__ import annotations
@@ -22,6 +23,20 @@ _JIS = {
 }  # fmt: skip
 _EUC = {"euc-jp", "x-euc-jp", "eucjp", "euc_jp", "eucjp-ms", "eucjp-win", "cp51932"}
 _UTF8 = {"", "utf-8", "utf8", "us-ascii", "ascii", "ansi_x3.4-1968"}
+_WESTERN = {
+    "iso-8859-1", "iso8859-1", "latin1", "latin-1", "iso-8859-15", "iso8859-15",
+    "windows-1252", "cp1252",
+}  # fmt: skip
+#: Bytes a Western text really has in windows-1252; 0x82 and 0x83 begin kana.
+_WESTERN_BYTES = re.compile(
+    rb"[\x00-\x7f\x80\x84\x85\x8a\x8c\x8e\x91-\x97\x99\x9a\x9c\x9e-\xff]*"
+)
+_LONG_RUN = re.compile(rb"[\x80-\x9f\xa1-\xff]{3}")
+#: Two special signs side by side are letters, quotes or dashes, no kana.
+_SIDE_BY_SIDE = re.compile(rb"(?=([\x80-\x9f\xa1-\xff]{2}))")
+_PAIR = re.compile(
+    rb"[\x84\x85\x8a\x8c\x8e\x91-\x97\x9a\x9c\x9e\x9f\xa1\xab\xbb\xbf\xc0-\xff]{2}"
+)
 #: Supersets of ASCII: plain ASCII in them is just that.
 _ASCII_BASED = re.compile(
     r"iso-8859-\d{1,2}|windows-125\d|gb2312|gbk|gb18030|big5|euc-kr|ks_c_5601-1987|koi8-[ru]"
@@ -37,6 +52,31 @@ def _strict(data: bytes, *codecs: str) -> str | None:
         except (UnicodeDecodeError, ValueError):
             continue
     return None
+
+
+def _western(data: bytes, name: str) -> str | None:
+    """UTF-8 under a wrong name, or a text that is Western beyond doubt."""
+    text = _strict(data, "utf-8")
+    if text is not None:
+        return text
+    if (
+        not _WESTERN_BYTES.fullmatch(data)
+        or _LONG_RUN.search(data)
+        or not all(_PAIR.fullmatch(m[1]) for m in _SIDE_BY_SIDE.finditer(data))
+    ):
+        return None
+    return _strict(data, "iso-8859-15" if name.endswith("-15") else "cp1252")
+
+
+def _mostly_utf8(data: bytes) -> str | None:
+    """UTF-8 with a few damaged bytes, which stay visible as U+FFFD.
+
+    The filter hides every paragraph with such a sign.
+    """
+    text = data.decode("utf-8", "replace")
+    bad = text.count("\ufffd")
+    good = sum(not c.isascii() for c in text) - bad
+    return text if bad <= 3 and good >= 10 * bad else None
 
 
 def _vendor_jis(data: bytes) -> str | None:
@@ -88,7 +128,10 @@ def decode_strictly(data: bytes, charset: str | None) -> str | None:
     elif name in _EUC:
         text = _strict(data, "euc_jp", "euc_jis_2004")
     elif name in _UTF8:
-        text = _strict(data, "utf-8")
+        text = _western(data, name)
+        text = _mostly_utf8(data) if text is None else text
+    elif name in _WESTERN:
+        text = _western(data, name)
     elif _ASCII_BASED.fullmatch(name):
         text = _strict(data, "ascii")
     else:
