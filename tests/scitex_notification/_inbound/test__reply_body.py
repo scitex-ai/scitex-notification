@@ -166,7 +166,7 @@ def test_invalid_limit_is_refused_loudly(tmp_path, bad):
         load_inbox_config(path)
 
 
-# --- quote / attribution stripping unchanged --------------------------------
+# --- quote / attribution stripping --------------------------------
 
 
 @pytest.mark.parametrize(
@@ -183,10 +183,16 @@ def test_invalid_limit_is_refused_loudly(tmp_path, bad):
         ("Yes\n________________________________\nFrom: x", "Yes"),
         ("Yes\nFrom: Agent\nSent: Monday\nTo: op", "Yes"),
         ("はい\n差出人: Agent\n送信日時: 月曜日", "はい"),
-        ("Yes\n--\nsignature", "Yes"),
-        ("> quoted first\n\nreal reply\n> later quote\nmore", "real reply"),
-        ("Yes\nagent@scitex.ai :\nold", "Yes"),
-        ("Yes\nOn Monday Agent\n<agent@scitex.ai>\nwrote:\nold", "Yes"),
+        ("Yes\n-- \nsignature", "Yes"),
+        (
+            "> quoted first\n\nreal reply\n> later quote\nmore",
+            "> quoted first\nreal reply\n> later quote\nmore",
+        ),
+        ("Yes\nagent@scitex.ai :\nold", "Yes\n[text below the quoted head was not shown (1 line)]"),
+        (
+            "Yes\nOn Monday Agent\n<agent@scitex.ai>\nwrote:\nold",
+            "Yes\n[text below the quoted head was not shown (1 line)]",
+        ),
         ("a\r\nb\tc\u202e\x07", "a\nb    c"),
     ],
 )

@@ -1,7 +1,7 @@
 ---
 description: |
   [TOPIC] Reply Body of Received Mail
-  [DETAILS] Extract the new text of an operator reply (plain text or HTML converted, quotes and attribution lines cut). Never shortened by default; an optional cut is a config knob and is always announced with the original length.
+  [DETAILS] Extract the new text of an operator reply (plain text or HTML converted; answers between quoted lines are kept). Never shortened by default; an optional cut is a config knob and is always announced with the original length.
 tags: [scitex-notification-inbox-reply-body]
 ---
 
@@ -23,10 +23,14 @@ What it does, in order:
 1. `plain_text(message)`: the `text/plain` part, or `text/html` converted
    (scripts and styles dropped). Attachments are never read.
 2. `strip_quoted(text, mailbox)`: control and bidi characters removed, then
-   the text up to the first quote (`>`), attribution (`On ... wrote:`,
-   `2026年12月21日 ... :`, `... のメッセージ:`, `-----Original Message-----`,
-   `From:` + `Sent:`/`Date:` header block, a line naming `mailbox` that ends
-   with a colon) or signature separator (`--`).
+   every line he wrote, above, between and below the quotes. Of the quoted lines
+   (`>`, or `<blockquote>` in HTML) only the one directly above each answer
+   stays, shortened to 100 characters, so one sees what he answers. Lines such
+   as `On ... wrote:` or `2026年12月21日 ... のメール:` and the signature below
+   `-- ` are left out. Old text without `>` (below an Outlook `From:`/`Sent:`
+   block, `-----Original Message-----`, a forwarded mail) cannot be told from
+   his: it is dropped, and the last line says
+   `[text below the quoted head was not shown (N lines)]`.
 3. `limit_body(body, max_body_chars)`: nothing, unless a limit is configured.
 
 ## No cut by default; the limit is a config knob

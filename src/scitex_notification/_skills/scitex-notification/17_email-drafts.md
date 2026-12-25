@@ -34,8 +34,8 @@ print(stxn.list_drafts(client))                                # read-only
 # Both are a dry run unless apply=True; mailbox is "Drafts" or "Drafts/Send Later".
 plan = stxn.trash_drafts(client, "Drafts", [816])                 # what would move
 done = stxn.trash_drafts(client, "Drafts", [816], apply=True, log_path=log)
-plan = stxn.set_draft_cc(client, "Drafts/Send Later", 2, "kkj@example.org")
-done = stxn.set_draft_cc(client, "Drafts/Send Later", 2, "kkj@example.org",
+plan = stxn.set_draft_cc(client, "Drafts/Send Later", 2, "desk@example.org")
+done = stxn.set_draft_cc(client, "Drafts/Send Later", 2, "desk@example.org",
                          apply=True, log_path=log)                # done["replaced"]
 client.logout()
 ```
@@ -137,7 +137,7 @@ scitex-notification drafts list [--json] [--scheduled | --unscheduled] [--tz Asi
 scitex-notification drafts trash --mailbox 'Drafts/Send Later' --uid 2 [--uid 3] \
     [--uidvalidity N] [--yes]            # dry run without --yes
 scitex-notification drafts set-cc --mailbox 'Drafts/Send Later' --uid 2 \
-    --cc 'kkj@example.org, Bob <b@example.org>' [--uidvalidity N] [--yes]
+    --cc 'desk@example.org, Bob <b@example.org>' [--uidvalidity N] [--yes]
 ```
 
 `put`, `trash` and `set-cc` print JSON; `list` prints one line per draft, or JSON with `--json`. Exit 2: refused (input, duplicate, folder, configuration);
