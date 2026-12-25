@@ -33,6 +33,7 @@ class RoutingConfig:
     agents: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
     claims_dir: str = ""
     name_prefixes: tuple[str, ...] = ()
+    general_agents: tuple[str, ...] = ()
 
     @property
     def names(self) -> tuple[str, ...]:
@@ -66,6 +67,7 @@ class RoutingConfig:
             "agents": {name: list(words) for name, words in self.agents.items()},
             "claims_dir": self.claims_dir,
             "name_prefixes": list(self.name_prefixes),
+            "general_agents": list(self.general_agents),
         }
 
 
@@ -96,6 +98,14 @@ def _prefixes(value: Any) -> tuple[str, ...]:
         raise RoutingConfigError(
             "name_prefixes must be a list of name beginnings, e.g. [bot-]"
         )
+    return tuple(value)
+
+
+def _general(value: Any, agents: Mapping) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list) or any(name not in agents for name in value):
+        raise RoutingConfigError("general_agents must be a list of names from agents")
     return tuple(value)
 
 
@@ -156,6 +166,7 @@ def load_routing_config(
         },
         claims_dir=str(merged.get("claims_dir") or default_claims_dir(environ)),
         name_prefixes=_prefixes(merged.get("name_prefixes")),
+        general_agents=_general(merged.get("general_agents"), agents),
     )
 
 
