@@ -6,17 +6,18 @@ import time
 
 import pytest
 
-from scitex_notification._client_mail import read_auth
+from scitex_notification._client_mail import MailServer, read_auth
 from scitex_notification._client_mail._headers import read_fields
 
 SERVER = "mail.example.org"
+PINNED = MailServer(SERVER, "below")
 SENDER = "contact@client.example.com"
 HOP = f"Received: from out.example.net by {SERVER} with ESMTPS id 1; date\r\n"
 
 
 def verdict(value: str, before: str = HOP):
     raw = f"{before}Authentication-Results: {value}\r\nFrom: {SENDER}\r\n\r\n"
-    return read_auth(read_fields(raw.encode()), SENDER, SERVER, "example.org")
+    return read_auth(read_fields(raw.encode()), SENDER, PINNED, "example.org")
 
 
 @pytest.mark.parametrize(
@@ -109,8 +110,8 @@ def test_the_summary_has_the_three_verdicts():
     assert result.summary == "spf=softfail dkim=pass dmarc=none"
 
 
-def judge(raw: str, sender=SENDER):
-    return read_auth(read_fields(raw.encode()), sender, SERVER, "example.org")
+def judge(raw: str, sender=SENDER, server=PINNED):
+    return read_auth(read_fields(raw.encode()), sender, server, "example.org")
 
 
 PASS = "dmarc=pass header.from=client.example.com"
@@ -194,6 +195,65 @@ def test_a_very_long_received_line_is_done_in_time():
     judge(raw)
     # Assert
     assert time.monotonic() - start < 2
+
+
+ABOVE = MailServer(SERVER, "above")
+INSIDE = f"Received: from {SERVER} (localhost [127.0.0.1]) by {SERVER} with ESMTP; d\r\n"
+GOOD = f"Authentication-Results: {SERVER}; {PASS}\r\n"
+BAD = f"Authentication-Results: {SERVER}; dmarc=fail header.from=client.example.com\r\n"
+
+
+@pytest.mark.parametrize("raw", [INSIDE + GOOD + HOP, GOOD + HOP, INSIDE * 2 + GOOD + HOP])
+def test_a_result_above_the_entry_line_counts_for_such_a_server(raw):
+    # Arrange
+    # Act
+    result = judge(raw + "\r\n", server=ABOVE)
+    # Assert
+    assert result.verified
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        # the server wrote none; the sender brought one under its name
+        INSIDE + HOP + GOOD,
+        HOP + GOOD,
+        # with forged hand-overs that look like the server's own
+        INSIDE + HOP + INSIDE + GOOD + HOP,
+        # the server says fail, the forged one below it says pass
+        INSIDE + BAD + HOP + GOOD,
+        # a client that greets with the server's name is outside
+        f"Received: from {SERVER} (a.example [203.0.113.9]) by {SERVER} with ESMTP; d\r\n"
+        + GOOD
+        + HOP,
+        # no entry line at all
+        INSIDE + GOOD,
+    ],
+)
+def test_what_a_sender_brings_never_counts_for_such_a_server(raw):
+    # Arrange
+    # Act
+    result = judge(raw + "\r\n", server=ABOVE)
+    # Assert
+    assert not result.verified
+
+
+def test_a_result_above_does_not_count_for_a_server_that_writes_below():
+    # Arrange
+    raw = INSIDE + GOOD + HOP + "\r\n"
+    # Act
+    result = judge(raw)
+    # Assert
+    assert not result.verified
+
+
+@pytest.mark.parametrize("name,place", [("", "above"), (SERVER, ""), (SERVER, "top")])
+def test_a_server_without_a_name_or_place_is_refused(name, place):
+    # Arrange
+    # Act
+    # Assert
+    with pytest.raises(ValueError):
+        MailServer(name, place)
 
 
 # EOF

@@ -6,14 +6,18 @@ names the pinned server. The value contains text the sender chose (envelope
 address, comments), so quoted strings and comments are taken apart before the
 clauses are split.
 
-The place counts as well as the name: the result must follow the server's own
-entry ``Received``, and above that only hand-overs inside the server may stand
-(a mail filter, the delivery to the mailbox). Without a ``Received`` nothing is
-confirmed.
+The place counts as well as the name. Servers differ, so it is pinned too. Seen
+from the top a mail has hand-overs inside the server, the server's own entry
+``Received``, and then all that the sender brought along.
 
-What this cannot see: a server that writes no result for a mail and leaves one
-in place that the sender forged under its name. RFC 8601 section 5 tells servers
-to remove those; pin only a server that does both.
+* ``above`` the entry line: no sender can write there, so a forged result never
+  counts, also when the server wrote none.
+* ``below`` it, before the next ``Received``: a forged result stands in the same
+  place as a real one. This is safe only with a server that writes a result on
+  every mail and puts it on top (RFC 8601 section 5 tells servers to remove forged ones).
+
+:mod:`._server_check` finds out which of the two a server does. Without an entry
+line that can be read nothing is confirmed.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ from ._headers import Fields, values
 #: A longer Received line is not looked at; the mail is then not confirmed.
 MAX_TRACE = 4000
 METHODS = ("spf", "dkim", "dmarc")
+ABOVE, BELOW = PLACES = ("above", "below")
 _RESULT = re.compile(r"(spf|dkim|dmarc)(?:\s*/\s*\d+)?\s*=\s*([a-z]+)(?=\s|$)", re.I)
 _PROPERTY = re.compile(r"([A-Za-z][\w.-]*)\s*=\s*(\S+)")
 _COMMENT = r"(?P<peer>\([^()]*(?:\([^()]*\)[^()]*)*\))"
@@ -36,6 +41,19 @@ _TRACE = re.compile(
     re.I,
 )
 _ADDRESS = re.compile(r"\[(?:IPv6:)?([0-9A-Fa-f:.]+)\]")
+
+
+@dataclass(frozen=True)
+class MailServer:
+    """The mailbox's own server: its name, and where it writes its result."""
+
+    name: str
+    result_place: str
+
+    def __post_init__(self):
+        if not self.name.strip() or self.result_place not in PLACES:
+            raise ValueError(f"a mail server needs a name and one of {PLACES}")
+        object.__setattr__(self, "name", self.name.strip().lower())
 
 
 @dataclass(frozen=True)
@@ -106,31 +124,43 @@ def _is_local(address) -> bool:
     return any(address in ipaddress.ip_network(net) for net in nets)
 
 
-def _written_by(fields: Fields, server: str) -> bool:
-    """The topmost result belongs to ``server``'s own entry hop.
+def entry_hop(fields: Fields, server: str) -> tuple[int, re.Match] | None:
+    """(place, Received line) where ``server`` took the mail from outside.
 
-    The nearest Received above it is the one the server wrote when it took the
-    mail; every Received above that is a hand-over inside the server.
+    It is the first Received from the top that is no hand-over inside. All that
+    stands above it was written by the server, all below it was brought along.
+    None when that line cannot be read or another server wrote it.
     """
-    above = []
-    for name, value in fields:
-        if name == "authentication-results":
-            break
-        if name == "received":
-            plain = " ".join(value.split())
-            above.append(_TRACE.match(plain) if len(plain) <= MAX_TRACE else None)
-    if not above or above[-1] is None:
+    for place, (name, value) in enumerate(fields):
+        if name != "received":
+            continue
+        plain = " ".join(value.split())
+        hop = _TRACE.match(plain) if len(plain) <= MAX_TRACE else None
+        if _is_inside(hop, server):
+            continue
+        return (place, hop) if hop and hop["by"].lower() == server else None
+    return None
+
+
+def _written_by(fields: Fields, server: MailServer) -> bool:
+    """The topmost result stands where ``server`` writes it."""
+    entry = entry_hop(fields, server.name)
+    if entry is None:
         return False
-    return above[-1]["by"].lower() == server and all(
-        _is_inside(hop, server) for hop in above[:-1]
-    )
+    names = [name for name, _ in fields]
+    result = names.index("authentication-results")
+    if server.result_place == ABOVE:
+        return result < entry[0]
+    return result > entry[0] and "received" not in names[entry[0] + 1 : result]
 
 
 def is_own_domain(domain: str, own_domain: str) -> bool:
     return domain == own_domain or domain.endswith("." + own_domain)
 
 
-def read_auth(fields: Fields, sender: str, server: str, own_domain: str) -> AuthResult:
+def read_auth(
+    fields: Fields, sender: str, server: MailServer, own_domain: str
+) -> AuthResult:
     """The pinned server's verdicts, and whether they vouch for ``sender``.
 
     Verified: ``dmarc=pass`` for the sender's domain, or ``dkim=pass`` signed
@@ -139,13 +169,12 @@ def read_auth(fields: Fields, sender: str, server: str, own_domain: str) -> Auth
     does a DKIM result that does not name the signing domain (``header.d``).
     Mail that claims to come from the mailbox's ``own_domain`` is never verified.
     """
-    server = server.strip().lower()
     found = values(fields, "authentication-results")
-    text = _structure(found[0]) if found and server else None
+    text = _structure(found[0]) if found else None
     if text is None:
         return AuthResult()
     # The name as the server writes it: no quotes, no comment before it.
-    if not re.match(rf"{re.escape(server)}\s*;", found[0], re.I):
+    if not re.match(rf"{re.escape(server.name)}\s*;", found[0], re.I):
         return AuthResult()
     clauses = text.split(";")[1:]
     if not _written_by(fields, server):

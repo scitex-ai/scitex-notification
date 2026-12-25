@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-25
+
 ### Added
 
 - `client-mail list|read|save-attachments`: an agent reads the mails of one client about
@@ -20,6 +22,11 @@ versions follow [Semantic Versioning](https://semver.org/).
   `26_client-mail.md`.
 - `client-mail list` says how many mails of a listed sender were left out because another
   number follows the case number, with date and UID only.
+- `count_server_results()`: counts over the headers of mails you already have whether
+  your mail server writes its own Authentication-Results on every mail from outside, and
+  whether above or below its entry `Received`. Numbers only.
+- `client-mail` needs that place (`SCITEX_NOTIFICATION_CLIENT_MAIL_RESULT_PLACE`, `above`
+  or `below`, no default). With `above` a result a sender forged never counts.
 - `calendar list-events` / `list_events()`: read-only list of the events in a time range
   (title, start, end, all-day, busy or free) over every calendar the account sees. The
   result names the calendars it searched.

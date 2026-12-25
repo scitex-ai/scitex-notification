@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 
 from .._imap_archiver._guard import is_guarded, quote_mailbox
 from .._imap_archiver._trash import decode_mailbox_name, list_entries
-from ._auth import AuthResult, read_auth
+from ._auth import AuthResult, MailServer, read_auth
 from ._headers import (
     Fields,
     answered_ids,
@@ -163,7 +163,7 @@ def _comparable(fields: Fields) -> list[tuple[str, str]]:
     return [(name, " ".join(value.split())) for name, value in fields]
 
 
-def _candidates(client, case: ClientCase, authserv: str, scan: Scan):
+def _candidates(client, case: ClientCase, authserv: MailServer, scan: Scan):
     """Mails since the case's first day whose single sender is a listed one."""
     since = f"{case.since.day}-{_MONTHS[case.since.month - 1]}-{case.since.year}"
     seen = set()
@@ -199,7 +199,9 @@ def _candidates(client, case: ClientCase, authserv: str, scan: Scan):
 _MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 
 
-def _judge(case: ClientCase, authserv: str, raw: bytes, meta: bytes, size: int):
+def _judge(
+    case: ClientCase, authserv: MailServer, raw: bytes, meta: bytes, size: int
+):
     """Header facts of a mail from a listed sender, or None (nothing is kept)."""
     fields = read_fields(raw or b"", HEADER_NAMES)
     sender = single_sender(fields)
@@ -224,7 +226,7 @@ def _judge(case: ClientCase, authserv: str, raw: bytes, meta: bytes, size: int):
     }
 
 
-def scan_case(client, case: ClientCase, authserv: str) -> Scan:
+def scan_case(client, case: ClientCase, authserv: MailServer) -> Scan:
     """Every mail of ``case``, oldest first.
 
     A mail belongs to the case when its sender is listed and

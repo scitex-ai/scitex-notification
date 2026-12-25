@@ -101,15 +101,21 @@ without its subject. Its text and attachments stay closed (exit 3).
 `show_unverified_body: true` opens all of that for a case, subject and
 attachments too: it switches this protection off.
 
-The result must stand where the server puts it: below the server's own entry
-`Received`, with only hand-overs inside the server above that. No `Received`, the
-server's name in quotes or after a comment, or a CR inside the header: not
-confirmed. Mail that claims the mailbox's own domain is never confirmed.
+The result must stand where the server puts it, seen from the server's own entry
+`Received` (above that line only hand-overs inside the server may stand). No
+entry line, the server's name in quotes or after a comment, or a CR inside the
+header: not confirmed. Mail that claims the mailbox's own domain is never
+confirmed.
 
-One thing this cannot see: a server that writes no result for a mail and leaves
-one in place that the sender forged under its name. RFC 8601 tells servers to
-remove those. Check with a test mail that yours writes the header on every mail
-from outside and removes forged ones, before you pin it.
+Before you pin a server, count over the headers of mails you already have, spam
+above all: `count_server_results(headers, server)` in
+`scitex_notification._client_mail` returns numbers only.
+
+- Every result above the entry line: pin `above`. No sender can write there, so a
+  forged result never counts, also when the server wrote none.
+- Every result below it: pin `below`, and only when `outside_without_result` and
+  `result_further_down` are 0 over many mails. A forged result would stand in the
+  same place, so this trusts the server to write one on every mail.
 
 ## What is printed and saved
 
@@ -143,7 +149,10 @@ from outside and removes forged ones, before you pin it.
 
 ## Environment (for the launcher)
 
-`SCITEX_NOTIFICATION_CLIENT_MAIL_{CONFIG,USER,PASSWORD,IMAP_HOST,IMAP_PORT,AUTHSERV,LOG}`.
+`SCITEX_NOTIFICATION_CLIENT_MAIL_{CONFIG,USER,PASSWORD,IMAP_HOST,IMAP_PORT,AUTHSERV,RESULT_PLACE,LOG}`.
+`RESULT_PLACE` is `above` or `below`: where the server writes its
+Authentication-Results, seen from its own entry `Received`. There is no default;
+`count_server_results()` tells which. With `above` no sender can forge one.
 `USER` must be the case's `mailbox`. The log defaults to
 `~/.scitex/notification/runtime/client-mail/reads.jsonl`. TLS is always on and
 verified. Every command passes the IMAP guard, which refuses SELECT, STORE,
