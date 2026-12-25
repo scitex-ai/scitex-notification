@@ -30,10 +30,10 @@ notification:
     backlog_days: 1            # only notices that arrived this recently (0 = no limit)
     max_messages: 50           # per run (1-500)
     rules:                     # first match wins, before `agents`
-      - {subject: '(?i)biosignal|AIST', folder: biosignal-ai-ready}
-      - {agent: 'kkj', subject: 'security', folder: scitex ecosystem}
+      - {subject: '(?i)sensor|signal', folder: sensor-data}
+      - {agent: 'atlas', subject: 'security', folder: scitex ecosystem}
     agents:                    # agent name (glob) -> folder
-      kkj: kkj
+      atlas: atlas
       "affairs*": affairs
 ```
 
@@ -45,11 +45,11 @@ notification:
 - `rules[].agent` is a glob, `rules[].subject` a regular expression searched
   in the subject; a rule with both needs both.
 - A rule on the agent tag should match both subject forms, the new
-  `[SciTeX-kkj]` and the older `[SciTeX][kkj]`: `'^(?:Re: )?\[SciTeX(?:-|\]\[)kkj\]'`.
+  `[SciTeX-atlas]` and the older `[SciTeX][atlas]`: `'^(?:Re: )?\[SciTeX(?:-|\]\[)atlas\]'`.
 
 ```bash
 scitex-notification notices show-config --json
-scitex-notification notices show-config --agent kkj --subject '[SciTeX-kkj] DONE: x'
+scitex-notification notices show-config --agent atlas --subject '[SciTeX-atlas] DONE: x'
 ```
 
 ## Filing
@@ -110,8 +110,8 @@ deleted or duplicated. Running it again moves nothing more.
 
 **The sender is not authenticated.** Eligibility is decided from the From
 header alone; SPF, DKIM and DMARC results are not consulted. A stranger who
-forges `From: "SciTeX Agent (kkj)" <SENDER>` to the owner can therefore get
-that mail filed into the `kkj` subfolder instead of INBOX. That is the whole
+forges `From: "SciTeX Agent (atlas)" <SENDER>` to the owner can therefore get
+that mail filed into the `atlas` subfolder instead of INBOX. That is the whole
 effect: the mail is moved once, to an existing subfolder of the parent, never
 read beyond its address and subject headers, never deleted, answered or
 forwarded, and the receiving server's own spam and DMARC handling has already
