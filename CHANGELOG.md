@@ -18,6 +18,23 @@ versions follow [Semantic Versioning](https://semver.org/).
   password are hidden, and so is a text that cannot be decoded for certain. Each read is
   logged before and after, attachments are saved privately and never opened. Skill leaf
   `26_client-mail.md`.
+- `calendar list-events` / `list_events()`: read-only list of the events in a time range
+  (title, start, end, all-day, busy or free) over every calendar the account sees. The
+  result names the calendars it searched.
+
+## [0.10.1] - 2026-12-25
+
+### Fixed
+
+- `strip_quoted()` / `extract_reply_body()` show every line of a reply, also answers
+  written between or below quoted lines; everything after the first quote was lost.
+  The quoted line directly above each answer is kept, shortened to 100 characters.
+- Text dropped below a quoted head without `>` marks (Outlook, forwarded mail) is
+  announced: `[text below the quoted head was not shown (N lines)]`.
+- HTML-only replies: the lines of a `<blockquote>` count as quoted; `plain_text()`
+  starts them with `> `.
+- A line of the writer that only resembles an attribution ("On it.", a date with a
+  colon, `--` without the trailing space) is no longer cut.
 
 ## [0.10.0] - 2026-12-25
 

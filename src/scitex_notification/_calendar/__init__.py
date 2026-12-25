@@ -20,13 +20,15 @@ back and every rule above is checked; a mismatch raises.
 
 Modules: ``_rules`` (pure event rules), ``_credentials`` (where the OAuth
 client and token live), ``_client`` (stdlib HTTP client), ``_milestone``
-(account/calendar resolution and the write), ``_authorize`` (one-time owner
+(account/calendar resolution and the write), ``_events`` (read-only list of
+a time range), ``_authorize`` (one-time owner
 consent).
 """
 
 from ._authorize import authorize_calendar, build_authorization_url
 from ._client import GoogleCalendarClient
 from ._credentials import CalendarCredentials, load_credentials
+from ._events import list_events
 from ._milestone import add_milestone, list_calendars
 from ._rules import (
     SCOPES,
@@ -52,6 +54,7 @@ __all__ = [
     "build_milestone_event",
     "find_duplicate_milestones",
     "list_calendars",
+    "list_events",
     "load_credentials",
     "parse_milestone_time",
     "verify_milestone_event",

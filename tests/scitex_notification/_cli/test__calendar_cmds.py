@@ -36,3 +36,12 @@ def test_cli_without_account_fails_loud_with_exit_1(tmp_path):
     result = CliRunner(env=env).invoke(cli, ADD + ["--at", AT, "--dry-run"])
     # Assert
     assert (result.exit_code, "ACCOUNT is not set" in result.output) == (1, True)
+
+
+def test_cli_list_events_with_a_naive_time_exits_2():
+    # Arrange
+    args = ["calendar", "list-events", "--from", "2026-12-29T13:00", "--to", AT]
+    # Act
+    result = CliRunner().invoke(cli, args)
+    # Assert
+    assert result.exit_code == 2
