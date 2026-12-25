@@ -6,6 +6,7 @@ from __future__ import annotations
 import datetime as dt
 import email
 import email.policy
+import html.parser
 import os
 import re
 import stat
@@ -17,7 +18,6 @@ from .._attachments import (
     MAX_TOTAL_ATTACHMENT_BYTES,
     sanitize_filename,
 )
-from .._inbound._reply_body import _Text
 from ._charset import decode_strictly
 from ._headers import clean, decode_words
 from ._redact import hide_passwords
@@ -37,23 +37,28 @@ UNREADABLE = (
 _ENCODINGS = ("", "7bit", "8bit", "binary", "quoted-printable", "base64")
 
 
-class _Html(_Text):
-    """As the inbox reader's, with paragraphs, cells and tables told apart.
+class _Html(html.parser.HTMLParser):
+    """HTML as text, with lines, paragraphs, cells and tables told apart.
 
     A data table is one paragraph, so a head cell "Password" hides all of it,
     wherever its value stands. A table with a single cell or another table in it
     only lays out the page; its paragraphs stay apart.
     """
 
+    _LINES = ("br", "div", "li", "tr", "blockquote")
     _BLOCKS = ("p", "ul", "ol", "dl", "hr", "h1", "h2", "h3", "h4", "h5", "h6")
 
     def __init__(self):
         super().__init__()
+        self.parts, self.skip = [], 0
         self.tables = []  # [index of the first part, cells, holds a table]
 
     def handle_starttag(self, tag, attrs):
-        super().handle_starttag(tag, attrs)
-        if tag in self._BLOCKS:
+        if tag in ("script", "style"):
+            self.skip += 1
+        elif tag in self._LINES:
+            self.parts.append("\n")
+        elif tag in self._BLOCKS:
             self.parts.append("\n\n")
         elif tag in ("td", "th"):
             self.parts.append(" ")
@@ -65,11 +70,16 @@ class _Html(_Text):
             self.tables.append([len(self.parts), 0, False])
 
     def handle_endtag(self, tag):
-        super().handle_endtag(tag)
-        if tag in self._BLOCKS:
+        if tag in ("script", "style"):
+            self.skip = max(0, self.skip - 1)
+        elif tag in self._BLOCKS:
             self.parts.append("\n\n")
         elif tag == "table" and self.tables:
             self._end_table()
+
+    def handle_data(self, data):
+        if not self.skip:
+            self.parts.append(data)
 
     def _end_table(self):
         start, cells, holds_table = self.tables.pop()
