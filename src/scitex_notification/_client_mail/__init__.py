@@ -15,7 +15,15 @@ from ._content import ReceivedFile, body_text, parse_message, received_files, sa
 from ._redact import HIDDEN, hide_passwords
 from ._scan import CaseMail, ReadRefused, Scan, fetch_message, pick, scan_case
 from ._settings import ClientCase, SettingsRefused, load_case
-from ._show import list_data, list_lines, log_read, read_lines
+from ._show import (
+    file_line,
+    frame,
+    list_data,
+    list_lines,
+    log_list,
+    log_read,
+    read_lines,
+)
 
 __all__ = [
     "AuthResult",
@@ -28,10 +36,13 @@ __all__ = [
     "SettingsRefused",
     "body_text",
     "fetch_message",
+    "file_line",
+    "frame",
     "hide_passwords",
     "list_data",
     "list_lines",
     "load_case",
+    "log_list",
     "log_read",
     "parse_message",
     "pick",

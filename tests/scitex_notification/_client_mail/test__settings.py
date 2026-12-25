@@ -158,4 +158,32 @@ def test_domain_means_the_domain_or_a_true_subdomain(config, address, allowed):
     assert result is allowed
 
 
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ("[client.example.com]", "[co.jp]"),
+        ("[client.example.com]", "[com.au]"),
+        ('"Network test"', '"--"'),
+        ('"Network test"', '"（）"'),
+    ],
+)
+def test_a_rule_that_would_let_in_almost_anything_is_refused(config, old, new):
+    # Arrange
+    config.write_text(config.read_text().replace(old, new, 1))
+    # Act
+    text = refusal(config)
+    # Assert
+    assert "too wide" in text
+
+
+@pytest.mark.parametrize("domain", ["example.org", "sub.example.org"])
+def test_the_mailbox_own_domain_cannot_be_a_client(config, domain):
+    # Arrange
+    config.write_text(config.read_text().replace("[client.example.com]", f"[{domain}]"))
+    # Act
+    text = refusal(config)
+    # Assert
+    assert "own domain" in text
+
+
 # EOF

@@ -85,4 +85,23 @@ def test_control_and_invisible_characters_are_removed():
     assert result == "a[31mbcd\ne"
 
 
+@pytest.mark.parametrize("mark", "\u034f\ufe0f\U000e0101\u3164\u2800\u115f\uffa0")
+def test_characters_that_show_nothing_are_removed(mark):
+    # Arrange
+    text = f"a{mark}b"
+    # Act
+    result = clean(text)
+    # Assert
+    assert result == "ab"
+
+
+def test_a_from_line_with_a_space_before_the_colon_counts():
+    # Arrange
+    raw = b"From: a@client.example.com\r\nFrom : b@attacker.example\r\n\r\n"
+    # Act
+    result = single_sender(read_fields(raw))
+    # Assert
+    assert result is None
+
+
 # EOF

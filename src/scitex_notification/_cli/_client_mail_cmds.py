@@ -76,16 +76,12 @@ def _session(agent: str, case_name: str):
     except (imaplib.IMAP4.error, OSError) as exc:
         # The kind only: a server's answer may quote what it was sent.
         _fail(f"mailbox or disk error: {type(exc).__name__}", code=1)
+    except RecursionError:
+        _fail("the parts of the mail are nested too deeply")
     finally:
         if client is not None:
             with contextlib.suppress(imaplib.IMAP4.error, OSError):
                 client.logout()
-
-
-def _named(item) -> str:
-    from .._client_mail import hide_passwords
-
-    return f"{hide_passwords(item.filename)} ({item.size} bytes)"
 
 
 def _echo(lines: list[str]) -> None:
@@ -117,14 +113,15 @@ def list_cmd(case_name, agent, as_json):
     Example:
       scitex-notification client-mail list case-1 --agent agent-1
     """
-    from .._client_mail import list_data, list_lines, scan_case
+    from .._client_mail import list_data, list_lines, log_list, scan_case
 
     with _session(agent, case_name) as (client, case, authserv):
         scan = scan_case(client, case, authserv)
+        log_list(_log_path(), case, scan)
         if as_json:
-            _echo([json.dumps(list_data(scan), ensure_ascii=False, indent=2)])
+            _echo([json.dumps(list_data(scan, case), ensure_ascii=False, indent=2)])
         else:
-            _echo(list_lines(scan))
+            _echo(list_lines(scan, case))
 
 
 def _fetch(client, case, authserv, number: str, action: str):
@@ -133,9 +130,9 @@ def _fetch(client, case, authserv, number: str, action: str):
 
     mail = pick(scan_case(client, case, authserv), number)
     if not (mail.auth.verified or case.show_unverified_body):
-        log_read(_log_path(), case, mail, action + "-refused")
+        log_read(_log_path(), case, mail, action, "refused")
         return mail, None
-    log_read(_log_path(), case, mail, action)
+    log_read(_log_path(), case, mail, action, "started")
     return mail, parse_message(fetch_message(client, mail))
 
 
@@ -150,14 +147,15 @@ def read_cmd(case_name, number, agent):
     Example:
       scitex-notification client-mail read case-1 01234567 --agent agent-1
     """
-    from .._client_mail import body_text, read_lines, received_files
+    from .._client_mail import body_text, log_read, read_lines, received_files
 
     with _session(agent, case_name) as (client, case, authserv):
         mail, message = _fetch(client, case, authserv, number, "read")
         if message is None:
-            _echo(read_lines(mail, None, []))
+            _echo(read_lines(mail, case, None, []))
             _fail("the text of a mail that is not confirmed is not shown", code=3)
-        _echo(read_lines(mail, body_text(message), received_files(message)))
+        _echo(read_lines(mail, case, body_text(message), received_files(message)))
+        log_read(_log_path(), case, mail, "read", "done")
 
 
 @client_mail_group.command("save-attachments")
@@ -176,7 +174,14 @@ def save_attachments_cmd(case_name, number, agent, dry_run, yes):
     Example:
       scitex-notification client-mail save-attachments case-1 01234567 --agent agent-1
     """
-    from .._client_mail import ReadRefused, received_files, save_files
+    from .._client_mail import (
+        ReadRefused,
+        file_line,
+        frame,
+        log_read,
+        received_files,
+        save_files,
+    )
 
     with _session(agent, case_name) as (client, case, authserv):
         if case.save_to is None:
@@ -186,16 +191,18 @@ def save_attachments_cmd(case_name, number, agent, dry_run, yes):
             _fail("attachments of a mail that is not confirmed are not saved", code=3)
         files = received_files(message)
         if dry_run:
-            _echo([f"would save: {_named(item)}" for item in files])
+            _echo(["would save:", *frame([f"  {file_line(item)}" for item in files])])
+            log_read(_log_path(), case, mail, "save-attachments", "dry-run")
             return
         folder, saved, left = save_files(
             files, case.save_to, f"{case.case}-{mail.number}"
         )
-        _echo([f"saved, not opened (data from outside): {folder}"])
-        _echo([f"  {_named(item)}" for item in saved])
+        log_read(_log_path(), case, mail, "save-attachments", "done")
+        rows = [f"  {file_line(item)}" for item in saved]
+        rows += [f"  NOT saved (size or count limit): {file_line(i)}" for i in left]
+        _echo([f"saved, not opened, below: {folder}", *frame(rows)])
         if left:
-            names = ", ".join(_named(item) for item in left)
-            _fail(f"over the size or count limit, not saved: {names}", code=1)
+            _fail(f"{len(left)} file(s) over the size or count limit", code=1)
 
 
 COMMANDS = [client_mail_group]

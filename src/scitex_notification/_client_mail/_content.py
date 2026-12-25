@@ -18,20 +18,70 @@ from .._attachments import (
     sanitize_filename,
 )
 from .._inbound._reply_body import _Text
+from ._charset import decode_strictly
 from ._headers import clean, decode_words
 from ._redact import hide_passwords
 from ._scan import ReadRefused
 
 MAX_SAVED_FILES = 50
+#: Characters of a mail's text that are shown; the filter sees more, HTML more still.
+MAX_SHOWN = 50_000
+_MAX_FILTERED = 4 * MAX_SHOWN
+_MAX_HTML = 2_000_000
+CUT = f"[the text is cut here: only the first {MAX_SHOWN} characters are shown]"
+DAMAGED = "[the HTML of this mail is damaged; a part of its text may be missing]"
+UNREADABLE = (
+    "[text not shown: its character set or encoding is unknown or not kept to, "
+    "so a password in it could not be recognised]"
+)
+_ENCODINGS = ("", "7bit", "8bit", "binary", "quoted-printable", "base64")
 
 
 class _Html(_Text):
-    """As the inbox reader's, with table cells kept apart (label | value)."""
+    """As the inbox reader's, with cells kept apart and a table as one paragraph.
+
+    So a head cell "Password" hides the whole table, wherever its value stands.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.tables, self.start = 0, 0
 
     def handle_starttag(self, tag, attrs):
         super().handle_starttag(tag, attrs)
         if tag in ("td", "th"):
             self.parts.append(" ")
+        elif tag == "table":
+            if not self.tables:
+                self.start = len(self.parts)
+            self.tables += 1
+
+    def handle_endtag(self, tag):
+        super().handle_endtag(tag)
+        if tag == "table" and self.tables:
+            self.tables -= 1
+            if not self.tables:
+                self._join_table()
+
+    def _join_table(self):
+        text = "".join(self.parts[self.start :])
+        rows = [line for line in re.split(r"[\r\n]+", text) if line.strip()]
+        self.parts[self.start :] = ["\n\n", "\n".join(rows), "\n\n"]
+
+    def text(self) -> str:
+        if self.tables:
+            self._join_table()
+        return "".join(self.parts)
+
+
+def _html_text(source: str) -> tuple[str, bool]:
+    """(text, whether a part of it may be missing)."""
+    parser = _Html()
+    parser.feed(source)
+    rest = parser.rawdata
+    parser.close()
+    open_comment = source.rfind("<!--") > source.rfind("-->")
+    return parser.text(), bool(parser.skip or rest.strip() or open_comment)
 
 
 @dataclass(frozen=True)
@@ -58,24 +108,51 @@ def _body_part(message):
         return None
 
 
-def _part_text(part) -> str:
+def _part_text(part) -> str | None:
+    """The part's text, or None when it cannot be decoded for certain."""
+    if str(part.get("content-transfer-encoding", "")).strip().lower() not in _ENCODINGS:
+        return None
     try:
-        return part.get_content()
-    except (LookupError, ValueError, AttributeError):
-        return (part.get_payload(decode=True) or b"").decode("utf-8", "replace")
+        data = part.get_payload(decode=True) or b""
+        return decode_strictly(data, part.get_content_charset())
+    except (LookupError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def _other_versions(message, body) -> list[str]:
+    """Kinds of the versions of the same text that are not the one shown."""
+    return [
+        clean(part.get_content_type(), single_line=True)[:80]
+        for part, alternative in _leaves(message)
+        if alternative and part is not body
+    ]
 
 
 def body_text(message) -> str:
-    """The whole text, quotes included, cleaned, lines with a password hidden."""
+    """The text, quotes included, cleaned; what may be a password is hidden.
+
+    Whatever is left out is said in a line of its own.
+    """
     part = _body_part(message)
     if part is None:
         return ""
-    text = _part_text(part)
+    notes = [
+        f"[not shown: this mail has another version of its text, {kind}]"
+        for kind in _other_versions(message, part)
+    ]
+    text, damaged, cut = _part_text(part), False, False
+    if text is None:
+        return "\n".join([UNREADABLE, *notes])
     if part.get_content_subtype() == "html":
-        parser = _Html()
-        parser.feed(text)
-        text = "".join(parser.parts)
-    return hide_passwords(clean(text)).strip("\n")
+        cut = len(text) > _MAX_HTML
+        text, damaged = _html_text(text[:_MAX_HTML])
+    cut = cut or len(text) > _MAX_FILTERED
+    text = hide_passwords(clean(text[:_MAX_FILTERED])).strip("\n")
+    if damaged:
+        notes.append(DAMAGED)
+    if cut or len(text) > MAX_SHOWN:
+        notes.append(CUT)
+    return "\n".join([text[:MAX_SHOWN], *notes])
 
 
 def _leaves(part, alternative: bool = False):
@@ -98,7 +175,7 @@ def _file_name(part) -> str:
 def _data(part) -> bytes:
     if part.is_multipart():  # message/rfc822: the forwarded mail as it is
         inner = part.get_payload()
-        return inner[0].as_bytes() if inner else b""
+        return b"".join(block.as_bytes() for block in inner)
     return part.get_payload(decode=True) or b""
 
 
@@ -108,7 +185,9 @@ def received_files(message) -> list[ReceivedFile]:
     for part, alternative in _leaves(message):
         kind = clean(part.get_content_type(), single_line=True)
         name = _file_name(part)
-        if part is body or (alternative and kind.startswith("text/") and not name):
+        if part is body or (
+            alternative and kind in ("text/plain", "text/html") and not name
+        ):
             continue
         extension = os.path.splitext(re.split(r"[\\/]", name)[-1])[1].lower()
         if not name:

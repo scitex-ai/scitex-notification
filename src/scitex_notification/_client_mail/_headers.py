@@ -11,19 +11,41 @@ import email.utils
 import re
 import unicodedata
 
+from ._charset import decode_strictly
+
 ADDRESS = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@[A-Za-z0-9.-]{1,255}")
+#: Characters that show nothing but are not of category C.
+_INVISIBLE = re.compile(
+    "[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164\uffa0"
+    "\ufe00-\ufe0f\U000e0100-\U000e01ef]"
+)
+_HEAD_END = re.compile(rb"\r?\n\r?\n")
+_NAME_SPACE = re.compile(rb"(?m)^([!-9;-~]+)[ \t]+:")
+_BARE_CR = re.compile(rb"\r(?!\n)")
+_LETTER = "[0-9a-z\u00df-\u024f]"
 _FOLD = re.compile(r"\r?\n(?=[ \t])")
 _MESSAGE_ID = re.compile(r"<[^<>\s]{1,998}>")
 Fields = tuple[tuple[str, str], ...]
 
 
 def read_fields(raw: bytes, wanted=None) -> Fields:
-    """(lower-case name, unfolded value) of every header field, in order."""
-    message = email.message_from_bytes(raw, policy=email.policy.compat32)
+    """(lower-case name, unfolded value) of every header field, in order.
+
+    ``Name :`` with a space counts as ``Name:``. A header with a CR that ends no
+    line can be read in two ways, so its Authentication-Results are left out:
+    nothing in such a mail is confirmed.
+    """
+    end = _HEAD_END.search(raw)
+    head = raw[: end.end()] if end else raw
+    split_twice = _BARE_CR.search(head) is not None
+    head = _NAME_SPACE.sub(rb"\1:", head)
+    message = email.message_from_bytes(head, policy=email.policy.compat32)
     found = []
     for name, value in message.raw_items():
         name = name.lower()
         if wanted is not None and name not in wanted:
+            continue
+        if split_twice and name == "authentication-results":
             continue
         data = str(value).encode("utf-8", "surrogateescape")
         text = _FOLD.sub("", data.decode("utf-8", "replace"))
@@ -36,7 +58,11 @@ def values(fields: Fields, name: str) -> list[str]:
 
 
 def decode_words(text: str) -> str:
-    """RFC 2047 encoded words -> text; a broken one never raises."""
+    """RFC 2047 encoded words -> text; a broken one never raises.
+
+    A chunk that cannot be decoded for certain starts with U+FFFD, by which
+    :func:`._redact.hide_passwords` knows it.
+    """
     try:
         chunks = email.header.decode_header(text)
     except (email.errors.HeaderParseError, ValueError):
@@ -44,28 +70,58 @@ def decode_words(text: str) -> str:
     parts = []
     for chunk, charset in chunks:
         if isinstance(chunk, bytes):
-            try:
-                chunk = chunk.decode(charset or "utf-8", "replace")
-            except (LookupError, ValueError):
-                chunk = chunk.decode("utf-8", "replace")
+            sure = decode_strictly(chunk, charset)
+            if sure is None:
+                try:
+                    sure = "\ufffd" + chunk.decode(charset or "utf-8", "replace")
+                except (LookupError, ValueError):
+                    sure = "\ufffd" + chunk.decode("utf-8", "replace")
+            chunk = sure
         parts.append(chunk)
     return "".join(parts)
 
 
-def normalise_words(text: str) -> str:
-    """For comparing subjects: NFKC, case folded, no spaces or invisible characters."""
-    text = unicodedata.normalize("NFKC", text).casefold()
-    text = unicodedata.normalize("NFKC", text)
+def fold_text(text: str) -> str:
+    """NFKC without invisible characters; case and spaces stay."""
+    text = _INVISIBLE.sub("", unicodedata.normalize("NFKC", _INVISIBLE.sub("", text)))
+    if text.isascii() and text.isprintable():
+        return text
     return "".join(
-        c
-        for c in text
-        if not c.isspace() and unicodedata.category(c) not in ("Cc", "Cf")
+        c for c in text if c.isspace() or unicodedata.category(c) not in ("Cc", "Cf")
     )
+
+
+def squeeze(text: str) -> str:
+    """For comparing: as :func:`fold_text`, case folded and without any space."""
+    return "".join(unicodedata.normalize("NFKC", fold_text(text).casefold()).split())
+
+
+normalise_words = squeeze
+
+
+def names_a_word(subject: str, words) -> bool:
+    """One of the (squeezed) ``words`` stands in ``subject``.
+
+    Spaces and case do not count. Where a word begins or ends with a letter or
+    a digit, no other may follow there: ``r-0001`` is not in ``R-00012``. A
+    Japanese word may stand inside a longer one.
+    """
+    text = unicodedata.normalize("NFKC", fold_text(subject).casefold())
+    for word in words:
+        pattern = r"\s*".join(map(re.escape, word))
+        if re.match(_LETTER, word[0]):
+            pattern = f"(?<!{_LETTER})" + pattern
+        if re.match(_LETTER, word[-1]):
+            pattern += f"(?!{_LETTER})"
+        if re.search(pattern, text):
+            return True
+    return False
 
 
 def clean(text: str, single_line: bool = False) -> str:
     """Printable text only: no control, bidi, zero-width or tag characters."""
     text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "    ")
+    text = _INVISIBLE.sub("", text)
     text = re.sub("[\u2028\u2029\x0b\x0c\x85]", "\n", text)
     text = "".join(c for c in text if c == "\n" or unicodedata.category(c)[0] != "C")
     return " ".join(text.split()) if single_line else text

@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from ._auth import is_own_domain
 from ._headers import ADDRESS, normalise_words
 
 MAX_SETTING_BYTES = 1024 * 1024
@@ -24,6 +25,13 @@ MIN_WORD_CHARS = 2
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 _LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 _DOMAIN = re.compile(rf"{_LABEL}(?:\.{_LABEL})+")
+#: Under these every company or every person has a domain or an address.
+_SHARED = re.compile(
+    r"(?:ac|ad|co|com|ed|edu|geo|go|gob|gouv|gov|gr|id|lg|mil|ne|net|or|org)\.[a-z]{2}"
+    r"|(?:gmail|googlemail|outlook|hotmail|live|icloud|me|aol|yahoo|proton|gmx)\.[a-z]{2,4}"
+    r"|(?:yahoo|hotmail|outlook|live)\.co\.[a-z]{2}|protonmail\.com"
+    r"|docomo\.ne\.jp|ezweb\.ne\.jp|au\.com|softbank\.ne\.jp|i\.softbank\.jp"
+)
 _KEYS = {
     "mailbox",
     "since",
@@ -169,6 +177,8 @@ def _words(raw: Any) -> tuple[str, ...]:
         raise SettingsRefused(
             f"each subject word needs quotes and {MIN_WORD_CHARS} characters or more"
         )
+    if any(sum(c.isalnum() for c in word) < MIN_WORD_CHARS for word in words):
+        raise SettingsRefused("a subject word without letters or digits is too wide")
     return words
 
 
@@ -193,6 +203,14 @@ def _case(agent: str, name: str, raw: Any) -> ClientCase:
     domains = _senders(raw.get("domains"), "domains", _DOMAIN)
     if not addresses and not domains:
         raise SettingsRefused("the case needs addresses or domains")
+    for number, domain in enumerate(domains, 1):
+        if _SHARED.fullmatch(domain):
+            raise SettingsRefused(f"domains[{number}] is too wide: many people use it")
+    own = mailbox.rsplit("@", 1)[1]
+    for sender in [*domains, *(address.rsplit("@", 1)[1] for address in addresses)]:
+        # The server vouches for mail from outside only.
+        if is_own_domain(sender, own) or is_own_domain(own, sender):
+            raise SettingsRefused("a sender of the mailbox's own domain is no client")
     unverified = raw.get("show_unverified_body", False)
     if not isinstance(unverified, bool):
         raise SettingsRefused("show_unverified_body must be true or false")

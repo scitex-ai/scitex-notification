@@ -248,4 +248,50 @@ def test_an_unguarded_client_is_refused():
         scan_case(client, None, "mail.example.org")
 
 
+@pytest.mark.parametrize(
+    "subject",
+    ["[R-00012] other matter", "AR-0001", "R-0001a", "R-0001\u200b2", "1Network test"],
+)
+def test_the_number_of_a_neighbouring_case_does_not_match(desk, subject):
+    # Arrange
+    desk.state.add("INBOX", make(subject=subject, sender=COUSIN))
+    # Act
+    output = desk.run("list", "case-1").output
+    # Assert
+    assert output == NOTHING
+
+
+@pytest.mark.parametrize(
+    "subject",
+    ["R-0001", "Re:R-0001/2", "案件R-0001について", "R-0001 2 files", "R - 0001"],
+)
+def test_the_number_of_the_case_matches_between_other_text(desk, subject):
+    # Arrange
+    desk.state.add("INBOX", make(subject=subject, sender=COUSIN))
+    # Act
+    numbers = desk.numbers()
+    # Assert
+    assert len(numbers) == 1
+
+
+def test_a_japanese_word_matches_inside_a_longer_one(desk):
+    # Arrange
+    desk.edit('"Network test"', '"通信試験"')
+    desk.state.add("INBOX", make(subject="新通信試験結果", sender=COUSIN))
+    # Act
+    numbers = desk.numbers()
+    # Assert
+    assert len(numbers) == 1
+
+
+def test_a_folder_line_nobody_can_read_is_said(desk):
+    # Arrange
+    desk.state.odd_folder_line = "() odd INBOX/Folder"
+    desk.state.add("INBOX", make())
+    # Act
+    output = desk.run("list", "case-1").output
+    # Assert
+    assert "1 folder(s) could not be opened" in output
+
+
 # EOF

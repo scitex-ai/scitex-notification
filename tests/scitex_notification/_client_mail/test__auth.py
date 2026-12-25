@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from scitex_notification._client_mail import read_auth
@@ -14,7 +16,7 @@ HOP = f"Received: from out.example.net by {SERVER} with ESMTPS id 1; date\r\n"
 
 def verdict(value: str, before: str = HOP):
     raw = f"{before}Authentication-Results: {value}\r\nFrom: {SENDER}\r\n\r\n"
-    return read_auth(read_fields(raw.encode()), SENDER, SERVER)
+    return read_auth(read_fields(raw.encode()), SENDER, SERVER, "example.org")
 
 
 @pytest.mark.parametrize(
@@ -23,7 +25,7 @@ def verdict(value: str, before: str = HOP):
         f"{SERVER}; dmarc=pass header.from=client.example.com",
         f"{SERVER}; dmarc=pass (p=NONE) header.from=client.example.com; spf=fail",
         f"{SERVER}; dkim=pass header.d=client.example.com",
-        f"{SERVER}; dkim=pass header.i=@mail.client.example.com header.s=s1",
+        f"{SERVER}; dkim=pass header.i=@x.example header.d=mail.client.example.com",
         f"{SERVER}; dkim=fail header.d=x.example; dkim=pass header.d=client.example.com",
     ],
 )
@@ -105,6 +107,93 @@ def test_the_summary_has_the_three_verdicts():
     result = verdict(value)
     # Assert
     assert result.summary == "spf=softfail dkim=pass dmarc=none"
+
+
+def judge(raw: str, sender=SENDER):
+    return read_auth(read_fields(raw.encode()), sender, SERVER, "example.org")
+
+
+PASS = "dmarc=pass header.from=client.example.com"
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        # no Received line of the own server above the result
+        f"Authentication-Results: {SERVER}; {PASS}\r\n",
+        # an inner hop forged below a genuine one whose client said our name
+        f"Received: from {SERVER} (a.example [203.0.113.9]) by {SERVER} with ESMTP; d\r\n"
+        f"{HOP}Authentication-Results: {SERVER}; {PASS}\r\n",
+        # the server's name in another spelling than its own
+        f'{HOP}Authentication-Results: "{SERVER}"; {PASS}\r\n',
+        f"{HOP}Authentication-Results: (x) {SERVER}; {PASS}\r\n",
+        # a field hidden behind a bare CR
+        f"{HOP}To: a\rAuthentication-Results: {SERVER}; {PASS}\r\n",
+        # DKIM that does not name the signing domain
+        f"{HOP}Authentication-Results: {SERVER}; dkim=pass header.i=@client.example.com\r\n",
+    ],
+)
+def test_a_result_that_is_not_plainly_the_own_servers_is_refused(raw):
+    # Arrange
+    # Act
+    result = judge(raw + "\r\n")
+    # Assert
+    assert not result.verified
+
+
+@pytest.mark.parametrize("sender", ["boss@example.org", "boss@sub.example.org"])
+def test_mail_that_claims_the_own_domain_is_never_confirmed(sender):
+    # Arrange
+    domain = sender.partition("@")[2]
+    raw = f"{HOP}Authentication-Results: {SERVER}; dmarc=pass header.from={domain}\r\n"
+    # Act
+    result = judge(raw + "\r\n", sender)
+    # Assert
+    assert not result.verified
+
+
+@pytest.mark.parametrize(
+    "inside",
+    [
+        f"from {SERVER} (localhost [127.0.0.1]) by {SERVER} with ESMTP",
+        f"from {SERVER} ({SERVER} [203.0.113.5]) by store.example.org with LMTP",
+        f"from {SERVER} (unknown [10.0.0.4]) by store.example.org with LMTP",
+    ],
+)
+def test_a_real_hand_over_inside_the_own_server_is_accepted(inside):
+    # Arrange
+    raw = f"Received: {inside}; d\r\n{HOP}Authentication-Results: {SERVER}; {PASS}\r\n"
+    # Act
+    result = judge(raw + "\r\n")
+    # Assert
+    assert result.verified
+
+
+def test_filter_and_delivery_hops_of_the_own_server_may_stand_above():
+    # Arrange
+    raw = (
+        f"Received: from {SERVER} by store.example with LMTP id a; date\r\n"
+        f"Received: from {SERVER} (localhost [127.0.0.1])\r\n"
+        f"\tby {SERVER} (Postfix) with ESMTP id b; date\r\n"
+        f"Received: from out.example.net (out.example.net [192.0.2.1])\r\n"
+        f"\tby {SERVER} (Postfix) with ESMTPS id c; date\r\n"
+        f"Authentication-Results: {SERVER}; {PASS}\r\n\r\n"
+    )
+    # Act
+    result = judge(raw)
+    # Assert
+    assert result.verified
+
+
+def test_a_very_long_received_line_is_done_in_time():
+    # Arrange
+    raw = f"Received: from {'a' * 30_000}{' ' * 60_000}x\r\n"
+    raw += f"Authentication-Results: {SERVER}; {PASS}\r\n\r\n"
+    start = time.monotonic()
+    # Act
+    judge(raw)
+    # Assert
+    assert time.monotonic() - start < 2
 
 
 # EOF

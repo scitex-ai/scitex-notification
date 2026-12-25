@@ -14,9 +14,10 @@ versions follow [Semantic Versioning](https://semver.org/).
   write says which senders, subject words and dates belong to a case; the caller names
   only the case and a mail's number. Read-only (EXAMINE, BODY.PEEK, IMAP guard).
 - The text is shown only when the mailbox's own server confirms the sender (DMARC, or
-  DKIM of the sender's domain); a case can allow the others. Lines with a password
-  are hidden, each read writes one log line, attachments are saved privately and never
-  opened. Skill leaf `26_client-mail.md`.
+  DKIM of the sender's domain); a case can allow the others. Paragraphs that may hold a
+  password are hidden, and so is a text that cannot be decoded for certain. Each read is
+  logged before and after, attachments are saved privately and never opened. Skill leaf
+  `26_client-mail.md`.
 
 ## [0.10.0] - 2026-12-25
 

@@ -42,6 +42,9 @@ class State:
     attributes: dict[str, str] = field(default_factory=dict)
     commands: list[str] = field(default_factory=list)
     broken: set[str] = field(default_factory=set)
+    refuse_login: bool = False
+    odd_folder_line: str = ""
+    lose_bodies: bool = False
 
     def add(self, folder: str, raw: bytes, **kwargs) -> Mail:
         box = self.folders.setdefault(folder, [])
@@ -92,7 +95,12 @@ class _Handler(socketserver.StreamRequestHandler):
             tag, verb, args = (line.split(" ", 2) + [""])[:3]
             verb = verb.upper()
             state.commands.append(f"{verb} {args}" if verb != "LOGIN" else verb)
+            if verb == "LOGIN" and state.refuse_login:
+                self.send(f"{tag} NO wrong: {args}")  # quotes what it was sent
+                continue
             if verb == "LIST":
+                if state.odd_folder_line:
+                    self.send(f"* LIST {state.odd_folder_line}")
                 for name in state.folders:
                     attributes = state.attributes.get(name, "\\HasNoChildren")
                     self.send(f'* LIST ({attributes}) "/" "{name}"')
@@ -131,6 +139,8 @@ class _Handler(socketserver.StreamRequestHandler):
             return
         uids, _, items = rest.partition(" ")
         chosen = [m for m in box if str(m.uid) in uids.split(",")]
+        if self.server.state.lose_bodies and items == "(UID BODY.PEEK[])":
+            return
         for mail in chosen:
             if sub.upper() == "STORE" and writable:
                 mail.flags.update(re.findall(r"\\\w+", items))

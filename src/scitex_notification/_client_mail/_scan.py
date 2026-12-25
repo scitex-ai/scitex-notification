@@ -24,7 +24,7 @@ from ._headers import (
     answered_ids,
     clean,
     message_id_of,
-    normalise_words,
+    names_a_word,
     read_fields,
     single_sender,
     subject_of,
@@ -105,12 +105,22 @@ def _number(match: re.Match | None) -> int:
     return int(match[1]) if match else 0
 
 
-def _folders(client) -> list[tuple[str, str]]:
-    """(raw name, label) of every folder that can be opened, Trash and Archive too."""
+def _folders(client, scan: Scan) -> list[tuple[str, str]]:
+    """(raw name, label) of every folder that can be opened, Trash and Archive too.
+
+    A line of the server that names a folder in a way nobody can read counts as
+    a folder that was not opened.
+    """
     status, lines = client.list()
     if status != "OK":
         raise ReadRefused("the server did not answer LIST")
     found = {}
+    for line in lines or []:
+        # What is left of a line after a literal is no line of its own.
+        if (isinstance(line, tuple) or (line or b"").strip()) and not list_entries(
+            [line]
+        ):
+            scan.unopened += 1
     for flags, raw in list_entries(lines):
         lower = {flag.lower() for flag in flags}
         if lower & {"\\noselect", "\\nonexistent"}:
@@ -153,7 +163,7 @@ def _candidates(client, case: ClientCase, authserv: str, scan: Scan):
     """Mails since the case's first day whose single sender is a listed one."""
     since = f"{case.since.day}-{_MONTHS[case.since.month - 1]}-{case.since.year}"
     seen = set()
-    for folder, label in _folders(client):
+    for folder, label in _folders(client, scan):
         uidvalidity = _open(client, folder)
         if uidvalidity is None:
             scan.unopened += 1
@@ -198,7 +208,7 @@ def _judge(case: ClientCase, authserv: str, raw: bytes, meta: bytes, size: int):
         return None
     if date.date() < case.since:
         return None
-    auth = read_auth(fields, sender, authserv)
+    auth = read_auth(fields, sender, authserv, case.mailbox)
     return {
         "number": _mail_number(fields, size, auth.verified),
         "date": date,
@@ -226,8 +236,7 @@ def scan_case(client, case: ClientCase, authserv: str) -> Scan:
     scan = Scan()
     waiting = []
     for mail in _candidates(client, case, authserv, scan):
-        subject = normalise_words(mail.subject)
-        if any(word in subject for word in case.words):
+        if names_a_word(mail.subject, case.words):
             scan.mails.append(mail)
         elif mail.sender in case.addresses and mail.auth.verified:
             waiting.append(mail)
