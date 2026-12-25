@@ -16,6 +16,7 @@ nouns:
   - drafts
   - notices
   - mail-tags
+  - mail-moves
   - inbox
 transitive_verbs:
   - call

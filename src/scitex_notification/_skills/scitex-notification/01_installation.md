@@ -20,7 +20,7 @@ pip install scitex-notification
 | `audio`      | scitex-audio (TTS spoken notifications)         |
 | `mcp`        | mcp (expose tools to AI agents)                 |
 | `playwright` | playwright (browser-popup backend)              |
-| `twilio`     | twilio (phone call + SMS backends)              |
+| `twilio`     | twilio SDK (calls and SMS work without it)      |
 | `all`        | every extra above                               |
 
 ```bash

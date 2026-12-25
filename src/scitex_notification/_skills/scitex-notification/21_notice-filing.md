@@ -56,8 +56,10 @@ scitex-notification notices show-config --agent kkj --subject '[SciTeX-kkj] DONE
 
 Identity and bounds come from the environment only, so a launcher pins them:
 `SCITEX_NOTIFICATION_FILING_{USER,PASSWORD,IMAP_HOST,IMAP_PORT,PARENT,SENDER,LOG}`
-(`IMAP_TLS=0` only for a loopback host). There is no option to name a
-destination.
+(`IMAP_TLS=0` only for a loopback host). `notices rescue` also needs
+`SCITEX_NOTIFICATION_FILING_JUNK` (the exact junk folder name, one per line) and
+`SCITEX_NOTIFICATION_FILING_AUTHSERV` (below); without them it exits 2. There is
+no option to name a destination.
 
 ```bash
 scitex-notification notices list-folders          # parent and its subfolders (LIST only)

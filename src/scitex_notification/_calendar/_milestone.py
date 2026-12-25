@@ -14,7 +14,6 @@ from ._rules import (
     CalendarError,
     build_milestone_event,
     find_duplicate_milestones,
-    milestone_color_id,
     parse_milestone_time,
     verify_milestone_event,
 )
@@ -89,7 +88,7 @@ def add_milestone(
     (an entry with this title at this second is already there; nothing
     written) or ``dry_run`` (every check done read-only; ``would_create``
     is True). Any failed check raises :class:`CalendarError`. ``color_id``
-    overrides the colour rule.
+    sets an event colour; without it the calendar's own colour shows.
     """
     when = parse_milestone_time(at)
     build_milestone_event(title, when, note)  # validate before any network
@@ -97,19 +96,14 @@ def add_milestone(
     entries = client.calendar_list()
     verify_account(entries, client.credentials.account)
     entry = resolve_calendar(entries, calendar)
-    chosen = (
-        color_id
-        if color_id is not None
-        else milestone_color_id(entry.get("backgroundColor"))
-    )
-    event = build_milestone_event(title, when, note, color_id=chosen)
+    event = build_milestone_event(title, when, note, color_id=color_id)
     result = {
         "account": client.credentials.account,
         "calendar": summarize_calendar(entry)["name"],
         "calendar_id": entry["id"],
         "title": event["summary"],
         "at": when.isoformat(),
-        "color_id": chosen,
+        "color_id": color_id,
     }
     window = _dt.timedelta(seconds=1)
     nearby = client.events_between(entry["id"], when - window, when + window)

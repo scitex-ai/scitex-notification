@@ -40,8 +40,8 @@
 | # | Problem | Solution |
 |---|---------|----------|
 | 1 | **Ad-hoc alerting zoo** — `smtplib.sendmail`, `requests.post(slack_webhook, …)`, `plyer.notify`, `twilio.rest.Client`, `print + beep` all demand different APIs, env vars, and error handling | **One call, nine backends** — `stxn.alert("done")` routes across audio TTS, desktop, emacs, matplotlib, playwright, email, webhook, Telegram, and Twilio with a unified signature |
-| 2 | **Silent failures waste hours** — a webhook 500s or SMTP is down and the agent never tells you, so you stare at the terminal "just in case" | **Automatic fallback chain** — default order audio → emacs → matplotlib → playwright → email; first live backend wins, and level-based routing escalates `critical` to phone/SMS |
-| 3 | **AI agents have no voice** — long-running jobs and overnight training finish unnoticed; you can't leave your desk or sleep through a run | **Escalation to phone/SMS** — `stxn.call()` / `stxn.sms()` via Twilio wake you for critical events; audio TTS covers the room, Telegram / webhook covers everyone else |
+| 2 | **Silent failures waste hours** — a webhook 500s or SMTP is down and the agent never tells you, so you stare at the terminal "just in case" | **Automatic fallback chain** — default order audio → emacs → matplotlib → playwright → email; it stops at the first backend that succeeds; the MCP tool `notify_by_level` uses the backends you configured per level |
+| 3 | **AI agents have no voice** — long-running jobs and overnight training finish unnoticed; you can't leave your desk or sleep through a run | **Escalation to phone/SMS** — call `stxn.call()` / `stxn.sms()` (Twilio) yourself for critical events; audio TTS covers the room, Telegram / webhook covers everyone else |
 
 ## Supported Backends
 
@@ -57,6 +57,7 @@
 | Playwright | `alert()` | Browser popup | Free | No | |
 | Email | `alert()` | SMTP | Free | Required | Gmail, SMTP relay |
 | Webhook | `alert()` | HTTP POST | Free | Required | Slack, Discord, custom endpoints |
+| Telegram | `alert()` | Telegram Bot API | Free | Required | |
 | Twilio | `call()` `sms()` | Phone call / SMS | Paid | Required | [Twilio](https://www.twilio.com/) setup needed |
 
 `alert()` tries backends in fallback order until one succeeds. `call()` and `sms()` target Twilio directly.
@@ -103,7 +104,7 @@ This enables a 24/7 development workflow: the agent works autonomously, speaks p
 import scitex_notification as stxn
 
 stxn.alert("Training complete!")                    # fallback chain
-stxn.alert("Critical error", level="critical")      # may escalate to phone/SMS
+stxn.alert("Critical error", level="critical")      # same channels; level never phones
 stxn.call("Server is down — wake up!")              # Twilio phone
 stxn.sms("Build finished")                          # Twilio SMS
 ```
@@ -114,7 +115,7 @@ stxn.sms("Build finished")                          # Twilio SMS
 import scitex_notification as stxn
 
 stxn.alert("training complete")               # default fallback chain
-stxn.alert("OOM!", level="critical")          # escalates to phone/SMS
+stxn.alert("OOM!", level="critical")          # same chain, marked critical
 stxn.call("server is down — wake up!")        # Twilio voice
 ```
 
@@ -137,7 +138,7 @@ Requires Python >= 3.10.
 
 ```bash
 uv pip install "scitex-notification[audio]"    # audio alerts via scitex-audio
-uv pip install "scitex-notification[twilio]"   # SMS via Twilio
+uv pip install "scitex-notification[twilio]"   # Twilio SDK (calls and SMS work without it)
 uv pip install "scitex-notification[mcp]"      # MCP server for AI agents
 uv pip install "scitex-notification[all]"      # everything
 ```
@@ -150,17 +151,17 @@ uv pip install "scitex-notification[all]"      # everything
 flowchart LR
     A["stxn.alert(msg)"] --> B{"fallback chain"}
     B --> C["audio TTS"]
-    C --> D["desktop"]
-    D --> E["emacs"]
+    C --> E["emacs"]
     E --> F["matplotlib"]
     F --> G["playwright"]
-    G --> H["email / webhook"]
-    B -- "level=critical" --> I["Twilio call/SMS"]
-    J["AI agent"] --> K["MCP server"]
-    K --> A
+    G --> H["email"]
+    A -- "backend=..." --> D["desktop / webhook / Telegram / Twilio call"]
+    S["stxn.call() / stxn.sms()"] --> I["Twilio call / SMS"]
+    J["AI agent"] --> K["MCP notify"]
+    K -- "given or default backend, no fallback" --> L["any backend"]
 ```
 
-<sub><b>Figure 4.</b> Alert routing: the fallback chain tries each live backend in order; critical levels escalate to Twilio phone/SMS, and AI agents enter through the MCP server.</sub>
+<sub><b>Figure 4.</b> Alert routing: the fallback chain tries each available backend in order. The other backends, phone and SMS are used only when asked for. The MCP tool <code>notify</code> has no fallback.</sub>
 
 ## 4 Interfaces
 
@@ -174,10 +175,10 @@ import scitex_notification as notification
 
 notification.alert("Job done")                           # default backend (with fallback)
 notification.alert("Error", backend="email")             # specific backend
-notification.alert("Critical", backend=["sms", "email"]) # multiple backends
+notification.alert("Critical", backend=["email", "audio"]) # in order, until one succeeds
 notification.call("Urgent!")                             # phone call via Twilio
 notification.sms("Build done!")                          # SMS via Twilio
-notification.available_backends()                        # list installed backends
+notification.available_backends()                        # list usable backends
 ```
 
 > **[Full API reference](https://scitex-notification.readthedocs.io/en/latest/api/scitex_notification.html)**
@@ -195,7 +196,7 @@ scitex-notification send "Job done"              # Send via default backend
 scitex-notification send "Done" --backend email  # Send via specific backend
 scitex-notification send-agent-update --title "update" --done "tests green" \
     --event-id agent:update:1                    # Operator notice (dry-run by config)
-scitex-notification email check-inbox --agent paper-scitex-clew  # Read-only replies
+scitex-notification email check-inbox --agent review-agent  # Read-only replies
 scitex-notification show-config                  # Show configuration
 scitex-notification list-backends                # List available backends
 scitex-notification mcp list-tools              # List MCP tools
@@ -218,10 +219,10 @@ AI agents can send notifications and check system status autonomously.
 
 | Tool | Description |
 |------|-------------|
-| `notify_handler` | Send an alert via specified or fallback backends |
-| `notify_by_level_handler` | Send alert using level-based backend config |
-| `list_backends_handler` | List all backends with availability status |
-| `get_config_handler` | Show current notification configuration |
+| `notify` | Send on the given backend(s) or the default one; no fallback |
+| `notify_by_level` | Send on the backends configured for the level |
+| `list_notification_backends` | List all backends with availability status |
+| `get_notification_config` | Show current notification configuration |
 
 ```bash
 scitex-notification mcp start
@@ -254,6 +255,7 @@ Add `.mcp.json` to your project root. Use `SCITEX_NOTIFICATION_ENV_SRC` to load 
         "SCITEX_NOTIFICATION_DEFAULT_BACKEND": "audio",
         "SCITEX_NOTIFICATION_TWILIO_SID": "ACxxxxxxx",
         "SCITEX_NOTIFICATION_TWILIO_TOKEN": "...",
+        "SCITEX_NOTIFICATION_TWILIO_FROM": "+XX-XXX-XXX-XXXX",
         "SCITEX_NOTIFICATION_TWILIO_TO": "+XX-XXX-XXX-XXXX",
         "SCITEX_AUDIO_RELAY_PORT": "${SCITEX_AUDIO_RELAY_PORT}"
       }
@@ -325,6 +327,7 @@ fi
 export SCITEX_NOTIFICATION_DEFAULT_BACKEND=audio
 export SCITEX_NOTIFICATION_TWILIO_SID=ACxxxxxxx
 export SCITEX_NOTIFICATION_TWILIO_TOKEN=...
+export SCITEX_NOTIFICATION_TWILIO_FROM=+XX-XXX-XXX-XXXX
 export SCITEX_NOTIFICATION_TWILIO_TO=+XX-XXX-XXX-XXXX
 ```
 

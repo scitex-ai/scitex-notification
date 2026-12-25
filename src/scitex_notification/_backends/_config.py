@@ -4,13 +4,16 @@
 
 """Configuration for notification backends (standalone).
 
-Priority resolution:
-    direct → config (YAML) → env → default
+Priority resolution (highest first):
+    env → YAML → default
 
 Configuration sources:
-1. YAML file: path from SCITEX_NOTIFICATION_CONFIG env var
-2. ``~/.scitex/notification/config.yaml`` (canonical scitex fallback, SCITEX_DIR-aware)
-3. Environment variables: SCITEX_NOTIFICATION_*
+1. Environment variables: SCITEX_NOTIFICATION_*
+2. One YAML file: SCITEX_NOTIFICATION_CONFIG, else
+   ``~/.scitex/notification/config.yaml`` (SCITEX_DIR-aware)
+
+``alert()`` reads only SCITEX_NOTIFICATION_DEFAULT_BACKEND and the popup
+timeouts from here; its fallback order is ``DEFAULT_FALLBACK_ORDER``.
 
 Env file sourcing:
     If SCITEX_NOTIFICATION_ENV_SRC is set, that file is sourced before
@@ -238,7 +241,7 @@ class UIConfig:
                 if "timeouts" in yaml_config:
                     self._config["timeouts"].update(yaml_config["timeouts"])
 
-        # 3. Override with environment variables (lowest priority after config)
+        # 3. Override with environment variables (they win over the YAML file)
         self._load_env_overrides()
 
     def _load_env_overrides(self):

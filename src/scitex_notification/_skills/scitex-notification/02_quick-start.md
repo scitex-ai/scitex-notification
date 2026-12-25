@@ -16,8 +16,8 @@ stxn.alert("Training complete!")
 ```
 
 Default fallback order: `audio → emacs → matplotlib → playwright → email`.
-The first available backend wins; no exception if all fail (errors are
-logged).
+It stops at the first backend that succeeds. If all fail it returns `False`
+and logs the reasons as a warning; it raises nothing, so check the result.
 
 ## Specific backend, no fallback
 
@@ -25,11 +25,17 @@ logged).
 stxn.alert("Pipeline error", backend="email", level="error")
 ```
 
-## Multiple backends simultaneously
+Raises `ValueError` if email is not configured, `RuntimeError` if the send fails.
+
+## Several channels
 
 ```python
-stxn.alert("Critical!", backend=["audio", "email"])
+for backend in ("audio", "email"):
+    stxn.alert("Critical!", backend=backend)
 ```
+
+One call with `backend=["audio", "email"]` is a fallback order: when audio
+plays, no email is sent.
 
 ## Phone call / SMS via Twilio
 
@@ -38,8 +44,7 @@ stxn.call("Wake up! Server is down!")
 stxn.sms("Build finished successfully")
 ```
 
-Requires `SCITEX_NOTIFICATION_TWILIO_*` env vars and the
-`scitex-notification[twilio]` extra.
+Requires the `SCITEX_NOTIFICATION_TWILIO_*` env vars; no extra package.
 
 ## CLI
 

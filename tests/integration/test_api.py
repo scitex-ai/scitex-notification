@@ -13,6 +13,7 @@ Covers:
 
 from __future__ import annotations
 
+import os
 from datetime import datetime
 
 import pytest
@@ -292,8 +293,19 @@ def test_call_raises_when_twilio_unavailable(twilio_unavailable):
     assert raised is not None
 
 
-def test_sms_returns_a_bool_value():
-    """sms() always returns a bool."""
+@pytest.fixture
+def twilio_credentials_absent():
+    """Unset every Twilio variable, so no test here can send a real SMS."""
+    names = [n for n in os.environ if n.startswith("SCITEX_NOTIFICATION_TWILIO_")]
+    saved = {name: os.environ.pop(name) for name in names}
+    try:
+        yield
+    finally:
+        os.environ.update(saved)
+
+
+def test_sms_without_credentials_returns_false(twilio_credentials_absent):
+    """sms() returns a plain False and contacts nothing."""
     # Arrange
     import scitex_notification
 
@@ -301,7 +313,7 @@ def test_sms_returns_a_bool_value():
     result = scitex_notification.sms("test")
 
     # Assert
-    assert isinstance(result, bool)
+    assert result is False
 
 
 # EOF

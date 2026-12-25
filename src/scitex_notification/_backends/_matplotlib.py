@@ -10,6 +10,7 @@ import asyncio
 from datetime import datetime
 from typing import Optional
 
+from ._config import get_config
 from ._types import BaseNotifyBackend, NotifyLevel, NotifyResult
 
 
@@ -18,8 +19,11 @@ class MatplotlibBackend(BaseNotifyBackend):
 
     name = "matplotlib"
 
-    def __init__(self, timeout: float = 5.0):
-        self.timeout = timeout
+    def __init__(self, timeout: Optional[float] = None):
+        """``timeout`` (seconds); default: ``timeouts.matplotlib`` of the config."""
+        self.timeout = (
+            get_config().get_timeout(self.name) if timeout is None else timeout
+        )
 
     def is_available(self) -> bool:
         try:

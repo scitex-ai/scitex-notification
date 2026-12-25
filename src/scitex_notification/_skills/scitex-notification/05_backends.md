@@ -21,11 +21,11 @@ All backends live in `scitex_notification._backends`. Backend names used in `ale
 | `email` | `EmailBackend` | SMTP (smtplib) | Yes | Gmail or custom SMTP |
 | `webhook` | `WebhookBackend` | HTTP POST | Yes | Slack, Discord, custom URL |
 | `telegram` | `TelegramBackend` | Telegram Bot API | Yes | No SDK dependency (urllib only) |
-| `twilio` | `TwilioBackend` | Twilio REST API | Yes | Phone calls and SMS; no SDK dependency |
+| `twilio` | `TwilioBackend` | Twilio REST API | Yes | Phone calls only (SMS: `sms()`); no SDK dependency |
 
 Fallback chain (auto-selected when `backend=None`): `audio -> emacs -> matplotlib -> playwright -> email`
 
-Telegram and twilio are **explicit-only** — not included in the fallback chain.
+Desktop, webhook, telegram and twilio are **explicit-only** — not in the fallback chain.
 
 ## audio
 
@@ -44,15 +44,16 @@ b = AudioBackend(backend="gtts", speed=1.5, rate=180)
 
 ## desktop
 
-Uses `notify-send` on Linux, PowerShell `New-BurntToastNotification` on WSL.
+Uses `notify-send` on Linux, a native Windows toast through `powershell.exe` on WSL.
 
-No packages required. `is_available()` checks for `notify-send` or WSL environment.
+No packages required. `is_available()` checks for `notify-send`, or WSL with `powershell.exe`.
 
 ## emacs
 
-Uses `emacsclient --eval '(message ...)'`. No Python packages required.
+Shows a popup buffer through `emacsclient --eval`. No Python packages required.
 
-`is_available()`: checks if `emacsclient` binary is on PATH and Emacs server is running.
+`is_available()`: checks only that `emacsclient` is on PATH; without a running
+Emacs server the send then fails.
 
 ## matplotlib
 
@@ -60,9 +61,9 @@ Uses `emacsclient --eval '(message ...)'`. No Python packages required.
 from scitex_notification._backends._matplotlib import MatplotlibBackend
 ```
 
-Requires `matplotlib`. Shows a blocking window that auto-closes after `timeout` seconds.
-
-`SCITEX_NOTIFICATION_TIMEOUT_MATPLOTLIB` (default: `5.0`)
+Requires `matplotlib`. Shows a blocking window that auto-closes after `timeout` seconds:
+`alert(..., timeout=10)`, else `SCITEX_NOTIFICATION_TIMEOUT_MATPLOTLIB`, else
+`timeouts.matplotlib` in the YAML file (default: `5.0`).
 
 ## playwright
 
@@ -72,7 +73,7 @@ from scitex_notification._backends._playwright import PlaywrightBackend
 
 Requires `playwright` (`pip install playwright && playwright install chromium`). Shows a browser popup.
 
-`SCITEX_NOTIFICATION_TIMEOUT_PLAYWRIGHT` (default: `5.0`)
+Seconds: as above, with `SCITEX_NOTIFICATION_TIMEOUT_PLAYWRIGHT` and `timeouts.playwright`.
 
 ## email
 
@@ -82,7 +83,7 @@ Environment variables (checked in order, first non-empty wins):
 
 | Variable | Purpose |
 |----------|---------|
-| `SCITEX_NOTIFICATION_EMAIL_FROM` | Sender address |
+| `SCITEX_NOTIFICATION_EMAIL_FROM` | Sender address, also the SMTP login |
 | `SCITEX_NOTIFICATION_EMAIL_TO` | Recipient address |
 | `SCITEX_NOTIFICATION_EMAIL_PASSWORD` | SMTP password |
 | `SCITEX_NOTIFICATION_EMAIL_SMTP_HOST` | SMTP host (default: `smtp.gmail.com`) |
@@ -90,7 +91,7 @@ Environment variables (checked in order, first non-empty wins):
 
 Additional fallbacks for cross-package sharing: `SCITEX_SCHOLAR_EMAIL_*`, `SCITEX_EMAIL_*`.
 
-`is_available()`: returns `True` only if both FROM address and PASSWORD are set.
+`is_available()`: `True` if FROM and PASSWORD are set. A send also needs TO.
 
 ```python
 from scitex_notification._backends._email import EmailBackend

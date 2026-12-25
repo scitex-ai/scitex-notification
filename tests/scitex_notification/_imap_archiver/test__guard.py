@@ -2,9 +2,19 @@
 
 from __future__ import annotations
 
+import shutil
+import socket
+import ssl
+import subprocess
+import threading
+
 import pytest
 
-from scitex_notification._imap_archiver import GuardedIMAP4, check_imap_command
+from scitex_notification._imap_archiver import (
+    GuardedIMAP4,
+    GuardedIMAP4_SSL,
+    check_imap_command,
+)
 
 TRASH = "Trash"
 
@@ -261,3 +271,51 @@ def test_approve_archive_after_approve_move_restores_the_archive_set(imap_server
 
 
 # EOF
+
+
+@pytest.fixture
+def self_signed_imap(tmp_path):
+    """Local server with a self-signed certificate; yields (port, received, thread)."""
+    if shutil.which("openssl") is None:
+        pytest.skip("openssl is needed to make the local server's TLS certificate")
+    cert, key = tmp_path / "cert.pem", tmp_path / "key.pem"
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+         "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1",
+         "-keyout", str(key), "-out", str(cert)],
+        check=True, capture_output=True,
+    )
+    context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+    context.load_cert_chain(cert, key)
+    listener = socket.create_server(("127.0.0.1", 0))
+    listener.settimeout(15)
+    received = []
+
+    def run():
+        try:
+            conn, _ = listener.accept()
+            conn.settimeout(10)
+            conn = context.wrap_socket(conn, server_side=True)
+            conn.sendall(b"* OK local\r\n")
+            received.append(conn.recv(1024))
+        except (OSError, IndexError):
+            pass  # the client refused the certificate
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    yield listener.getsockname()[1], received, thread
+    listener.close()
+
+
+def test_imap_ssl_refuses_a_self_signed_server_before_any_command(self_signed_imap):
+    # Arrange
+    port, received, thread = self_signed_imap
+    # Act
+    try:
+        GuardedIMAP4_SSL("127.0.0.1", port, timeout=10)
+        refused = False
+    except ssl.SSLCertVerificationError:
+        refused = True
+    thread.join(timeout=10)
+    # Assert
+    assert (refused, b"".join(received)) == (True, b"")

@@ -17,7 +17,7 @@ enforces the rules, so a caller cannot get them wrong:
 | Free | `transparency = "transparent"` |
 | Private | `visibility = "private"` |
 | Reminders off | `reminders = {useDefault: false, overrides: []}` |
-| Colour | calendar default when it is SciTeX navy `#1E293B`, else event colour id `9` |
+| Colour | the calendar's own colour; no event colour is set |
 | Right account | the token's primary calendar must equal `SCITEX_NOTIFICATION_GCAL_ACCOUNT` |
 | Right calendar | exact name, exactly one match, writer/owner access |
 | No duplicates | same title at the same second in that calendar -> `status: "exists"`, nothing written |

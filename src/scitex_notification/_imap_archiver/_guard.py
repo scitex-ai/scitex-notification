@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import imaplib
 import re
+import ssl
 from typing import Iterable
 
 _READ_ONLY_VERBS = frozenset(
@@ -153,6 +154,7 @@ def check_imap_command(
     select_only: str | None = None,
     selected: str | None = None,
     keywords: Iterable[str] = (),
+    create: str | None = None,
 ) -> None:
     """Raise PermissionError unless the command is allowed.
 
@@ -182,6 +184,9 @@ def check_imap_command(
     allows SELECT of that folder and, there, UID STORE that adds or removes
     one of these keywords on ``approved_uids``. No system flag can be
     touched and nothing can be moved, copied or expunged.
+
+    With ``create`` (one approved new folder) it allows CREATE and SUBSCRIBE
+    of exactly that name; DELETE and RENAME stay refused.
     """
     # Newer imaplib passes arguments as already-quoted bytes; judge them as text.
     args = tuple(
@@ -203,6 +208,10 @@ def check_imap_command(
         return
     if name == "APPEND":
         _check_append(args, append_to, append_flags)
+        return
+    if name in ("CREATE", "SUBSCRIBE") and create is not None:
+        if len(args) != 1 or unquote(args[0]) != create:
+            raise PermissionError(f"refusing {name} of anything but the approved folder")
         return
     if name not in _READ_ONLY_VERBS:
         raise PermissionError(f"refusing IMAP {name}")
@@ -246,6 +255,17 @@ class _GuardMixin:
     _select_only: str | None = None
     _selected: str | None = None
     _keywords: frozenset[str] = frozenset()
+    _create: str | None = None
+
+    def approve_create(self, folder: str) -> None:
+        """Allow CREATE and SUBSCRIBE of ``folder`` until :meth:`revoke_create`."""
+        name = unquote(folder)
+        if not name or name.upper() == "INBOX" or _CONTROL.search(name):
+            raise PermissionError("not a folder name that may be created")
+        self._create = name
+
+    def revoke_create(self) -> None:
+        self._create = None
 
     def approve_keywords(
         self, uids: Iterable[int], folder: str, keywords: Iterable[str]
@@ -281,12 +301,17 @@ class _GuardMixin:
         self._select_only = None
         self._keywords = frozenset()
 
-    def approve_move(self, uids: Iterable[int], destination: str) -> None:
-        """Allow SELECT and ``UID MOVE`` of ``uids`` into ``destination`` only."""
+    def approve_move(
+        self, uids: Iterable[int], destination: str, source: str | None = None
+    ) -> None:
+        """Allow SELECT and ``UID MOVE`` of ``uids`` into ``destination`` only.
+
+        With ``source`` only that folder can be SELECTed and moved from.
+        """
         self._approved_uids = frozenset(int(u) for u in uids)
         self._destination = destination
         self._move_only = True
-        self._select_only = None
+        self._select_only = source
         self._keywords = frozenset()
 
     def revoke_archive(self) -> None:
@@ -322,6 +347,7 @@ class _GuardMixin:
                 select_only=self._select_only,
                 selected=selected,
                 keywords=self._keywords,
+                create=self._create,
             )
         except PermissionError:
             # imaplib.append() stores the message in self.literal before it
@@ -335,11 +361,19 @@ class _GuardMixin:
 
 
 class GuardedIMAP4_SSL(_GuardMixin, imaplib.IMAP4_SSL):
-    """IMAP4_SSL that refuses mailbox-changing commands unless approved."""
+    """IMAP4_SSL that refuses mailbox-changing commands unless approved.
+
+    The server certificate and host name are verified unless the caller gives
+    an ``ssl_context``; imaplib alone would verify nothing.
+    """
+
+    def __init__(self, *args, ssl_context=None, **kwargs):
+        context = ssl_context or ssl.create_default_context()
+        super().__init__(*args, ssl_context=context, **kwargs)
 
 
 class GuardedIMAP4(_GuardMixin, imaplib.IMAP4):
-    """Plain IMAP4 variant (loopback tests, STARTTLS callers)."""
+    """Plain, unencrypted IMAP4 for loopback tests; the guard refuses STARTTLS."""
 
 
 def is_guarded(client) -> bool:

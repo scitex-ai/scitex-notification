@@ -9,8 +9,7 @@ verified. It is recorded as one event with
 - start == end (zero duration) at the actual time, shown in Asia/Tokyo,
 - ``transparency = "transparent"`` (Free) and ``visibility = "private"``,
 - reminders off (``useDefault = false``, no overrides),
-- the calendar's own colour when that is the SciTeX navy ``#1E293B``,
-  otherwise Google's closest event blue, colour id ``9``,
+- the calendar's own colour (no event colour is set),
 - a short title and a Markdown note (outcome + source link).
 
 Before writing, :func:`add_milestone` checks that the credential belongs to
@@ -30,15 +29,12 @@ from ._client import GoogleCalendarClient
 from ._credentials import CalendarCredentials, load_credentials
 from ._milestone import add_milestone, list_calendars
 from ._rules import (
-    MILESTONE_COLOR_ID,
-    SCITEX_NAVY,
     SCOPES,
     TIMEZONE,
     CalendarError,
     CalendarInputError,
     build_milestone_event,
     find_duplicate_milestones,
-    milestone_color_id,
     parse_milestone_time,
     verify_milestone_event,
 )
@@ -48,8 +44,6 @@ __all__ = [
     "CalendarError",
     "CalendarInputError",
     "GoogleCalendarClient",
-    "MILESTONE_COLOR_ID",
-    "SCITEX_NAVY",
     "SCOPES",
     "TIMEZONE",
     "add_milestone",
@@ -59,7 +53,6 @@ __all__ = [
     "find_duplicate_milestones",
     "list_calendars",
     "load_credentials",
-    "milestone_color_id",
     "parse_milestone_time",
     "verify_milestone_event",
 ]

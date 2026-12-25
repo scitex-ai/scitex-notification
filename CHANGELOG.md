@@ -7,6 +7,65 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-25
+
+### Added
+
+- Agent notices can go out through a built-in SMTP profile
+  (`notification.agent_update.smtp_profile`, `--smtp-profile`) instead of an external
+  `send_script`; attachments work on both ways.
+- `SCITEX_NOTIFICATION_PROFILE_<NAME>_PASSWORD_COMMAND`: a command, run without a shell,
+  whose standard output is the password. Errors name the variable and the exit code,
+  never the output.
+
+### Changed
+
+- CI: the checks (tests, import, audit, docs) run on GitHub's own machines when the organization
+  variable `CI_CHECKS_RUNS_ON` says so. Releases stay on our runners.
+- `calendar add-milestone` sets no event colour any more: the calendar's own
+  colour shows. `--color-id` still sets one.
+- `notify()` and `send_gmail()` have no built-in default for the mail server. Set
+  `SCITEX_SCHOLAR_FROM_EMAIL_SMTP_SERVER` (or pass `smtp_server=` to `send_gmail()`);
+  without it they raise `ValueError`. A `@gmail.com` sender needs no setting.
+
+### Security
+
+- `send_gmail()` and `notify()` verify the mail server's certificate and host name before the password is sent.
+- `GuardedIMAP4_SSL` verifies them too when no `ssl_context` is given.
+
+### Fixed
+
+- `notify()` and `send_gmail()` return `True` or `False`; a failed send was only logged.
+- `alert()` logs why each backend failed when none delivered; it returned `False` silently.
+- `alert()` inside a running event loop (notebook) raises the backend's own error.
+- `timeouts` in the config and `SCITEX_NOTIFICATION_TIMEOUT_{MATPLOTLIB,PLAYWRIGHT}` set the popup time.
+- `agent_inbox_watch.minutes` and `SCITEX_NOTIFICATION_AGENT_INBOX_MINUTES` set the step of `email show-cron`.
+- The description of the MCP tool `notify` no longer promises a fallback or SMS.
+- `--help` names the real config precedence, the explicit-only backends and the Telegram polling switch.
+- Skill pages and docs name the email and Telegram variables the code reads.
+- Skill pages, README and docs: a backend list stops at the first success, and `level` never phones.
+- Skill pages: return values and errors of `alert()`, config precedence, the required
+  `send_script`, the `notices rescue` variables, explicit-only backends, `docs list|get`.
+
+## [0.9.22] - 2026-12-24
+
+### Added
+
+- `mail-moves apply PLAN.csv`: move mails named one by one from one pinned folder
+  into another (both given by the launcher), for example back out of Trash. UID
+  MOVE only, a dry run without `--yes`, a log, both folders read back. The guard
+  can allow making exactly one named folder; DELETE and RENAME stay refused.
+- Notice filing can wait (`only_seen`, `min_age_hours`) and leave open questions
+  and flagged notices in INBOX (`keep_open_questions`); `"/"` files into the
+  parent itself; notices from `<name>+<agent>@<domain>` are recognised.
+
+### Fixed
+- `scitex-notification skills install` put the skills into the old folder
+  `~/.scitex/dev/skills/`. It now puts them into
+  `~/.scitex/skills/notification/public/` and links them into `~/.agents/skills/`
+  (read by Codex) and `~/.claude/skills/`. The old folder is used only with a
+  scitex-dev older than 0.70.
+
 ## [0.9.21] - 2026-12-24
 
 ### Added
@@ -610,13 +669,7 @@ The first published version since 0.9.14.
   `backends`, `mcp show-installation`) and an obsolete MCP prefix table; they
   now match `scitex-notification --help` and `mcp list-tools --json`.
 
-## [Unreleased]
-
 ### Added
-- `mail-tags add|remove PLAN.csv`: our own tags (IMAP keywords, as Thunderbird
-  stores its tags) on mails named one by one. Only tags and one folder tree given
-  by the launcher; the guarded client refuses system flags, moves, copies and
-  deletion while tagging. A dry run without `--yes`, a log, read back after writing.
 - Docs: "Google Calendar Channel Setup" guide (`docs/sphinx/calendar_setup.rst`):
   Google Cloud API / audience / Desktop client, host secrets layout,
   authorize over a forward or reverse SSH tunnel, the Testing-mode ~7-day

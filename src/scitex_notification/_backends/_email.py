@@ -9,18 +9,18 @@ from __future__ import annotations
 import asyncio
 import os
 import re
-import smtplib
 import ssl
 from datetime import datetime
 from email.mime.application import MIMEApplication
 from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
-from email.utils import formataddr, getaddresses
+from email.utils import formataddr
 from typing import Optional, Sequence, Union
 
 from .._attachments import check_attachments, embed_images
 from ._reply_threading import reply_headers
+from ._smtp import _deliver
 from ._types import BaseNotifyBackend, NotifyLevel, NotifyResult
 
 
@@ -329,32 +329,6 @@ def _send_email(
         resolved_port,
         ssl_context,
     )
-
-
-def _envelope_recipients(to: str) -> list[str]:
-    """One envelope address per recipient in a ``To`` string.
-
-    ``to`` may list several recipients (``"a@x.org, Name <b@x.org>"``), as the
-    ``To`` header does. Passed whole as one RCPT it is a single malformed
-    address that a real server rejects, so split it the way the header is read.
-    """
-    addresses = [addr for _name, addr in getaddresses([to]) if addr]
-    if not addresses:
-        raise ValueError("no recipient address in 'to'")
-    return addresses
-
-
-def _deliver(msg, to, from_addr, password, host, port, context=None) -> None:
-    """Verified STARTTLS submission; login and envelope sender are the bare address.
-
-    The certificate is always verified (a default context when none is given):
-    an unverified STARTTLS would hand the SMTP password to any interceptor.
-    """
-    with smtplib.SMTP(host, port) as server:
-        server.starttls(context=context or ssl.create_default_context())
-        if password:
-            server.login(from_addr, password)
-        server.send_message(msg, from_addr=from_addr, to_addrs=_envelope_recipients(to))
 
 
 def send_email(

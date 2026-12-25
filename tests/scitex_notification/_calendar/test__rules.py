@@ -5,7 +5,6 @@ import pytest
 from scitex_notification import CalendarInputError, build_milestone_event
 from scitex_notification._calendar._rules import (
     find_duplicate_milestones,
-    milestone_color_id,
     parse_milestone_time,
     verify_milestone_event,
 )
@@ -139,13 +138,13 @@ def test_color_id_must_be_a_google_event_id():
         call()
 
 
-def test_navy_calendar_keeps_its_colour_other_calendars_get_blue_9():
+def test_milestone_sets_no_event_colour_by_default():
     # Arrange
-    navy, other = "#1E293B", "#9fe1e7"
+    title = "A"
     # Act
-    chosen = (milestone_color_id(navy), milestone_color_id(other))
+    event = build_milestone_event(title, AT)
     # Assert
-    assert chosen == (None, "9")
+    assert "colorId" not in event
 
 
 # -- duplicates and verification ----------------------------------------
