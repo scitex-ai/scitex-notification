@@ -16,7 +16,7 @@ with its own approved inbox tool, then asks here.
 
 ## How one agent is chosen
 
-1. **Tag.** `[kkj] ...`, `@kkj ...` or `kkj: ...` at the start of the subject,
+1. **Tag.** `[atlas] ...`, `@atlas ...` or `atlas: ...` at the start of the subject,
    else at the start of the first body line. Only names of the knob count.
 2. **Keywords.** The agent matching the most of its own keywords anywhere in
    subject or body (case ignored).
@@ -45,11 +45,11 @@ so the fallback owner can tell a claimed mail from an abandoned one.
 
 ```bash
 scitex-notification inbox show-config
-scitex-notification inbox route --subject 'AIST の件' --body-file body.txt   # who; writes nothing
-scitex-notification inbox claim --agent kkj --uid 600 --subject 'AIST の件' --body-file body.txt \
+scitex-notification inbox route --subject '見積もりの件' --body-file body.txt   # who; writes nothing
+scitex-notification inbox claim --agent atlas --uid 600 --subject '見積もりの件' --body-file body.txt \
     --received 2026-12-06T12:00:00+09:00
-scitex-notification inbox claim --agent kkj --uid 600 --dry-run
-scitex-notification inbox assign --uid 600 --by affairs --to kkj
+scitex-notification inbox claim --agent atlas --uid 600 --dry-run
+scitex-notification inbox assign --uid 600 --by affairs --to atlas
 scitex-notification inbox show-claim --uid 600
 ```
 
@@ -73,7 +73,7 @@ from scitex_notification._inbox_routing import (
 
 config = load_routing_config()
 route = route_mail(subject, body, config)
-decision = decide(mail_key(message_id), route, "kkj", config, ClaimStore(config.claims_dir))
+decision = decide(mail_key(message_id), route, "atlas", config, ClaimStore(config.claims_dir))
 ```
 
 ## The knob
@@ -90,7 +90,7 @@ notification:
     fallback_owner: affairs      # default: the dispatcher
     claim_wait_minutes: 30
     agents:                      # agent name -> keywords
-      kkj: [入札, 官公需, AIST]
+      atlas: [見積もり, 納品]
       paper-scitex-clew: [clew, manuscript]
 ```
 
