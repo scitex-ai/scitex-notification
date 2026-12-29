@@ -410,14 +410,13 @@ def test_a_mail_the_server_says_nothing_about_refuses_the_draft(put, mailbox):
     assert (run.placed, "could not be read" in run.text) == (0, True)
 
 
-def test_two_agents_cannot_place_at_the_same_moment(put, tmp_path, monkeypatch):
+def test_two_agents_cannot_place_at_the_same_moment(put, tmp_path):
     # Arrange
-    monkeypatch.setattr("scitex_notification._imap_drafts._place.LOCK_SECONDS", 0)
     (tmp_path / "log").mkdir()
     with open(tmp_path / "log" / "put.lock", "a") as other:
         fcntl.flock(other, fcntl.LOCK_EX)
         # Act
-        run = put([], _mail())
+        run = put([], _mail(), lock_seconds=0)
     # Assert
     assert (run.placed, "another draft" in run.text) == (0, True)
 
@@ -434,17 +433,28 @@ def test_two_agents_cannot_place_at_the_same_moment(put, tmp_path, monkeypatch):
         ({"text": OTHER + "解凍キーは abc"}, {}),
         ({"subject": "Password abc", "text": OTHER}, {}),
         ({"text": OTHER}, {"hidden_path": None}),
-        ({"text": OTHER}, {"hidden_path": "empty"}),
     ],
 )
-def test_neither_text_nor_subject_is_shown(put, tmp_path, old, options):
+def test_neither_text_nor_subject_is_shown(put, old, options):
     # Arrange
     old = {"subject": "打合せ", **old}
-    if options.get("hidden_path") == "empty":
-        options = {"hidden_path": tmp_path / "empty.txt"}
-        options["hidden_path"].write_text("# nothing\n")
     # Act
     found = put([("Sent", _mail(**old))], _mail(), **options).found[0]
+    # Assert
+    assert (found.subject, "not shown" in found.text_of_a_mail_not_an_order) == (
+        "(not shown)",
+        True,
+    )
+
+
+def test_an_empty_list_of_hidden_domains_shows_nothing(put, tmp_path):
+    # Arrange
+    empty = tmp_path / "empty.txt"
+    empty.write_text("# nothing\n")
+    # Act
+    found = put(
+        [("Sent", _mail("打合せ", OTHER))], _mail(), hidden_path=empty
+    ).found[0]
     # Assert
     assert (found.subject, "not shown" in found.text_of_a_mail_not_an_order) == (
         "(not shown)",

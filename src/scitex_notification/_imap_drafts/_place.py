@@ -194,10 +194,10 @@ def _check_recipients(
 
 
 @contextmanager
-def _one_at_a_time(log_path: Path):
+def _one_at_a_time(log_path: Path, seconds: float):
     """Hold a lock of this host, so that two agents cannot place one mail twice."""
     with open(log_path.with_name("put.lock"), "a", encoding="utf-8") as handle:
-        end = time.monotonic() + LOCK_SECONDS
+        end = time.monotonic() + seconds
         while True:
             try:
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -211,7 +211,9 @@ def _one_at_a_time(log_path: Path):
         yield
 
 
-def put_draft(client, draft: Draft, *, log_path, **options):
+def put_draft(
+    client, draft: Draft, *, log_path, lock_seconds: float = LOCK_SECONDS, **options
+):
     """APPEND ``draft`` to the Drafts folder with ``\\Draft``; log and return it.
 
     The folder is the one the server marks ``\\Drafts`` (else one unique
@@ -235,7 +237,7 @@ def put_draft(client, draft: Draft, *, log_path, **options):
     """
     _require_guard(client)
     log_path = _check_log(log_path)
-    with _one_at_a_time(log_path):
+    with _one_at_a_time(log_path, lock_seconds):
         return _put_draft(client, draft, log_path=log_path, **options)
 
 
