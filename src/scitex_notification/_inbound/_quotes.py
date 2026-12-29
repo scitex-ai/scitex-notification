@@ -20,11 +20,11 @@ _FORWARD = re.compile(
 _ORIGINAL = re.compile(r"^-{2,}\s*(Original Message|元のメッセージ)", re.I)
 _RULE = re.compile(r"^_{10,}$")  # Outlook draws one above its From: block
 _FIELD = re.compile(
-    r"^\*{0,2}(From|Sent|Date|To|Cc|Subject|差出人|送信日時|日付|宛先|件名)\*{0,2}\s*[:：]",
+    r"^\*{0,2}(From|Sent|Date|To|Cc|Subject|差出人|送信日時|日時|日付|宛先|件名)\*{0,2}\s*[:：]",
     re.I,
 )
 _FROM = re.compile(r"^\*{0,2}(From|差出人)\b", re.I)
-_SENT = re.compile(r"^\*{0,2}(Sent|Date|送信日時|日付)\b", re.I)
+_SENT = re.compile(r"^\*{0,2}(Sent|Date|送信日時|日時|日付)\b", re.I)
 _DATED = re.compile(r"^(On\b|\d{4}[年/-]\s*\d{1,2}[月/-]\s*\d{1,2})")
 _WROTE = re.compile(r"(\bwrote|のメッセージ|のメール|が書きました)\s*[:：]?$", re.I)
 _ADDRESS = re.compile(r"<[^<>\s]+@[^<>\s]+>")

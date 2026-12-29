@@ -24,6 +24,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Quoted text under a Japanese mail header with a `日時:` line is cut from a reply. Only
+  `送信日時:` and `日付:` were known, so the whole quoted mail was read as the answer.
 - `drafts trash` moves drafts without a Message-ID, as phone mail apps save them. It
   used to refuse the whole run. Such a draft is found again in Trash among the new UIDs,
   by the SHA-256 of its header and its size; `drafts set-cc` still needs a Message-ID.

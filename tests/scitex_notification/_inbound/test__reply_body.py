@@ -183,6 +183,8 @@ def test_invalid_limit_is_refused_loudly(tmp_path, bad):
         ("Yes\n________________________________\nFrom: x", "Yes"),
         ("Yes\nFrom: Agent\nSent: Monday\nTo: op", "Yes"),
         ("はい\n差出人: Agent\n送信日時: 月曜日", "はい"),
+        ("はい\n差出人: Agent\n件名: x\n日時: 月曜日\n宛先: op", "はい"),
+        ("明日です\n日時: 1月5日 10:00\n場所: 会議室", "明日です\n日時: 1月5日 10:00\n場所: 会議室"),
         ("Yes\n-- \nsignature", "Yes"),
         (
             "> quoted first\n\nreal reply\n> later quote\nmore",
