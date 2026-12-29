@@ -6,10 +6,13 @@ from __future__ import annotations
 import datetime as dt
 import email
 import email.policy
+import fcntl
 import hashlib
 import ipaddress
 import re
 import ssl
+import time
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from email.utils import getaddresses
 from pathlib import Path
@@ -33,6 +36,7 @@ from ._mailbox import (
     find_same_named_mailboxes,
 )
 from ._message import DRAFT_ID_HEADER, Draft, check_draft_id
+from ._same_mail import MailsFound, find_mails, own_moves, read_hidden, seen_code
 from ._send_later import (
     SEND_LATER_AT_HEADER,
     SEND_LATER_RECUR_HEADER,
@@ -49,6 +53,9 @@ MAX_SHOW_BYTES = 1024 * 1024
 # autosaves a half-written reply to the server: whoever could read it could
 # spend the code. A constant on purpose: no option or variable changes it.
 PROTECTED_RECIPIENTS = frozenset({"keeper@scitex.ai"})
+# A reason shorter than this says nothing.
+MIN_REASON = 12
+LOCK_SECONDS = 60
 _APPENDUID = re.compile(rb"\[APPENDUID (\d+) (\d+)\]", re.IGNORECASE)
 _FETCH_UID = re.compile(rb"\bUID (\d+)")
 _LIST_FIELDS = (
@@ -151,12 +158,76 @@ def _check_log(log_path: Path) -> Path:
     return Path(log_path)
 
 
-def put_draft(client, draft: Draft, *, log_path, refuse_duplicate: bool = True):
+def _check_recipients(
+    client, draft: Draft, log_path, owner, hidden_path, why_needed, seen, owner_word
+) -> dict:
+    """Refuse a mail these recipients have, or may have; return what is logged.
+
+    Raises :class:`MailsFound` unless ``seen`` is the code of exactly the
+    list that is there now and, for the same mail, ``owner_word`` names the
+    mail (``uid N``) in which the mailbox owner asked for it; for any other
+    mail of the last 90 days a sentence in ``why_needed`` is enough.
+    """
+    why_needed, owner_word = (
+        " ".join(str(v or "").split()) for v in (why_needed, owner_word)
+    )
+    if owner_word and not re.search(r"\buid \d+", owner_word, re.I):
+        raise DraftRefused("the owner's word needs the mail it stands in: 'uid N: ...'")
+    found = find_mails(
+        client,
+        draft.raw,
+        examine=_examine,
+        search_header=_search_header,
+        send_later_folder=SEND_LATER_FOLDER,
+        owner=owner,
+        moves=own_moves(log_path),
+        hidden=read_hidden(hidden_path) if hidden_path else None,
+    )
+    record = {"mails_found": [f"{f.mailbox} UID {f.uid}" for f in found]}
+    if owner_word and (not found or seen == seen_code(found)):
+        return {**record, "owner_word": owner_word}
+    if any(f.why for f in found):
+        raise MailsFound(found)
+    if found and (len(why_needed) < MIN_REASON or seen != seen_code(found)):
+        raise MailsFound(found)
+    return {**record, "why_needed": why_needed} if found else record
+
+
+@contextmanager
+def _one_at_a_time(log_path: Path):
+    """Hold a lock of this host, so that two agents cannot place one mail twice."""
+    with open(log_path.with_name("put.lock"), "a", encoding="utf-8") as handle:
+        end = time.monotonic() + LOCK_SECONDS
+        while True:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() > end:
+                    raise DraftRefused(
+                        "another draft is being placed; try again in a minute"
+                    ) from None
+                time.sleep(0.2)
+        yield
+
+
+def put_draft(client, draft: Draft, *, log_path, **options):
     """APPEND ``draft`` to the Drafts folder with ``\\Draft``; log and return it.
 
     The folder is the one the server marks ``\\Drafts`` (else one unique
     well-known name). With ``refuse_duplicate`` a draft whose
     ``X-SciTeX-Draft-Id`` is already there is refused before any write.
+
+    Then Sent, Trash, Drafts and its Send Later subfolder are searched for
+    every recipient, 90 days back (:func:`find_mails`). The same mail, or one
+    the mailbox owner threw away, is refused; only ``owner_word`` ("uid N:
+    ...", the owner's mail that asks for it) places it. Any other mail found
+    raises :class:`MailsFound` with the list and its code; the draft is
+    placed when ``why_needed`` says in a sentence why it is still needed and
+    ``seen`` is that code. The owner's word needs the code too. The answers go
+    to the log. A lock lets one draft at a time through on this host. ``hidden_path`` names
+    the file with the domains whose text is never shown; without it no text
+    is shown. A folder that cannot be read refuses the draft.
     The guard allows this one APPEND into that folder and nothing else:
     there is no SMTP, send, STORE, COPY, MOVE or EXPUNGE path. One JSON
     line (UID, UIDVALIDITY, SHA-256 of the Message-ID, draft id, time) is
@@ -164,6 +235,22 @@ def put_draft(client, draft: Draft, *, log_path, refuse_duplicate: bool = True):
     """
     _require_guard(client)
     log_path = _check_log(log_path)
+    with _one_at_a_time(log_path):
+        return _put_draft(client, draft, log_path=log_path, **options)
+
+
+def _put_draft(
+    client,
+    draft: Draft,
+    *,
+    log_path,
+    refuse_duplicate: bool = True,
+    why_needed: str = "",
+    seen: str = "",
+    owner_word: str = "",
+    hidden_path=None,
+):
+    """See :func:`put_draft`."""
     name, how, uidvalidity = _open_drafts(client)
     if refuse_duplicate:
         existing = _search_draft_id(client, draft.draft_id)
@@ -171,6 +258,15 @@ def put_draft(client, draft: Draft, *, log_path, refuse_duplicate: bool = True):
             raise DraftRefused(
                 f"draft id {draft.draft_id!r} is already in Drafts (UID {existing})"
             )
+    owner = " ".join(
+        address
+        for _name, address in getaddresses(
+            [str(email.message_from_bytes(draft.raw).get("From", ""))]
+        )
+    )
+    checked = _check_recipients(
+        client, draft, log_path, owner, hidden_path, why_needed, seen, owner_word
+    )
     client.approve_draft_append(name)
     try:
         status, data = client.append(quote_mailbox(name), DRAFT_FLAGS, None, draft.raw)
@@ -195,7 +291,8 @@ def put_draft(client, draft: Draft, *, log_path, refuse_duplicate: bool = True):
         message_id_sha256=message_id_hash(draft.message_id),
         at=dt.datetime.now(dt.timezone.utc).isoformat(),
     )
-    append_archive_log(log_path, [{"action": "append", **placed.as_dict()}])
+    record = {"action": "append", **placed.as_dict(), **checked}
+    append_archive_log(log_path, [record])
     return placed
 
 

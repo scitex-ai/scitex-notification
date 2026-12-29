@@ -96,8 +96,14 @@ class DraftItem:
             "date": self.date,
             "draft_id": self.draft_id,
             "send_later": self.send_later,
-            "message_id_sha256": message_id_hash(self.message_id),
+            **self.identity(),
         }
+
+    def identity(self) -> dict:
+        """How the draft is recognised: its Message-ID, else its header."""
+        if self.message_id:
+            return {"message_id_sha256": message_id_hash(self.message_id)}
+        return {"message_id_sha256": "", "header_sha256": self.header_sha256}
 
 
 def resolve_target(client, mailbox: str, send_later_folder: str) -> Target:
@@ -206,13 +212,17 @@ def refuse_protected_party(message) -> None:
         )
 
 
-def inspect_draft(client, uid: int, mailbox: str) -> DraftItem:
+def inspect_draft(
+    client, uid: int, mailbox: str, *, need_message_id: bool = True
+) -> DraftItem:
     """One draft of the opened folder, from ``BODY.PEEK[HEADER]`` (no flag set).
 
     Refused: a UID that is not there, a draft naming a protected address
-    (the approval keeper) in From, Sender, Reply-To, To, Cc or Bcc, and a
-    draft whose Message-ID is missing or cannot be searched for (the move
-    could not be verified).
+    (the approval keeper) in From, Sender, Reply-To, To, Cc or Bcc, and,
+    with ``need_message_id``, a draft whose Message-ID is missing or cannot
+    be searched for. Without it such a draft has ``message_id`` ``""`` and is
+    recognised by its header bytes and size (phone mail apps save drafts
+    without a Message-ID).
     """
     found = fetch_one(client, uid, _INSPECT_ITEMS)
     if found is None:
@@ -222,9 +232,11 @@ def inspect_draft(client, uid: int, mailbox: str) -> DraftItem:
     refuse_protected_party(message)
     message_id = header_text(message, "Message-ID").strip()
     if not _SEARCHABLE_ID.fullmatch(message_id):
-        raise DraftRefused(
-            f"UID {int(uid)} has no usable Message-ID; a move could not be verified"
-        )
+        if need_message_id:
+            raise DraftRefused(
+                f"UID {int(uid)} has no usable Message-ID; a move could not be verified"
+            )
+        message_id = ""
     return DraftItem(
         uid=int(uid),
         sender=header_text(message, "From"),
@@ -247,6 +259,26 @@ def search_message_id(client, message_id: str) -> set[int]:
     return set(_search_header(client, "Message-ID", f'"{message_id}"'))
 
 
+def _all_uids(client) -> set[int]:
+    """Every UID of the opened folder."""
+    status, data = client.uid("SEARCH", "ALL")
+    if status != "OK":
+        raise DraftRefused("the server refused UID SEARCH ALL")
+    words = b" ".join(d for d in data if isinstance(d, bytes)).split()
+    return {int(w) for w in words if w.isdigit()}
+
+
+def _fingerprints(client, uids) -> dict[int, tuple[str, int]]:
+    """``(SHA-256 of the header, size)`` of each of ``uids`` still there."""
+    found = {}
+    for uid in sorted(uids):
+        fetched = fetch_one(client, uid, _INSPECT_ITEMS)
+        if fetched is not None:
+            meta, raw = fetched
+            found[uid] = (hashlib.sha256(raw).hexdigest(), fetch_size(meta) or 0)
+    return found
+
+
 def _uid_present(client, uid: int) -> bool:
     status, data = client.uid("SEARCH", "UID", str(int(uid)))
     if status != "OK":
@@ -265,7 +297,7 @@ def _records(target: Target, uidvalidity, items, status: str, action: str) -> li
             "mailbox": target.source,
             "uidvalidity": uidvalidity,
             "uid": item.uid,
-            "message_id_sha256": message_id_hash(item.message_id),
+            **item.identity(),
             "trash": target.trash,
             "method": target.method,
         }
@@ -290,11 +322,18 @@ def move_verified(
     +FLAGS.SILENT (\\Deleted)`` + ``UID EXPUNGE`` of these UIDs) into Trash,
     and is closed again whatever happens. Afterwards both folders are
     examined: each result says whether the UID is gone from the source and
-    which new UIDs carry its Message-ID in Trash. Nothing in Trash is ever
-    flagged or expunged.
+    which new UIDs carry its Message-ID in Trash. A draft without one is
+    looked for among the UIDs that are new in Trash, by header bytes and
+    size. Nothing in Trash is ever flagged or expunged.
     """
     _examine(client, target.trash_raw)
-    before = {i.message_id: search_message_id(client, i.message_id) for i in items}
+    before = {
+        i.message_id: search_message_id(client, i.message_id)
+        for i in items
+        if i.message_id
+    }
+    without_id = any(not i.message_id for i in items)
+    trash_before = _all_uids(client) if without_id else set()
     uids = [item.uid for item in items]
     client.approve_draft_trash(uids, target.source_raw, target.trash_raw)
     try:
@@ -305,7 +344,9 @@ def move_verified(
         if (int(values[0]) if values and values[0] else None) != uidvalidity:
             raise DraftRefused("UIDVALIDITY changed; nothing is moved")
         for item in items:
-            again = inspect_draft(client, item.uid, target.source)
+            again = inspect_draft(
+                client, item.uid, target.source, need_message_id=False
+            )
             if (again.message_id, again.header_sha256) != (
                 item.message_id,
                 item.header_sha256,
@@ -325,12 +366,18 @@ def move_verified(
     _examine(client, target.source_raw)
     left = {item.uid for item in items if _uid_present(client, item.uid)}
     _examine(client, target.trash_raw)
+    new = _fingerprints(client, _all_uids(client) - trash_before) if without_id else {}
     results = []
     for item in items:
-        arrived = sorted(
-            search_message_id(client, item.message_id) - before[item.message_id]
-        )
-        same_id = sum(1 for other in items if other.message_id == item.message_id)
+        if item.message_id:
+            arrived = sorted(
+                search_message_id(client, item.message_id) - before[item.message_id]
+            )
+            same_id = sum(1 for i in items if i.message_id == item.message_id)
+        else:
+            mark = (item.header_sha256, item.size)
+            arrived = [uid for uid, seen in new.items() if seen == mark]
+            same_id = sum(1 for i in items if (i.header_sha256, i.size) == mark)
         results.append(
             {
                 **item.as_dict(),
@@ -388,7 +435,8 @@ def trash_drafts(
     ``verified``), plus ``verified`` for the run. A message is moved, never
     removed: nothing is expunged from Trash, and a server without MOVE or
     UIDPLUS is refused. ``apply`` needs ``log_path`` (0600 JSON lines: UID
-    and SHA-256 of the Message-ID, no address or subject).
+    and SHA-256 of the Message-ID, or of the header of a draft without one;
+    no address or subject).
     """
     _require_guard(client)
     uids = _check_uids(uids)
@@ -403,7 +451,7 @@ def trash_drafts(
             f"UIDVALIDITY of {mailbox!r} is {found}, not {uidvalidity}; "
             "the UIDs may name other messages"
         )
-    items = [inspect_draft(client, uid, mailbox) for uid in uids]
+    items = [inspect_draft(client, uid, mailbox, need_message_id=False) for uid in uids]
     result = {
         "mailbox": target.source,
         "trash": target.trash,

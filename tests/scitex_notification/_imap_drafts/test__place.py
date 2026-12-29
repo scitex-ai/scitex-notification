@@ -214,7 +214,7 @@ def test_put_draft_without_uidplus_finds_uid_by_draft_id(mailbox, tmp_path):
 def test_put_draft_falls_back_to_a_unique_drafts_name(imap_server, tmp_path):
     # Arrange
     host, port, state = imap_server
-    state.folders.update({"INBOX": [], "Drafts": []})
+    state.folders.update({"INBOX": [], "Drafts": [], "Sent": [], "Trash": []})
     client = _client(host, port)
     # Act
     placed = put_draft(client, _draft(), log_path=tmp_path / "log.jsonl")
@@ -309,7 +309,8 @@ def listed(mailbox, tmp_path):
     )
     client = _client(host, port)
     put_draft(client, _draft("a"), log_path=tmp_path / "log.jsonl")
-    put_draft(client, _draft("b", subject="Second"), log_path=tmp_path / "log.jsonl")
+    second = _draft("b", to="bob@example.org", subject="Second")
+    put_draft(client, second, log_path=tmp_path / "log.jsonl")
     before = len(state.commands)
     drafts = list_drafts(client)
     client.logout()
@@ -881,7 +882,7 @@ def test_show_draft_names_attachments_without_their_content(subfolder, tmp_path)
     # Arrange
     pdf = tmp_path / "quote.pdf"
     pdf.write_bytes(b"%PDF-1.4\n%%EOF\n")
-    draft = _draft("with-pdf", attachments=[str(pdf)])
+    draft = _draft("with-pdf", to="carol@example.org", attachments=[str(pdf)])
     placed = put_draft(subfolder.client, draft, log_path=tmp_path / "log.jsonl")
     # Act
     result = show_draft(subfolder.client, "Drafts", placed.uid)
