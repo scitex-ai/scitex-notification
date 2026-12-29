@@ -29,7 +29,9 @@ folders, the guard and the CLI environment). Both are a dry run unless
   Message-ID or header refuses the whole run. `--uidvalidity N` pins the
   value a dry run printed. Afterwards both folders are examined; each
   message reports `absent_from_source`, `trash_uids` (the new UIDs in Trash
-  with its Message-ID) and `verified`. A draft naming a protected address
+  with its Message-ID) and `verified`. A draft without a Message-ID (phone
+  mail apps save such drafts) is found among the new UIDs in Trash by the
+  SHA-256 of its header and its size. A draft naming a protected address
   (From, Sender, Reply-To, To, Cc, Bcc) refuses the whole run and is not
   described. At most 50 UIDs per run.
 - **Set Cc (0.9.16).** `set_draft_cc(client, mailbox, uid, cc)` /

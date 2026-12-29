@@ -139,7 +139,7 @@ def _build_message(
     shown = header_from or from_addr
     msg["From"] = formataddr((from_name, shown)) if from_name else shown
     if header_from is not None:
-        msg["Reply-To"] = from_addr
+        msg["Reply-To"] = formataddr((from_name, from_addr)) if from_name else from_addr
     msg["To"] = to
     if message_id is not None:
         msg["Message-ID"] = message_id

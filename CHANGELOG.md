@@ -7,6 +7,27 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `drafts put` looks at what the recipients already have: Sent, Trash, Drafts and its Send
+  Later subfolder, 90 days back, for every To and Cc address. The same mail (it answers
+  the same message, has the same subject outside a thread, or a text at least 70 % alike)
+  is refused, also when the mailbox owner threw it away. Any other mail found is listed
+  with a code and needs `--seen CODE --why-needed SENTENCE`, which is logged. Only
+  `--owner-word 'uid N: ...'` places the same mail again. A folder that cannot be read
+  refuses the draft.
+
+### Changed
+
+- `send_email(from_name=, header_from=)`: `Reply-To` carries the display name too, so the
+  reply window of a mail app shows who gets the answer. The address stays the mailbox.
+
+### Fixed
+
+- `drafts trash` moves drafts without a Message-ID, as phone mail apps save them. It
+  used to refuse the whole run. Such a draft is found again in Trash among the new UIDs,
+  by the SHA-256 of its header and its size; `drafts set-cc` still needs a Message-ID.
+
 ## [0.12.0] - 2026-12-25
 
 ### Added

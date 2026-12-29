@@ -17,6 +17,9 @@ from his own mail app. This subpackage only places drafts:
   APPEND anywhere else stay refused before they reach the wire. There is
   no SMTP path. Each append is logged (UID, SHA-256 of the Message-ID,
   time) to a 0600 file.
+  Before that it searches Sent, Trash and the drafts folders, 90 days
+  back, for every recipient: the same mail is refused, and any other mail
+  found has to be looked at first (:class:`MailsFound`).
 * :func:`list_drafts` lists, read-only, the drafts this tool placed, so
   agents can avoid duplicates, and the drafts the owner scheduled with the
   Thunderbird Send Later add-on (``send_later``), in Drafts or in its Send
@@ -57,6 +60,7 @@ from ._place import (
     scan_drafts,
     show_draft,
 )
+from ._same_mail import FoundMail, MailsFound
 from ._set_cc import set_draft_cc
 from ._splice import splice_cc
 from ._to_trash import trash_drafts
@@ -67,6 +71,8 @@ __all__ = [
     "DRAFT_ID_HEADER",
     "Draft",
     "DraftRefused",
+    "FoundMail",
+    "MailsFound",
     "PlacedDraft",
     "build_draft",
     "check_draft_id",

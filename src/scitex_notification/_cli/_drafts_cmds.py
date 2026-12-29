@@ -101,6 +101,11 @@ def _log_path() -> Path:
     return Path(os.environ.get(ENV + "LOG") or default)
 
 
+def _hidden_path() -> Path:
+    """Domains whose mail text is never shown, one per line."""
+    return Path.home() / ".scitex/notification/drafts-hidden-text.txt"
+
+
 def _read_body(path: str) -> str:
     raw = Path(path).read_bytes()
     if len(raw) > MAX_BODY_BYTES:
@@ -158,6 +163,24 @@ def drafts_group():
 @click.option("--draft-id", help="stable id; a draft with the same id is refused")
 @click.option("--from-name", help="display name for the From header")
 @click.option(
+    "--why-needed",
+    default="",
+    metavar="SENTENCE",
+    help="why this mail is still needed after the ones found; logged, with --seen",
+)
+@click.option(
+    "--seen",
+    default="",
+    metavar="CODE",
+    help="the code printed with the list of mails found",
+)
+@click.option(
+    "--owner-word",
+    default="",
+    metavar="'uid N: ...'",
+    help="only if the mailbox owner asked in mail N to place this same mail again; with --seen",
+)
+@click.option(
     "--dry-run", is_flag=True, help="build and check only; no IMAP connection"
 )
 def put_cmd(
@@ -170,6 +193,9 @@ def put_cmd(
     references,
     draft_id,
     from_name,
+    why_needed,
+    seen,
+    owner_word,
     dry_run,
 ):
     """Build a draft and IMAP-APPEND it to the Drafts folder with \\Draft.
@@ -185,8 +211,13 @@ def put_cmd(
           --body-file body.txt --dry-run
 
     A recipient without a valid address is refused (exit 2); nothing is placed.
+    Sent, Trash and the drafts folders are searched for every recipient, 90
+    days back. The same mail (it answers the same message, has the same
+    subject outside a thread, or a text at least 70 % alike) is refused. Any
+    other mail found is listed with a code: read the list, and if this mail
+    is still needed, repeat with --seen CODE --why-needed SENTENCE.
     """
-    from .._imap_drafts import DraftRefused, build_draft, put_draft
+    from .._imap_drafts import DraftRefused, MailsFound, build_draft, put_draft
 
     ident = _identity(need_password=not dry_run)
     try:
@@ -219,7 +250,19 @@ def put_cmd(
     client = None
     try:
         client = _connect(ident)
-        placed = put_draft(client, draft, log_path=_log_path())
+        placed = put_draft(
+            client,
+            draft,
+            log_path=_log_path(),
+            why_needed=why_needed,
+            seen=seen,
+            owner_word=owner_word,
+            hidden_path=_hidden_path(),
+        )
+    except MailsFound as exc:
+        found = [f.as_dict() for f in exc.found]
+        _emit({"success": False, "error": str(exc), "seen": exc.seen, "found": found})
+        sys.exit(2)
     except (DraftRefused, PermissionError) as exc:
         _fail(str(exc))
     except (imaplib.IMAP4.error, OSError) as exc:
