@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import email
 import email.policy
+import json
+from pathlib import Path
 
 import pytest
 
 from scitex_notification._inbound import InboxConfig, extract_reply_body, strip_quoted
+from scitex_notification._inbound._quotes import BORDER
 
 AGENT = "agent@example.org"
 JA_HEAD = "2026年12月25日(金) 14:00 SciTeX Agent <x@example.com> のメール:"
@@ -15,66 +18,88 @@ EN_HEAD = "On Fri, 25 Dec 2026 at 14:00, SciTeX Agent <x@example.com> wrote:"
 OLD = "> 1. merge it?\n> 2. release it?\n"
 FIELDS = "From: Agent\nSent: Friday\nTo: op\nSubject: x\n"
 
+
+def _quoted(count: int) -> str:
+    """The last line of a body: how many quoted lines the mail had."""
+    lines = "1 line" if count == 1 else f"{count} lines"
+    return f"[{lines} marked as quoted; only the one above an answer is shown]"
+
+
+#: (the mail, what is shown of it, how many quoted lines it has)
 ANSWERS = {
     "between": (
         "> 1. merge it?\n1a\n> 2. release it?\nPlease wait for Monday.\n> bye\n",
         "> 1. merge it?\n1a\n> 2. release it?\nPlease wait for Monday.",
+        3,
     ),
     "above-between-below": (
         f"Thanks.\n\n{EN_HEAD}\n> 1. merge it?\n\n1a\n\n> 2. release it?\n\n2b\n",
         "Thanks.\n> 1. merge it?\n1a\n> 2. release it?\n2b",
+        3,
     ),
     "japanese-head": (
         f"{JA_HEAD}\n> 1. merge it?\n1a\n> 2. release it?\n2b\n",
         "> 1. merge it?\n1a\n> 2. release it?\n2b",
+        3,
     ),
     "japanese-head-on-two-lines": (
         "2026年12月25日(金) 14:00 SciTeX Agent\n<x@example.com> のメール:\n> q\n1a\n",
         "> q\n1a",
+        3,
     ),
     "english-head-on-three-lines": (
         "Yes\nOn Fri, 25 Dec 2026\nSciTeX Agent <x@example.com>\nwrote:\n> q\n1a\n",
         "Yes\n> q\n1a",
+        4,
     ),
     "answer-before-the-first-quoted-line": (
         f"{EN_HEAD}\n1a\n> 2. release it?\n2b\n",
-        "1a\n> 2. release it?\n2b",
+        f"{BORDER}\n{EN_HEAD}\n1a\n> 2. release it?\n2b",
+        1,
     ),
     "several-answers-in-a-row": (
         "> 1. merge it?\n1a\nand tag it\n\nthen rest\n> 2.\n",
         "> 1. merge it?\n1a\nand tag it\n\nthen rest",
+        2,
     ),
     "deeper-quotes": (
         "> new\n>> older\n1a\n> > oldest \n> back\n2b\n",
         "> older\n1a\n> back\n2b",
+        4,
     ),
     "directly-below-a-bullet": (
         "> - first point\n> - second point\n了解です\n>\n> - third\n",
         "> - second point\n了解です",
+        3,
     ),
-    "empty-quoted-line-before-the-answer": ("> q\n>\n> \n1a\n", "> q\n1a"),
+    "empty-quoted-line-before-the-answer": ("> q\n>\n> \n1a\n", "> q\n1a", 1),
     "flowed-quote-is-one-line": (
         "> shall we merge \n> the branch today?\n1a\n",
         "> shall we merge the branch today?\n1a",
+        2,
     ),
-    "his-own-flowed-lines": ("> q\nI think \nso too.\n", "> q\nI think\nso too."),
-    "history-at-the-end": (f"1a\n\n{EN_HEAD}\n{OLD}", "1a"),
-    "nothing-of-his": (f"{EN_HEAD}\n{OLD}", ""),
+    "his-own-flowed-lines": ("> q\nI think \nso too.\n", "> q\nI think\nso too.", 1),
+    "history-at-the-end": (f"1a\n\n{EN_HEAD}\n{OLD}", "1a", 3),
+    "nothing-of-his": (f"{EN_HEAD}\n{OLD}", "", 3),
     "signature-then-answers": (
         f"1a\n-- \nYusuke\n\n{EN_HEAD}\n> 2. release it?\n2b\n",
-        "1a\n> 2. release it?\n2b",
+        "1a\n--\nYusuke\n> 2. release it?\n2b",
+        2,
     ),
     "picture-mark-of-a-split-mail": (
         "1a\n> q\n[picture]\n2b",
         "1a\n> q\n[picture]\n2b",
+        1,
     ),
     "outlook-head-above-marked-lines": (
         f"{FIELDS}\n> 1. merge it?\n1a\n",
-        "> 1. merge it?\n1a",
+        f"{BORDER}\n{FIELDS}> 1. merge it?\n1a",
+        1,
     ),
     "quoted-forward-is-not-repeated": (
         "> Begin forwarded message:\n> Password: invented\nThanks\n",
         "Thanks",
+        2,
     ),
 }
 
@@ -82,11 +107,11 @@ ANSWERS = {
 @pytest.mark.parametrize("case", ANSWERS)
 def test_every_answer_is_shown_below_the_line_it_answers(case):
     # Arrange
-    text, expected = ANSWERS[case]
+    text, expected, count = ANSWERS[case]
     # Act
     body = strip_quoted(text, AGENT)
     # Assert
-    assert body == expected
+    assert body == f"{expected}\n{_quoted(count)}".strip()
 
 
 @pytest.mark.parametrize(
@@ -99,7 +124,7 @@ def test_the_quoted_line_is_shortened_to_100_characters(length, expected):
     # Act
     body = strip_quoted(text)
     # Assert
-    assert body == f"> {expected}\n1a"
+    assert body == f"> {expected}\n1a\n{_quoted(1)}"
 
 
 @pytest.mark.parametrize(
@@ -131,39 +156,188 @@ def test_a_line_directly_above_the_quote_is_kept(line):
     # Act
     body = strip_quoted(text)
     # Assert
-    assert body == line
+    assert body == f"{line}\n{_quoted(2)}"
 
 
-# --- old text without ">" --------------------------------------------------------
+# --- old text without ">": shown whole, below a line that names the border ----------
 
+NOTE = "[a forwarded mail was not shown"
+FOUR = "差出人: Agent\n件名: x\n日時: 月曜日\n宛先: op\n"
+WRAPPED = "Subject: a long subject that\n goes on\nand on\n"
+
+#: (his words above the head, the head and all below it)
 UNMARKED = {
-    "english": f"{EN_HEAD}\n\nold one\n\nold two\n",
-    "japanese": f"{JA_HEAD}\nold one\nold two\n",
-    "mailbox": f"{AGENT} :\nold one\nold two\n",
-    "outlook": f"{FIELDS}\nold one\nold two\n",
-    "outlook-rule": f"{'_' * 32}\n{FIELDS}\nold one\nold two\n",
+    "english": ("1a", f"{EN_HEAD}\n\nold one\n\nold two"),
+    "english-on-three-lines": ("1a", f"On Monday Agent\n<{AGENT}>\nwrote:\nold"),
+    "japanese": ("1a", f"{JA_HEAD}\nold one\nold two"),
+    "mailbox": ("1a", f"{AGENT} :\nold one\nold two"),
+    "outlook": ("1a", f"{FIELDS}\nold one\nold two"),
+    "outlook-rule": ("1a", f"{'_' * 32}\n{FIELDS}\nold one\nold two"),
     "outlook-japanese": (
-        "差出人: Agent\n送信日時: 金曜日\n宛先: op\n件名: x\n\nold\nold\n"
+        "1a",
+        "差出人: Agent\n送信日時: 金曜日\n宛先: op\n件名: x\n\nold\nold",
     ),
-    "original-message": f"-----Original Message-----\n{FIELDS}\nold one\nold two\n",
-    "forwarded": f"---------- Forwarded message ---------\n{FIELDS}\nold\nold\n",
-    "apple-forward": f"Begin forwarded message:\n\n{FIELDS}\n> old\n> old\n",
+    "original-message": ("1a", f"-----Original Message-----\n{FIELDS}\nold"),
+    "date-in-the-middle": ("はい", f"{FOUR}前の文"),
+    "date-first": ("はい", "日時：月曜日\n差出人：Agent\n宛先：op\n件名：x\n\n前の文"),
+    "date-first-english": ("Yes", "Date: Monday\nFrom: Agent\nTo: op\n\nold"),
+    "wrapped-subject": ("Yes", f"From: Agent\n{WRAPPED}Date: Monday\nTo: op\n\nold"),
+    "wrapped-subject-date-first": ("Yes", f"Date: Monday\nFrom: Agent\n{WRAPPED}\nold"),
+    "wrapped-japanese-subject": (
+        "はい",
+        "日時：月曜日\n差出人：Agent\n件名：長い件名の\n続き\n宛先：op\n\n前の文",
+    ),
+    "answer-below": ("", f"{FIELDS}\nold\n\nPlease wait for Monday."),
+    "answer-below-an-old-signature": ("", f"{FIELDS}\nold\n-- \nAgent\n\n1a"),
+    "his-own-form": (
+        "予約をお願いします。",
+        "日時：1月5日 10:00\n差出人：担当者\n件名：会議室の予約\n宛先：会議室担当\n"
+        "この時刻で確定してください。",
+    ),
+    "his-own-form-with-words-between": (
+        "予約をお願いします。",
+        "差出人：担当者\n件名：会議室の予約\n以下の時刻で確定してください。\n"
+        "日時：1月5日 10:00\n宛先：会議室担当\n利用人数は20名です。",
+    ),
+    "his-own-drawn-line": (
+        "予定は以下です。",
+        "____________\n日時：1月5日 10:00\n場所：会議室\n確定をお願いします。",
+    ),
 }
 
 
 @pytest.mark.parametrize("case", UNMARKED)
-def test_old_text_without_marks_is_dropped_and_counted(case):
+def test_a_head_without_marks_cuts_nothing_and_names_the_border(case):
     # Arrange
-    text = "1a\n\n" + UNMARKED[case]
+    above, below = UNMARKED[case]
+    # Act
+    body = strip_quoted(f"{above}\n{below}\n", AGENT)
+    # Assert
+    expected = f"{above}\n{BORDER}\n{below}".strip()
+    assert body == expected.replace("-- \n", "--\n")
+
+
+def test_the_border_is_named_once():
+    # Arrange
+    text = f"1a\n{FIELDS}\nold\n{FIELDS}\nolder\n"
+    # Act
+    body = strip_quoted(text)
+    # Assert
+    assert body.count(BORDER) == 1
+
+
+def test_quoted_lines_below_the_border_are_still_shortened():
+    # Arrange
+    text = f"1a\n{FIELDS}\nold\n> older one\n> older two\n2b\n"
+    # Act
+    body = strip_quoted(text)
+    # Assert
+    assert body == f"1a\n{BORDER}\n{FIELDS}\nold\n> older two\n2b\n{_quoted(2)}"
+
+
+def test_the_border_line_begins_as_its_readers_expect():
+    # Arrange
+    promised = "[border uncertain:"  # mail delivery splits a reply at this
+    # Act
+    lines = strip_quoted(f"1a\n{FIELDS}\nold").split("\n")
+    # Assert
+    assert [x for x in lines if x.startswith(promised)] == [BORDER]
+
+
+@pytest.mark.parametrize(
+    ("text", "beginning"),
+    [
+        ("1a\n> q", "[1 line marked as quoted;"),
+        ("1a\n> q\n> r", "[2 lines marked as quoted;"),
+        (
+            f"1a\nBegin forwarded message:\n{FIELDS}\nold",
+            "[a forwarded mail was not shown (",
+        ),
+    ],
+)
+def test_the_count_lines_begin_as_their_readers_expect(text, beginning):
+    # Arrange
+    mailbox = AGENT
+    # Act
+    last = strip_quoted(text, mailbox).split("\n")[-1]
+    # Assert
+    assert last.startswith(beginning)
+
+
+FAKES = {
+    "first-line": f"{BORDER}\n1a",
+    "after-spaces": f"  \u3000{BORDER}\n1a",
+    "other-words-and-case": "1a\n[Border uncertain: x]\n2b",
+    "below-a-quote": f"> q\n{BORDER}\n1a",
+    "in-a-quote": f"> {BORDER}\n1a",
+    "unicode-line-break": f"1a\u2028{BORDER}\u2029x\n2b",
+    "signs-that-are-dropped": "1a\n\u200b[bor\u200bder uncertain: x]",
+    "count-of-quotes": "1a\n[3 lines marked as quoted; x]",
+    "forward-notice": "1a\n[a forwarded mail was not shown (9 lines)]",
+}
+
+
+@pytest.mark.parametrize("case", FAKES)
+def test_a_line_of_the_mail_cannot_pose_as_one_of_ours(case):
+    # Arrange
+    ours = ("[border uncertain", "[3 lines marked", "[a forwarded mail was")
+    # Act
+    body = strip_quoted(FAKES[case])
+    # Assert
+    assert [x for x in body.splitlines() if x.lower().startswith(ours)] == []
+
+
+def test_a_line_that_poses_as_ours_is_still_shown():
+    # Arrange
+    text = f"1a\n{BORDER}\n2b"
+    # Act
+    body = strip_quoted(text)
+    # Assert
+    assert body == f"1a\n(written in the mail) {BORDER}\n2b"
+
+
+# --- a forwarded mail stays hidden, for it may hold a password; it is counted --------
+
+FORWARDED = {
+    "gmail": f"---------- Forwarded message ---------\n{FIELDS}\nold\nPassword: invented\n",
+    "apple": f"Begin forwarded message:\n\n{FIELDS}\n> old\n> Password: invented\n",
+    "japanese": f"---------- 転送メッセージ ----------\n{FIELDS}\nold\nPassword: invented\n",
+}
+
+
+@pytest.mark.parametrize("case", FORWARDED)
+def test_a_forwarded_mail_is_hidden_and_counted(case):
+    # Arrange
+    text = "1a\n\n" + FORWARDED[case]
     # Act
     body = strip_quoted(text, AGENT)
     # Assert
-    assert body == "1a\n[text below the quoted head was not shown (2 lines)]"
+    assert body == f"1a\n{NOTE} (2 lines)]"
+
+
+def test_every_word_above_a_forwarded_mail_is_shown():
+    # Arrange
+    above = f"first\n> q\n1a\n{FIELDS}\nstill his\n-- \nname\nlast"
+    # Act
+    body = strip_quoted(f"{above}\n{FORWARDED['gmail']}")
+    # Assert
+    assert body == (
+        f"first\n> q\n1a\n{BORDER}\n{FIELDS}\nstill his\n--\nname\nlast\n{_quoted(1)}\n{NOTE} (2 lines)]"
+    )
+
+
+def test_a_sentence_about_a_forwarded_message_is_no_forward():
+    # Arrange
+    text = "転送されたメッセージは読みました。\n進めてください。"
+    # Act
+    body = strip_quoted(text)
+    # Assert
+    assert body == text
 
 
 def test_the_notice_survives_a_configured_limit():
     # Arrange
-    text = "x" * 50 + "\n" + UNMARKED["outlook"]
+    text = "x" * 50 + "\n" + FORWARDED["gmail"]
     # Act
     body = strip_quoted(text, max_body_chars=10)
     # Assert
@@ -177,13 +351,16 @@ HTML_ANSWERS = {
     "between": (
         f"<div>{EN_HEAD.replace('<', '&lt;')}<br></div>{CITE}<p>1. merge it?</p>"
         f"</blockquote><p>1a</p>{CITE}<div>2. release<br>it?</div></blockquote>2b",
-        "> 1. merge it?\n1a\n> it?\n2b",
+        f"> 1. merge it?\n1a\n> it?\n2b\n{_quoted(4)}",
     ),
     "nested": (
         f"{CITE}new{CITE}older</blockquote></blockquote><div>1a</div>",
-        "> older\n1a",
+        f"> older\n1a\n{_quoted(2)}",
     ),
-    "history-at-the-end": (f"<p>1a</p>{CITE}<p>old</p><p>old</p></blockquote>", "1a"),
+    "history-at-the-end": (
+        f"<p>1a</p>{CITE}<p>old</p><p>old</p></blockquote>",
+        f"1a\n{_quoted(2)}",
+    ),
     "gmail-indent-is-his-text": (
         '<b>1a</b><blockquote style="margin:0 0 0 40px;border:none;padding:0px">'
         "and more</blockquote>",
@@ -220,4 +397,48 @@ def test_answers_in_a_flowed_mail_are_shown():
     # Act
     body = extract_reply_body(message, AGENT, config=InboxConfig())
     # Assert
-    assert body == "> shall we merge it today?\n1a"
+    assert body == f"> shall we merge it today?\n1a\n{_quoted(2)}"
+
+
+# --- 36 invented mails of an independent reviewer, kept as they were given ----------
+# (Outlook, Gmail, iPhone) Old words may only stand below BORDER or in a quoted line.
+
+HERE = Path(__file__).parent / "mail_matrix"
+CASES = json.loads((HERE / "cases.json").read_text(encoding="utf-8"))
+IDS = [case["case"] for case in CASES]
+
+
+def _authored(case) -> str:
+    raw = (HERE / case["message"]).read_bytes()
+    message = email.message_from_bytes(raw, policy=email.policy.default)
+    body = extract_reply_body(message, "agent@example.invalid", config=InboxConfig())
+    return "\n".join(x for x in body.split("\n") if not x.lstrip().startswith(">"))
+
+
+def test_all_mails_are_there():
+    # Arrange
+    names = {path.name for path in (HERE / "messages").glob("*.eml")}
+    # Act
+    used = {Path(case["message"]).name for case in CASES}
+    # Assert
+    assert used == names and len(CASES) == 36
+
+
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_no_new_word_is_lost(case):
+    # Arrange
+    words = case["expected_authored_contains"]
+    # Act
+    body = _authored(case)
+    # Assert
+    assert [x for x in words if x not in body] == []
+
+
+@pytest.mark.parametrize("case", CASES, ids=IDS)
+def test_no_old_word_stands_above_the_border(case):
+    # Arrange
+    words = case["expected_authored_excludes"]
+    # Act
+    above = _authored(case).split(BORDER)[0]
+    # Assert
+    assert [x for x in words if x in above] == []

@@ -23,14 +23,23 @@ What it does, in order:
 1. `plain_text(message)`: the `text/plain` part, or `text/html` converted
    (scripts and styles dropped). Attachments are never read.
 2. `strip_quoted(text, mailbox)`: control and bidi characters removed, then
-   every line he wrote, above, between and below the quotes. Of the quoted lines
-   (`>`, or `<blockquote>` in HTML) only the one directly above each answer
-   stays, shortened to 100 characters, so one sees what he answers. Lines such
-   as `On ... wrote:` or `2026年12月21日 ... のメール:` and the signature below
-   `-- ` are left out. Old text without `>` (below an Outlook `From:`/`Sent:`
-   block, `-----Original Message-----`, a forwarded mail) cannot be told from
-   his: it is dropped, and the last line says
-   `[text below the quoted head was not shown (N lines)]`.
+   every line he wrote, above, between and below the quotes, his signature
+   included. Only what the mail itself marks as old is left out, always with a
+   count at the end:
+   - quoted lines (`>`, or `<blockquote>` in HTML) and the line that introduces
+     them (`On ... wrote:`, `2026年12月21日 ... のメール:`). The one directly above
+     each answer stays, shortened to 100 characters, so one sees what he answers:
+     `[N lines marked as quoted; only the one above an answer is shown]`.
+   - a forwarded mail, for it may hold a password:
+     `[a forwarded mail was not shown (N lines)]`.
+
+   Old text without `>` (below an Outlook `From:`/`Sent:` block,
+   `-----Original Message-----`) cannot be told from his. It is shown whole, below
+   `[border uncertain: an old mail may begin here; nothing below was left out]`.
+   Read all of it: his answer may stand below the old mail, and old text there is
+   not his answer. A program may split the body at the first line that starts with
+   `[border uncertain:`; a line of the mail itself that looks like one of these
+   added lines is shown with `(written in the mail) ` in front.
 3. `limit_body(body, max_body_chars)`: nothing, unless a limit is configured.
 
 ## No cut by default; the limit is a config knob

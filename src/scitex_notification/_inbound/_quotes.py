@@ -1,21 +1,35 @@
 #!/usr/bin/env python3
 """Tell the lines a writer wrote from the old mail he answers.
 
-Rule: never lose a line of his. A line counts as the head of a quote ("On ...
-wrote:") only on clear signs; in doubt it is shown.
+Rule: never lose a line of his. Only what the mail itself marks as old is left
+out, and it is counted: lines with ``>``, the line that introduces them, and a
+forwarded mail (it may hold a password). His signature is shown: a P.S. may stand
+below it. Where only a head such as
+"From: / Date: / To:" hints at an old mail, nothing is left out: the text is shown
+whole, with BORDER above that head. So the search for a head may be generous: a
+wrong hit costs one extra line, never his words.
 """
 
 from __future__ import annotations
 
 import re
-from itertools import takewhile
 
 #: The quoted line above an answer is shortened to this many characters.
 MAX_QUOTED_CHARS = 100
 
+#: Stands above the first line that may belong to an old mail; all below is shown.
+#: Mail delivery splits a reply at "[border uncertain:": do not change that part.
+BORDER = "[border uncertain: an old mail may begin here; nothing below was left out]"
+
+#: A line of the mail that looks like one of the lines this package adds.
+_POSES = re.compile(
+    r"^\s*\[(border uncertain|\d+ lines? marked as quoted|a forwarded mail was not)",
+    re.I,
+)
+
 _FORWARD = re.compile(
-    r"^(-{2,}\s*(Forwarded message|転送メッセージ)"
-    r"|Begin forwarded message\s*:|転送されたメッセージ\s*[:：]?)",
+    r"^(-{2,}\s*(Forwarded message|転送メッセージ)[-\s]*"
+    r"|Begin forwarded message\s*:|転送されたメッセージ\s*[:：]?)$",
     re.I,
 )
 _ORIGINAL = re.compile(r"^-{2,}\s*(Original Message|元のメッセージ)", re.I)
@@ -24,12 +38,12 @@ _FIELD = re.compile(
     r"^\*{0,2}(From|Sent|Date|To|Cc|Subject|差出人|送信日時|日時|日付|宛先|件名)\*{0,2}\s*[:：]",
     re.I,
 )
-_FROM = re.compile(r"^\*{0,2}(From|差出人)\b", re.I)
-_SENT = re.compile(r"^\*{0,2}(Sent|Date|送信日時|日付)\b", re.I)
-# "日時:" is also an everyday word (a meeting), so it needs more signs of a mail.
-_WHEN = re.compile(r"^\*{0,2}日時\b")
-_SUBJECT = re.compile(r"^\*{0,2}(Subject|件名)\b", re.I)
-_TO = re.compile(r"^\*{0,2}(To|宛先)\b", re.I)
+_KINDS = (
+    re.compile(r"^\*{0,2}(From|差出人)\b", re.I),
+    re.compile(r"^\*{0,2}(Sent|Date|送信日時|日時|日付)\b", re.I),
+    re.compile(r"^\*{0,2}(To|宛先)\b", re.I),
+    re.compile(r"^\*{0,2}(Subject|件名)\b", re.I),
+)
 _DATED = re.compile(r"^(On\b|\d{4}[年/-]\s*\d{1,2}[月/-]\s*\d{1,2})")
 _WROTE = re.compile(r"(\bwrote|のメッセージ|のメール|が書きました)\s*[:：]?$", re.I)
 _ADDRESS = re.compile(r"<[^<>\s]+@[^<>\s]+>")
@@ -74,62 +88,37 @@ def _attribution_end(lines: list[str], start: int, mailbox: str | None) -> int |
     return None
 
 
-def _is_full_head(lines: list[str], index: int) -> bool:
-    """Do From, a date, Subject and To stand here, directly below one another?
+def _may_be_head(lines: list[str], index: int) -> bool:
+    """May an old mail without ``>`` marks begin here (Outlook, a drawn line)?
 
-    A date first counts only when it is the only one: with a second date below, it
-    may be the writer's own line above the head, and it is shown.
+    Three of From, date, To and Subject, or From with a date, before the next
+    blank line. Other lines may stand between them: a long subject is wrapped.
     """
-    head = [x.strip() for x in lines[index : index + 7]]
-    head = list(takewhile(_FIELD.match, head))
-    dates = [i for i, x in enumerate(head) if _SENT.match(x) or _WHEN.match(x)]
-    if not dates or (dates[0] == 0 and len(dates) > 1):
-        return False
-    return all(any(map(sign.match, head)) for sign in (_FROM, _SUBJECT, _TO))
-
-
-def _is_block_head(lines: list[str], index: int) -> bool:
-    """Does an old mail without ``>`` marks begin here (Outlook, a forward)?"""
     line = lines[index].strip()
-    if _FORWARD.match(line) or _ORIGINAL.match(line):
+    if _ORIGINAL.match(line):
         return True
     if _RULE.match(line):
         after = _next_text(lines, index + 1)
-        if after == len(lines) or not _FIELD.match(lines[after].strip()):
-            return False
-        return not _WHEN.match(lines[after].strip()) or _is_full_head(lines, after)
+        return after < len(lines) and bool(_FIELD.match(lines[after].strip()))
     if not _FIELD.match(line):
         return False
-    if _SENT.match(line) or _WHEN.match(line):
-        return _is_full_head(lines, index)
-    if not _FROM.match(line):
-        return False
-    fields = [x.strip() for x in lines[index : index + 5] if _FIELD.match(x.strip())]
-    if any(map(_SENT.match, fields)):
-        return True
-    return _is_full_head(lines, index)
+    found = set()
+    for text in map(str.strip, lines[index : index + 10]):
+        if not text:
+            break
+        if _FIELD.match(text):
+            found.update(n for n, kind in enumerate(_KINDS) if kind.match(text))
+    return len(found) >= 3 or {0, 1} <= found
 
 
-def _old_lines(
-    lines: list[str], index: int, mailbox: str | None
-) -> tuple[int, bool, int] | None:
-    """(where the old text begins, is it marked with ``>``, its lines), or None."""
-    end = _attribution_end(lines, index, mailbox)
-    if end is not None:
-        begin = _next_text(lines, end)
-        rest = [x for x in lines[begin:] if x.strip()]
-        return begin, any(map(_is_quoted, rest)), len(rest)
-    if not _is_block_head(lines, index):
-        return None
-    begin = index + 1
-    while begin < len(lines) and (
-        not lines[begin].strip() or _FIELD.match(lines[begin].strip())
+def _forwarded_lines(lines: list[str], index: int) -> int:
+    """How many lines the mail forwarded at ``index`` has, below its head."""
+    index += 1
+    while index < len(lines) and (
+        not lines[index].strip() or _FIELD.match(lines[index].strip())
     ):
-        begin += 1
-    rest = [x for x in lines[begin:] if x.strip()]
-    # A forwarded mail may hold a password: it is never shown, marked or not.
-    marked = bool(rest) and _is_quoted(rest[0])
-    return begin, marked and not _FORWARD.match(lines[index].strip()), len(rest)
+        index += 1
+    return sum(1 for x in lines[index:] if x.strip())
 
 
 class _Quote:
@@ -137,6 +126,7 @@ class _Quote:
 
     def __init__(self):
         self.last, self.depth, self.goes_on, self.forwarded = "", 0, False, False
+        self.count = 0  # all quoted lines so far
 
     def add(self, line: str) -> None:
         marks = re.match(r"[>\s]*", line).group()
@@ -144,6 +134,7 @@ class _Quote:
         if not words:
             self.goes_on = False
             return
+        self.count += 1
         # format=flowed: a line that ends with a space goes on in the next one.
         joined = self.goes_on and depth == self.depth
         self.last = self.last + words if joined else words
@@ -157,33 +148,37 @@ class _Quote:
         return "> " + text
 
 
-def own_lines(lines: list[str], mailbox: str | None = None) -> tuple[list[str], int]:
-    """(the writer's lines, each answer below the line it answers; lines not shown).
+def own_lines(
+    lines: list[str], mailbox: str | None = None
+) -> tuple[list[str], int, int]:
+    """(the lines to show, how many quoted lines there are, how many forwarded).
 
-    The number counts the old lines without ``>`` marks below a head: his own
-    could be among them, so the caller has to say that they were dropped.
+    Each answer stands below the quoted line it answers. The quoted lines include
+    those that introduce them. Everything else is shown, below BORDER when it may
+    be old.
     """
     kept: list[str] = []
-    quote, in_signature = _Quote(), False
+    quote, uncertain, introducing = _Quote(), False, 0
     index = 0
     while index < len(lines):
         line = lines[index]
         if _is_quoted(line):
             quote.add(line)
-            in_signature = False
             index += 1
             continue
         quote.goes_on = False
-        old = _old_lines(lines, index, mailbox)
-        if old is not None:
-            index, marked, count = old
-            if not marked:
-                return kept, count
-            in_signature = False
-            continue
+        if _FORWARD.match(line.strip()):
+            return kept, quote.count + introducing, _forwarded_lines(lines, index)
+        end = _attribution_end(lines, index, mailbox)
+        if end is not None:
+            begin = _next_text(lines, end)
+            if begin < len(lines) and _is_quoted(lines[begin]):
+                introducing += end - index
+                index = begin
+                continue
+        border = not uncertain and (end is not None or _may_be_head(lines, index))
         index += 1
-        in_signature = in_signature or line == "-- "
-        if in_signature or (quote.last and not line.strip()):
+        if quote.last and not line.strip():
             continue
         if quote.last:
             while kept and not kept[-1]:
@@ -191,8 +186,12 @@ def own_lines(lines: list[str], mailbox: str | None = None) -> tuple[list[str], 
             if not quote.forwarded:
                 kept.append(quote.shown())
             quote.last = ""
-        kept.append(line.rstrip())
-    return kept, 0
+        if border:
+            uncertain = True
+            kept.append(BORDER)
+        poses = _POSES.match(line)  # nobody may fake the border
+        kept.append(("(written in the mail) " if poses else "") + line.rstrip())
+    return kept, quote.count + introducing, 0
 
 
 # EOF

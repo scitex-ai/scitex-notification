@@ -169,73 +169,32 @@ def test_invalid_limit_is_refused_loudly(tmp_path, bad):
 # --- quote / attribution stripping --------------------------------
 
 
-#: The line that stands for one old line without ``>`` marks.
-CUT = "\n[text below the quoted head was not shown (1 line)]"
+def _quoted(count: int) -> str:
+    """The last line of a body: how many quoted lines the mail had."""
+    lines = "1 line" if count == 1 else f"{count} lines"
+    return f"[{lines} marked as quoted; only the one above an answer is shown]"
 
 
 @pytest.mark.parametrize(
     "text, expected",
     [
-        ("OK, go ahead.\n\nOn Mon, 21 Dec 2026, Agent wrote:\n> old", "OK, go ahead."),
+        ("OK, go ahead.\n\nOn Mon, 21 Dec 2026, Agent wrote:\n> old", "OK, go ahead.\n" + _quoted(2)),
         (
             "1b で。\n\n2026年12月21日(月) 10:00 Agent <agent@scitex.ai>:\n> 旧",
-            "1b で。",
+            "1b で。\n" + _quoted(2),
         ),
-        ("了解\n\nAgent のメッセージ:\n> 旧", "了解"),
-        ("Yes\n-----Original Message-----\nFrom: x", "Yes"),
+        ("了解\n\nAgent のメッセージ:\n> 旧", "了解\n" + _quoted(2)),
         ("Yes\n---------- Forwarded message ---------\nFrom: x", "Yes"),
-        ("Yes\n________________________________\nFrom: x", "Yes"),
-        ("Yes\nFrom: Agent\nSent: Monday\nTo: op", "Yes"),
-        ("はい\n差出人: Agent\n送信日時: 月曜日", "はい"),
-        ("はい\n差出人: Agent\n件名: x\n日時: 月曜日\n宛先: op", "はい"),
         ("明日です\n日時: 1月5日 10:00\n場所: 会議室", "明日です\n日時: 1月5日 10:00\n場所: 会議室"),
-        (
-            "予約をお願いします。\n差出人：担当者\n件名：会議室の予約\n以下の時刻で確定してください。\n日時：1月5日 10:00\n宛先：会議室担当\n利用人数は20名です。",
-            "予約をお願いします。\n差出人：担当者\n件名：会議室の予約\n以下の時刻で確定してください。\n日時：1月5日 10:00\n宛先：会議室担当\n利用人数は20名です。",
-        ),
-        # A writer's own notes with 日時 are kept, also below a 差出人 line or a drawn rule.
+        # A writer's own note with 日時 is no head.
         (
             "申請内容\n差出人：担当者\n\n日時：1月5日 10:00\n場所：会議室\n予約をお願いします。",
             "申請内容\n差出人：担当者\n\n日時：1月5日 10:00\n場所：会議室\n予約をお願いします。",
         ),
-        (
-            "予定は以下です。\n____________\n日時：1月5日 10:00\n場所：会議室\n確定をお願いします。",
-            "予定は以下です。\n____________\n日時：1月5日 10:00\n場所：会議室\n確定をお願いします。",
-        ),
-        # A quoted head may begin with the date.
-        ("はい\n日時: 月曜日\n差出人: Agent\n件名: x\n宛先: op\n前の文", "はい" + CUT),
-        ("はい\n日時：月曜日\n差出人：Agent\n宛先：op\nCc：x\n件名：x\n\n前の文", "はい" + CUT),
-        ("Yes\nDate: Monday\nFrom: Agent\nSubject: x\nTo: op\nold text", "Yes" + CUT),
-        ("はい\n____________\n日時: 月曜日\n差出人: Agent\n件名: x\n宛先: op\n前の文", "はい" + CUT),
-        # The writer's own date directly above a quoted head stays.
-        (
-            "日時：1月5日 10:00\n差出人：Agent\n件名：x\n日時：月曜日\n宛先：op\n前の文",
-            "日時：1月5日 10:00" + CUT,
-        ),
-        (
-            "日時：1月5日 10:00\n差出人：Agent\n件名：x\n宛先：op\n日時：月曜日\n前の文",
-            "日時：1月5日 10:00" + CUT,
-        ),
-        # The old mail itself may begin with a date, directly below its head.
-        ("はい\n差出人: Agent\n件名: x\n日時: 月曜日\n宛先: op\n日時: 火曜日\n前の文", "はい" + CUT),
-        # A date first is no head while one of the other three is missing or apart.
-        (
-            "日時：1月5日 10:00\n件名：会議\n宛先：全員\nお願いします。",
-            "日時：1月5日 10:00\n件名：会議\n宛先：全員\nお願いします。",
-        ),
-        (
-            "日時：1月5日 10:00\n差出人：担当者\nこの件です。\n件名：会議\n宛先：全員\nお願いします。",
-            "日時：1月5日 10:00\n差出人：担当者\nこの件です。\n件名：会議\n宛先：全員\nお願いします。",
-        ),
-        ("Yes\n-- \nsignature", "Yes"),
+        ("Yes\n-- \nname\nP.S. wait", "Yes\n--\nname\nP.S. wait"),
         (
             "> quoted first\n\nreal reply\n> later quote\nmore",
-            "> quoted first\nreal reply\n> later quote\nmore",
-        ),
-        ("Yes\nagent@scitex.ai :\nold", "Yes\n[text below the quoted head was not shown (1 line)]"),
-        (
-            "Yes\nOn Monday Agent\n<agent@scitex.ai>\nwrote:\nold",
-            "Yes\n[text below the quoted head was not shown (1 line)]",
+            "> quoted first\nreal reply\n> later quote\nmore\n" + _quoted(2),
         ),
         ("a\r\nb\tc\u202e\x07", "a\nb    c"),
     ],
@@ -280,4 +239,4 @@ def test_html_body_is_converted_and_stripped():
     # Act
     body = extract_reply_body(message, AGENT, config=InboxConfig())
     # Assert
-    assert body == "了解しました\n次へ進めてください"
+    assert body == "了解しました\n次へ進めてください\n" + _quoted(1)
