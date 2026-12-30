@@ -24,7 +24,11 @@ _FIELD = re.compile(
     re.I,
 )
 _FROM = re.compile(r"^\*{0,2}(From|差出人)\b", re.I)
-_SENT = re.compile(r"^\*{0,2}(Sent|Date|送信日時|日時|日付)\b", re.I)
+_SENT = re.compile(r"^\*{0,2}(Sent|Date|送信日時|日付)\b", re.I)
+# "日時:" is also an everyday word (a meeting), so it needs more signs of a mail.
+_WHEN = re.compile(r"^\*{0,2}日時\b")
+_SUBJECT = re.compile(r"^\*{0,2}(Subject|件名)\b", re.I)
+_TO = re.compile(r"^\*{0,2}(To|宛先)\b", re.I)
 _DATED = re.compile(r"^(On\b|\d{4}[年/-]\s*\d{1,2}[月/-]\s*\d{1,2})")
 _WROTE = re.compile(r"(\bwrote|のメッセージ|のメール|が書きました)\s*[:：]?$", re.I)
 _ADDRESS = re.compile(r"<[^<>\s]+@[^<>\s]+>")
@@ -76,11 +80,15 @@ def _is_block_head(lines: list[str], index: int) -> bool:
         return True
     if _RULE.match(line):
         after = _next_text(lines, index + 1)
-        return after < len(lines) and bool(_FIELD.match(lines[after].strip()))
+        if after == len(lines) or not _FIELD.match(lines[after].strip()):
+            return False
+        return not _WHEN.match(lines[after].strip())
+    if not (_FIELD.match(line) and _FROM.match(line)):
+        return False
     fields = [x.strip() for x in lines[index : index + 5] if _FIELD.match(x.strip())]
-    return bool(
-        _FIELD.match(line) and _FROM.match(line) and any(map(_SENT.match, fields))
-    )
+    if any(map(_SENT.match, fields)):
+        return True
+    return all(any(map(sign.match, fields)) for sign in (_WHEN, _SUBJECT, _TO))
 
 
 def _old_lines(
