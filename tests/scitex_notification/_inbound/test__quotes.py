@@ -429,14 +429,23 @@ def test_a_plain_forward_line_hides_text_without_header_lines(line):
     assert body == f"1a\n{NOTE} (2 lines)]"
 
 
-@pytest.mark.parametrize("mark", ["", "> "])
-def test_header_lines_below_make_an_unusual_line_a_forward(mark):
+def test_header_lines_below_make_an_unusual_line_a_forward():
     # Arrange
-    text = f"1a\n--- Forwarded message no. 3\n\n{mark}From: A\n{mark}Date: x\n{mark}Password: invented"
+    text = "1a\n--- Forwarded message no. 3\n\nFrom: A\nDate: x\nPassword: invented"
     # Act
     body = strip_quoted(text)
     # Assert
     assert body == f"1a\n{NOTE} (4 lines)]"
+
+
+@pytest.mark.parametrize("line", [*FORWARD_LINES, "--- Forwarded message handling ---"])
+def test_below_a_forward_marked_as_quoted_his_words_are_shown(line):
+    # Arrange
+    quoted = "> From: A\n> Subject: x\n>\n> Password: invented"
+    # Act
+    body = strip_quoted(f"1a\n{line}\n\n{quoted}\n\nKeep it disabled.")
+    # Assert
+    assert body == f"1a\n{BORDER}\n{line}\nKeep it disabled.\n{_quoted(3)}"
 
 
 @pytest.mark.parametrize(
@@ -477,16 +486,13 @@ def test_his_words_between_header_lines_are_not_hidden(below, his):
     assert his in body.split("\n") and NOTE not in body
 
 
-@pytest.mark.parametrize("mark", ["", "> "])
-def test_an_indented_header_line_goes_on(mark):
+def test_an_indented_header_line_goes_on():
     # Arrange
-    head = f"{mark}Subject: long\n{mark}  goes on\n{mark}From: A"
+    text = "1a\n--- Forwarded message no. 3\nSubject: long\n  goes on\nFrom: A\nPassword: x"
     # Act
-    body = strip_quoted(
-        f"1a\n--- Forwarded message no. 3\n{mark}\n{head}\n{mark}Password: x"
-    )
+    body = strip_quoted(text)
     # Assert
-    assert body.startswith(f"1a\n{NOTE}")
+    assert body == f"1a\n{NOTE} (5 lines)]"
 
 
 def test_a_sentence_about_a_forwarded_message_is_no_forward():

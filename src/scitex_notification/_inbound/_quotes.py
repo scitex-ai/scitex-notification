@@ -154,39 +154,37 @@ def _looks_like_head(lines: list[str], index: int) -> bool:
 def _is_header_block(lines: list[str], index: int) -> bool:
     """Do two kinds of header lines stand here with nothing between them?
 
-    What is below may be hidden, so any other line ends the block, also one with
-    more or fewer ``>``. Only an indented line continues a header line.
+    What is below may be hidden, so any other line ends the block. Only an indented
+    line continues a header line.
     """
-    while index < len(lines) and not lines[index].strip("> "):
-        index += 1
-    fields, depth = [], None
+    fields: list[str] = []
     for line in lines[index : index + 20]:
-        marks = re.match(r"(?:\s*>)*", line).group()
-        text = line[len(marks) :]
-        text = text[1:] if marks and text.startswith(" ") else text
-        depth = marks.count(">") if depth is None else depth
-        if marks.count(">") != depth:
-            break
-        if _FIELD.match(text.strip()):
-            fields.append(text.strip())
-        elif not (fields and text.strip() and text[0] in " \u3000"):
+        if _FIELD.match(line.strip()):
+            fields.append(line.strip())
+        elif not (fields and line.strip() and line[0] in " \u3000"):
             break
     return len(_kinds(fields)) >= 2
 
 
-def _is_forward(lines: list[str], index: int) -> bool:
-    """Does a forwarded mail begin here? An unusual line needs header lines below."""
-    line = lines[index].strip()
-    return bool(
-        _FORWARD.match(line)
-        or (_FORWARD_WORDS.match(line) and _is_header_block(lines, index + 1))
-    )
+def _forward_at(lines: list[str], index: int) -> str | None:
+    """Does a forwarded mail begin at this line, and how is its text marked?
+
+    "marked": behind ``>``, so what has no ``>`` below it is the writer's. "bare": it
+    cannot be told from his words. A line with unusual words needs header lines below.
+    """
+    line, below = lines[index].strip(), _next_text(lines, index + 1)
+    if not (_FORWARD.match(line) or _FORWARD_WORDS.match(line)):
+        return None
+    if below < len(lines) and _is_quoted(lines[below]):
+        return "marked"
+    bare = _FORWARD.match(line) or _is_header_block(lines, below)
+    return "bare" if bare else None
 
 
 def _may_be_old(lines: list[str], index: int) -> bool:
     """May an old mail without ``>`` marks begin here (Outlook, a drawn line)?"""
     line = lines[index].strip()
-    if _ORIGINAL.match(line) or _FORWARD_WORDS.match(line):
+    if any(x.match(line) for x in (_ORIGINAL, _FORWARD, _FORWARD_WORDS)):
         return True
     if _RULE.match(line):
         after = _next_text(lines, index + 1)
@@ -241,12 +239,15 @@ def own_lines(
             index += 1
             continue
         quote.goes_on = False
-        if _is_forward(lines, index):
+        forward = _forward_at(lines, index)
+        if forward == "bare":
             return (
                 kept,
                 quote.count,
                 sum(1 for x in lines[index:] if x.strip()),
             )
+        # Its last line may be a password: it is not repeated above his answer.
+        quote.forwarded = quote.forwarded or forward == "marked"
         end = _introduction_end(lines, index, mailbox)
         if end is not None:
             while kept and not kept[-1]:

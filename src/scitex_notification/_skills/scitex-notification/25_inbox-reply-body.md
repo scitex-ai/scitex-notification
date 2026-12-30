@@ -32,7 +32,8 @@ What it does, in order:
    - a forwarded mail, for it may hold a password:
      `[a forwarded mail was not shown (N lines)]`. An answer below it is hidden too.
      A line that only resembles a forward line needs two header lines directly below it;
-     without them everything is shown, below the border line.
+     without them everything is shown, below the border line. If the forwarded text
+     is marked with `>`, only those lines are left out, and none of them is repeated.
 
    The line that introduces a quote is shown in brackets, not left out:
    `[above the quote: On Mon, 21 Dec 2026 at 10:00, ... wrote:]`. It is normally the
