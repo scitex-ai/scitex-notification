@@ -347,6 +347,47 @@ def test_every_word_above_a_forwarded_mail_is_shown():
     )
 
 
+@pytest.mark.parametrize(
+    "line", [x for x in FORWARD_LINES if x[-1] != "x" and "A" not in x]
+)
+def test_a_plain_forward_line_hides_text_without_header_lines(line):
+    # Arrange
+    text = f"1a\n{line}\nPassword: invented"
+    # Act
+    body = strip_quoted(text)
+    # Assert
+    assert body == f"1a\n{NOTE} (2 lines)]"
+
+
+@pytest.mark.parametrize("mark", ["", "> "])
+def test_header_lines_below_make_an_unusual_line_a_forward(mark):
+    # Arrange
+    text = f"1a\n--- Forwarded message no. 3\n\n{mark}From: A\n{mark}Date: x\n{mark}Password: invented"
+    # Act
+    body = strip_quoted(text)
+    # Assert
+    assert body == f"1a\n{NOTE} (4 lines)]"
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "--- Forwarded message handling ---",
+        "--- 転送メッセージの扱い ---",
+        "Begin forwarded message: use that exact label when you write the guide.",
+        "転送されたメッセージ：この言葉を使ってください。",
+        "--- Forwarded message rules ---\nTo: everybody",
+    ],
+)
+def test_his_own_line_about_forwards_hides_nothing(line):
+    # Arrange
+    text = f"1a\n{line}\nPlease release it.\n\n2b"
+    # Act
+    body = strip_quoted(text)
+    # Assert
+    assert body == f"1a\n{BORDER}\n{line}\nPlease release it.\n\n2b"
+
+
 def test_a_sentence_about_a_forwarded_message_is_no_forward():
     # Arrange
     text = "転送されたメッセージは読みました。\n進めてください。"

@@ -13,6 +13,7 @@ wrong hit costs one extra line, never his words.
 from __future__ import annotations
 
 import re
+from itertools import takewhile
 
 #: The quoted line above an answer is shortened to this many characters.
 MAX_QUOTED_CHARS = 100
@@ -27,10 +28,16 @@ _POSES = re.compile(
     re.I,
 )
 
-#: Whatever follows on the line: a form that is missed here would show a password.
+#: The line of a forward alone, as mail programs write it.
 _FORWARD = re.compile(
+    r"^(-{2,}\s*(Forwarded message|転送メッセージ)\s*[:：]?[-\s]*"
+    r"|Begin forwarded message\s*:|転送されたメッセージ\s*[:：]?)$",
+    re.I,
+)
+#: The same words with more on the line: a forward, or the writer's own heading.
+_FORWARD_WORDS = re.compile(
     r"^(-{2,}\s*(Forwarded message|転送メッセージ)"
-    r"|Begin forwarded message\s*:|転送されたメッセージ\s*([:：]|$))",
+    r"|Begin forwarded message\s*:|転送されたメッセージ\s*[:：])",
     re.I,
 )
 _ORIGINAL = re.compile(r"^-{2,}\s*(Original Message|元のメッセージ)", re.I)
@@ -89,27 +96,41 @@ def _attribution_end(lines: list[str], start: int, mailbox: str | None) -> int |
     return None
 
 
-def _may_be_head(lines: list[str], index: int) -> bool:
-    """May an old mail without ``>`` marks begin here (Outlook, a drawn line)?
+def _is_head(lines: list[str], index: int) -> bool:
+    """Do the header lines of a mail begin here?
 
     Two of From, date, To and Subject before the next blank line. Other lines may
     stand between them: a long subject is wrapped.
     """
+    texts = [x.lstrip("> ").strip() for x in lines[index : index + 10]]
+    if not texts or not _FIELD.match(texts[0]):
+        return False
+    found = set()
+    for text in takewhile(bool, texts):
+        if _FIELD.match(text):
+            found.update(n for n, kind in enumerate(_KINDS) if kind.match(text))
+    return len(found) >= 2
+
+
+def _is_forward(lines: list[str], index: int) -> bool:
+    """Does a forwarded mail begin here? An unusual line needs header lines below."""
     line = lines[index].strip()
-    if _ORIGINAL.match(line):
+    return bool(
+        _FORWARD.match(line)
+        or _FORWARD_WORDS.match(line)
+        and _is_head(lines, _next_text(lines, index + 1))
+    )
+
+
+def _may_be_old(lines: list[str], index: int) -> bool:
+    """May an old mail without ``>`` marks begin here (Outlook, a drawn line)?"""
+    line = lines[index].strip()
+    if _ORIGINAL.match(line) or _FORWARD_WORDS.match(line):
         return True
     if _RULE.match(line):
         after = _next_text(lines, index + 1)
         return after < len(lines) and bool(_FIELD.match(lines[after].strip()))
-    if not _FIELD.match(line):
-        return False
-    found = set()
-    for text in map(str.strip, lines[index : index + 10]):
-        if not text:
-            break
-        if _FIELD.match(text):
-            found.update(n for n, kind in enumerate(_KINDS) if kind.match(text))
-    return len(found) >= 2
+    return _is_head(lines, index)
 
 
 class _Quote:
@@ -130,7 +151,9 @@ class _Quote:
         joined = self.goes_on and depth == self.depth
         self.last = self.last + words if joined else words
         self.depth, self.goes_on = depth, words.endswith(" ")
-        self.forwarded = self.forwarded or bool(_FORWARD.match(words))
+        self.forwarded = self.forwarded or bool(
+            _FORWARD_WORDS.match(words) or _FORWARD.match(words)
+        )
 
     def shown(self) -> str:
         text = " ".join(self.last.split())
@@ -158,7 +181,7 @@ def own_lines(
             index += 1
             continue
         quote.goes_on = False
-        if _FORWARD.match(line.strip()):
+        if _is_forward(lines, index):
             return (
                 kept,
                 quote.count + introducing,
@@ -171,7 +194,7 @@ def own_lines(
                 introducing += end - index
                 index = begin
                 continue
-        border = not uncertain and (end is not None or _may_be_head(lines, index))
+        border = not uncertain and (end is not None or _may_be_old(lines, index))
         index += 1
         if quote.last and not line.strip():
             continue
