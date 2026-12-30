@@ -8,6 +8,7 @@ wrote:") only on clear signs; in doubt it is shown.
 from __future__ import annotations
 
 import re
+from itertools import takewhile
 
 #: The quoted line above an answer is shortened to this many characters.
 MAX_QUOTED_CHARS = 100
@@ -88,7 +89,10 @@ def _is_block_head(lines: list[str], index: int) -> bool:
     fields = [x.strip() for x in lines[index : index + 5] if _FIELD.match(x.strip())]
     if any(map(_SENT.match, fields)):
         return True
-    return all(any(map(sign.match, fields)) for sign in (_WHEN, _SUBJECT, _TO))
+    # Only lines directly below one another: the writer's words between them end the head.
+    head = [x.strip() for x in lines[index : index + 5]]
+    head = list(takewhile(_FIELD.match, head))
+    return all(any(map(sign.match, head)) for sign in (_WHEN, _SUBJECT, _TO))
 
 
 def _old_lines(
