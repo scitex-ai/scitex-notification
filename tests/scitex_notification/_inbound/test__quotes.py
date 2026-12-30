@@ -137,7 +137,6 @@ def test_the_quoted_line_is_shortened_to_100_characters(length, expected):
         "He wrote:\nnever mind",
         "a\n__________\nb",
         "a\n--\nb",
-        "From: Tokyo\nTo: Osaka\nby train",
     ],
 )
 def test_a_line_of_his_that_resembles_a_head_is_kept(text):
@@ -189,6 +188,9 @@ UNMARKED = {
     ),
     "answer-below": ("", f"{FIELDS}\nold\n\nPlease wait for Monday."),
     "answer-below-an-old-signature": ("", f"{FIELDS}\nold\n-- \nAgent\n\n1a"),
+    "two-signs-only": ("1a", "From: Agent\nSubject: x\n\nold"),
+    "two-signs-only-japanese": ("はい", "件名：x\n差出人：Agent\n前の文"),
+    "his-own-two-lines": ("Take the train.", "From: Tokyo\nTo: Osaka\nat noon"),
     "his-own-form": (
         "予約をお願いします。",
         "日時：1月5日 10:00\n差出人：担当者\n件名：会議室の予約\n宛先：会議室担当\n"
@@ -298,31 +300,50 @@ def test_a_line_that_poses_as_ours_is_still_shown():
 
 # --- a forwarded mail stays hidden, for it may hold a password; it is counted --------
 
-FORWARDED = {
-    "gmail": f"---------- Forwarded message ---------\n{FIELDS}\nold\nPassword: invented\n",
-    "apple": f"Begin forwarded message:\n\n{FIELDS}\n> old\n> Password: invented\n",
-    "japanese": f"---------- 転送メッセージ ----------\n{FIELDS}\nold\nPassword: invented\n",
-}
+FORWARD_LINES = [
+    "---------- Forwarded message ---------",
+    "---------- Forwarded message: ----------",
+    "-------- Forwarded Message --------",
+    "--- Forwarded message from A ---",
+    "---------- 転送メッセージ ----------",
+    "---------- 転送メッセージ：----------",
+    "Begin forwarded message:",
+    "Begin forwarded message: x",
+    "転送されたメッセージ",
+    "転送されたメッセージ： x",
+]
 
 
-@pytest.mark.parametrize("case", FORWARDED)
-def test_a_forwarded_mail_is_hidden_and_counted(case):
+@pytest.mark.parametrize(
+    "old", ["old\nPassword: invented", "> old\n> Password: invented"]
+)
+@pytest.mark.parametrize("line", FORWARD_LINES)
+def test_a_forwarded_mail_is_hidden_and_counted(line, old):
     # Arrange
-    text = "1a\n\n" + FORWARDED[case]
+    text = f"1a\n\n{line}\n{FIELDS}\n{old}\n"
     # Act
     body = strip_quoted(text, AGENT)
     # Assert
-    assert body == f"1a\n{NOTE} (2 lines)]"
+    assert body == f"1a\n{NOTE} (7 lines)]"
+
+
+def test_a_forwarded_mail_of_header_lines_only_is_announced():
+    # Arrange
+    text = f"1a\n---------- Forwarded message ----------\n{FIELDS}"
+    # Act
+    body = strip_quoted(text)
+    # Assert
+    assert body == f"1a\n{NOTE} (5 lines)]"
 
 
 def test_every_word_above_a_forwarded_mail_is_shown():
     # Arrange
     above = f"first\n> q\n1a\n{FIELDS}\nstill his\n-- \nname\nlast"
     # Act
-    body = strip_quoted(f"{above}\n{FORWARDED['gmail']}")
+    body = strip_quoted(f"{above}\n{FORWARD_LINES[0]}\n{FIELDS}\nold")
     # Assert
     assert body == (
-        f"first\n> q\n1a\n{BORDER}\n{FIELDS}\nstill his\n--\nname\nlast\n{_quoted(1)}\n{NOTE} (2 lines)]"
+        f"first\n> q\n1a\n{BORDER}\n{FIELDS}\nstill his\n--\nname\nlast\n{_quoted(1)}\n{NOTE} (6 lines)]"
     )
 
 
@@ -337,11 +358,11 @@ def test_a_sentence_about_a_forwarded_message_is_no_forward():
 
 def test_the_notice_survives_a_configured_limit():
     # Arrange
-    text = "x" * 50 + "\n" + FORWARDED["gmail"]
+    text = "x" * 50 + "\n" + f"{FORWARD_LINES[0]}\n{FIELDS}\nold"
     # Act
     body = strip_quoted(text, max_body_chars=10)
     # Assert
-    assert body.endswith("was not shown (2 lines)]")
+    assert body.endswith("was not shown (6 lines)]")
 
 
 # --- through a whole message --------------------------------------------------------

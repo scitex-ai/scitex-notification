@@ -27,9 +27,10 @@ _POSES = re.compile(
     re.I,
 )
 
+#: Whatever follows on the line: a form that is missed here would show a password.
 _FORWARD = re.compile(
-    r"^(-{2,}\s*(Forwarded message|転送メッセージ)[-\s]*"
-    r"|Begin forwarded message\s*:|転送されたメッセージ\s*[:：]?)$",
+    r"^(-{2,}\s*(Forwarded message|転送メッセージ)"
+    r"|Begin forwarded message\s*:|転送されたメッセージ\s*([:：]|$))",
     re.I,
 )
 _ORIGINAL = re.compile(r"^-{2,}\s*(Original Message|元のメッセージ)", re.I)
@@ -91,8 +92,8 @@ def _attribution_end(lines: list[str], start: int, mailbox: str | None) -> int |
 def _may_be_head(lines: list[str], index: int) -> bool:
     """May an old mail without ``>`` marks begin here (Outlook, a drawn line)?
 
-    Three of From, date, To and Subject, or From with a date, before the next
-    blank line. Other lines may stand between them: a long subject is wrapped.
+    Two of From, date, To and Subject before the next blank line. Other lines may
+    stand between them: a long subject is wrapped.
     """
     line = lines[index].strip()
     if _ORIGINAL.match(line):
@@ -108,17 +109,7 @@ def _may_be_head(lines: list[str], index: int) -> bool:
             break
         if _FIELD.match(text):
             found.update(n for n, kind in enumerate(_KINDS) if kind.match(text))
-    return len(found) >= 3 or {0, 1} <= found
-
-
-def _forwarded_lines(lines: list[str], index: int) -> int:
-    """How many lines the mail forwarded at ``index`` has, below its head."""
-    index += 1
-    while index < len(lines) and (
-        not lines[index].strip() or _FIELD.match(lines[index].strip())
-    ):
-        index += 1
-    return sum(1 for x in lines[index:] if x.strip())
+    return len(found) >= 2
 
 
 class _Quote:
@@ -168,7 +159,11 @@ def own_lines(
             continue
         quote.goes_on = False
         if _FORWARD.match(line.strip()):
-            return kept, quote.count + introducing, _forwarded_lines(lines, index)
+            return (
+                kept,
+                quote.count + introducing,
+                sum(1 for x in lines[index:] if x.strip()),
+            )
         end = _attribution_end(lines, index, mailbox)
         if end is not None:
             begin = _next_text(lines, end)

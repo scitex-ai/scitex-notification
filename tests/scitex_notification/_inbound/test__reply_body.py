@@ -184,7 +184,10 @@ def _quoted(count: int) -> str:
             "1b で。\n" + _quoted(2),
         ),
         ("了解\n\nAgent のメッセージ:\n> 旧", "了解\n" + _quoted(2)),
-        ("Yes\n---------- Forwarded message ---------\nFrom: x", "Yes"),
+        (
+            "Yes\n---------- Forwarded message ---------\nFrom: x",
+            "Yes\n[a forwarded mail was not shown (2 lines)]",
+        ),
         ("明日です\n日時: 1月5日 10:00\n場所: 会議室", "明日です\n日時: 1月5日 10:00\n場所: 会議室"),
         # A writer's own note with 日時 is no head.
         (

@@ -31,13 +31,14 @@ What it does, in order:
      each answer stays, shortened to 100 characters, so one sees what he answers:
      `[N lines marked as quoted; only the one above an answer is shown]`.
    - a forwarded mail, for it may hold a password:
-     `[a forwarded mail was not shown (N lines)]`.
+     `[a forwarded mail was not shown (N lines)]`. An answer below it is hidden too.
 
    Old text without `>` (below an Outlook `From:`/`Sent:` block,
    `-----Original Message-----`) cannot be told from his. It is shown whole, below
    `[border uncertain: an old mail may begin here; nothing below was left out]`.
    Read all of it: his answer may stand below the old mail, and old text there is
-   not his answer. A program may split the body at the first line that starts with
+   not his answer. Without this line there can still be old text, pasted or below a
+   single header line. A program may split the body at the first line that starts with
    `[border uncertain:`; a line of the mail itself that looks like one of these
    added lines is shown with `(written in the mail) ` in front.
 3. `limit_body(body, max_body_chars)`: nothing, unless a limit is configured.
