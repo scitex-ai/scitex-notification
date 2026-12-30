@@ -169,6 +169,10 @@ def test_invalid_limit_is_refused_loudly(tmp_path, bad):
 # --- quote / attribution stripping --------------------------------
 
 
+#: The line that stands for one old line without ``>`` marks.
+CUT = "\n[text below the quoted head was not shown (1 line)]"
+
+
 @pytest.mark.parametrize(
     "text, expected",
     [
@@ -197,6 +201,31 @@ def test_invalid_limit_is_refused_loudly(tmp_path, bad):
         (
             "予定は以下です。\n____________\n日時：1月5日 10:00\n場所：会議室\n確定をお願いします。",
             "予定は以下です。\n____________\n日時：1月5日 10:00\n場所：会議室\n確定をお願いします。",
+        ),
+        # A quoted head may begin with the date.
+        ("はい\n日時: 月曜日\n差出人: Agent\n件名: x\n宛先: op\n前の文", "はい" + CUT),
+        ("はい\n日時：月曜日\n差出人：Agent\n宛先：op\nCc：x\n件名：x\n\n前の文", "はい" + CUT),
+        ("Yes\nDate: Monday\nFrom: Agent\nSubject: x\nTo: op\nold text", "Yes" + CUT),
+        ("はい\n____________\n日時: 月曜日\n差出人: Agent\n件名: x\n宛先: op\n前の文", "はい" + CUT),
+        # The writer's own date directly above a quoted head stays.
+        (
+            "日時：1月5日 10:00\n差出人：Agent\n件名：x\n日時：月曜日\n宛先：op\n前の文",
+            "日時：1月5日 10:00" + CUT,
+        ),
+        (
+            "日時：1月5日 10:00\n差出人：Agent\n件名：x\n宛先：op\n日時：月曜日\n前の文",
+            "日時：1月5日 10:00" + CUT,
+        ),
+        # The old mail itself may begin with a date, directly below its head.
+        ("はい\n差出人: Agent\n件名: x\n日時: 月曜日\n宛先: op\n日時: 火曜日\n前の文", "はい" + CUT),
+        # A date first is no head while one of the other three is missing or apart.
+        (
+            "日時：1月5日 10:00\n件名：会議\n宛先：全員\nお願いします。",
+            "日時：1月5日 10:00\n件名：会議\n宛先：全員\nお願いします。",
+        ),
+        (
+            "日時：1月5日 10:00\n差出人：担当者\nこの件です。\n件名：会議\n宛先：全員\nお願いします。",
+            "日時：1月5日 10:00\n差出人：担当者\nこの件です。\n件名：会議\n宛先：全員\nお願いします。",
         ),
         ("Yes\n-- \nsignature", "Yes"),
         (

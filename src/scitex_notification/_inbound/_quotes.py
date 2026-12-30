@@ -74,6 +74,20 @@ def _attribution_end(lines: list[str], start: int, mailbox: str | None) -> int |
     return None
 
 
+def _is_full_head(lines: list[str], index: int) -> bool:
+    """Do From, a date, Subject and To stand here, directly below one another?
+
+    A date first counts only when it is the only one: with a second date below, it
+    may be the writer's own line above the head, and it is shown.
+    """
+    head = [x.strip() for x in lines[index : index + 7]]
+    head = list(takewhile(_FIELD.match, head))
+    dates = [i for i, x in enumerate(head) if _SENT.match(x) or _WHEN.match(x)]
+    if not dates or (dates[0] == 0 and len(dates) > 1):
+        return False
+    return all(any(map(sign.match, head)) for sign in (_FROM, _SUBJECT, _TO))
+
+
 def _is_block_head(lines: list[str], index: int) -> bool:
     """Does an old mail without ``>`` marks begin here (Outlook, a forward)?"""
     line = lines[index].strip()
@@ -83,16 +97,17 @@ def _is_block_head(lines: list[str], index: int) -> bool:
         after = _next_text(lines, index + 1)
         if after == len(lines) or not _FIELD.match(lines[after].strip()):
             return False
-        return not _WHEN.match(lines[after].strip())
-    if not (_FIELD.match(line) and _FROM.match(line)):
+        return not _WHEN.match(lines[after].strip()) or _is_full_head(lines, after)
+    if not _FIELD.match(line):
+        return False
+    if _SENT.match(line) or _WHEN.match(line):
+        return _is_full_head(lines, index)
+    if not _FROM.match(line):
         return False
     fields = [x.strip() for x in lines[index : index + 5] if _FIELD.match(x.strip())]
     if any(map(_SENT.match, fields)):
         return True
-    # Only lines directly below one another: the writer's words between them end the head.
-    head = [x.strip() for x in lines[index : index + 5]]
-    head = list(takewhile(_FIELD.match, head))
-    return all(any(map(sign.match, head)) for sign in (_WHEN, _SUBJECT, _TO))
+    return _is_full_head(lines, index)
 
 
 def _old_lines(
