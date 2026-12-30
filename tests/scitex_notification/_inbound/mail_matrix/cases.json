@@ -1,0 +1,435 @@
+[
+  {
+    "message": "messages/01.eml",
+    "case": "ja Outlook date-first, no marks",
+    "expected_authored_contains": [
+      "NEW_TOP_680"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/02.eml",
+    "case": "ja Outlook date-first, separator",
+    "expected_authored_contains": [
+      "NEW_TOP_680"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/03.eml",
+    "case": "ja Outlook date-first, new answer below unmarked quote",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/04.eml",
+    "case": "ja Outlook date-first, new answer below marked quote",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/05.eml",
+    "case": "ja Outlook date-first, folded Subject",
+    "expected_authored_contains": [
+      "NEW_TOP_680"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/06.eml",
+    "case": "ja Outlook name-first, no marks",
+    "expected_authored_contains": [
+      "NEW_TOP_680"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/07.eml",
+    "case": "ja Outlook name-first, separator",
+    "expected_authored_contains": [
+      "NEW_TOP_680"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/08.eml",
+    "case": "ja Outlook name-first, new answer below unmarked quote",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/09.eml",
+    "case": "ja Outlook name-first, new answer below marked quote",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/10.eml",
+    "case": "ja Outlook name-first, folded Subject",
+    "expected_authored_contains": [
+      "NEW_TOP_680"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/11.eml",
+    "case": "ja own date immediately above quote",
+    "expected_authored_contains": [
+      "NEW_ANSWER_519",
+      "日時：2030年1月5日"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/12.eml",
+    "case": "ja own form interrupted by prose",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519",
+      "日時：2030年1月5日",
+      "差出人：A",
+      "件名：更新",
+      "宛先：B"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/13.eml",
+    "case": "ja fully consecutive own form",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519",
+      "日時：2030年1月5日",
+      "差出人：A",
+      "件名：更新",
+      "宛先：B"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/14.eml",
+    "case": "en Outlook date-first, no marks",
+    "expected_authored_contains": [
+      "NEW_TOP_680"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/15.eml",
+    "case": "en Outlook date-first, separator",
+    "expected_authored_contains": [
+      "NEW_TOP_680"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/16.eml",
+    "case": "en Outlook date-first, new answer below unmarked quote",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/17.eml",
+    "case": "en Outlook date-first, new answer below marked quote",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/18.eml",
+    "case": "en Outlook date-first, folded Subject",
+    "expected_authored_contains": [
+      "NEW_TOP_680"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/19.eml",
+    "case": "en Outlook name-first, no marks",
+    "expected_authored_contains": [
+      "NEW_TOP_680"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/20.eml",
+    "case": "en Outlook name-first, separator",
+    "expected_authored_contains": [
+      "NEW_TOP_680"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/21.eml",
+    "case": "en Outlook name-first, new answer below unmarked quote",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/22.eml",
+    "case": "en Outlook name-first, new answer below marked quote",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/23.eml",
+    "case": "en Outlook name-first, folded Subject",
+    "expected_authored_contains": [
+      "NEW_TOP_680"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/24.eml",
+    "case": "en own date immediately above quote",
+    "expected_authored_contains": [
+      "NEW_ANSWER_519",
+      "Date: 5 January 2030"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/25.eml",
+    "case": "en own form interrupted by prose",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519",
+      "Date: 5 January 2030",
+      "From: A",
+      "Subject: Update",
+      "To: B"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/26.eml",
+    "case": "en fully consecutive own form",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519",
+      "Date: 5 January 2030",
+      "From: A",
+      "Subject: Update",
+      "To: B"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/27.eml",
+    "case": "Gmail, wrapped attribution and inline reply",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/28.eml",
+    "case": "Gmail, reply between marked lines",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/29.eml",
+    "case": "Gmail, reply above unmarked quote",
+    "expected_authored_contains": [
+      "NEW_TOP_680"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/30.eml",
+    "case": "Gmail, reply beneath explicit HTML quotation",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/31.eml",
+    "case": "iPhone Japanese, wrapped attribution and inline reply",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/32.eml",
+    "case": "iPhone Japanese, reply between marked lines",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/33.eml",
+    "case": "iPhone Japanese, reply above unmarked quote",
+    "expected_authored_contains": [
+      "NEW_TOP_680"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/34.eml",
+    "case": "iPhone Japanese, reply beneath explicit HTML quotation",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/35.eml",
+    "case": "Gmail author indentation is kept",
+    "expected_authored_contains": [
+      "NEW_TOP_680",
+      "NEW_ANSWER_519"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  },
+  {
+    "message": "messages/36.eml",
+    "case": "iPhone forwarded unmarked body below a top reply",
+    "expected_authored_contains": [
+      "NEW_TOP_680"
+    ],
+    "expected_authored_excludes": [
+      "OLD_BODY_417",
+      "OLD_END"
+    ]
+  }
+]

@@ -71,6 +71,7 @@ def load_inbox_config(
 
 def clean_text(text: str, single_line: bool = False) -> str:
     """Drop terminal-control and bidi characters; normalise newlines and tabs."""
+    text = re.sub("[\u2028\u2029]", " ", text)  # line breaks to some readers only
     text = _CONTROL.sub(
         "", text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", "    ")
     )
@@ -169,24 +170,31 @@ def strip_quoted(
 ) -> str:
     """Every line he wrote, above, between and below the quoted lines.
 
-    Quoted lines (``>``) are left out, except the one directly above each
-    answer, shortened to 100 characters: it shows what he answers. Lines that
-    introduce a quote ("On ... wrote:") and the signature below ``-- `` are
-    left out too. Below a head whose old text carries no ``>`` (Outlook, a
-    forwarded mail) his lines cannot be told from the old ones: the rest is
-    dropped, and a last line says how many lines that were.
+    Only what the mail itself marks as old is left out, and the last lines say how
+    much: quoted lines (``>``), except the one directly above each answer, shortened
+    to 100 characters; and a forwarded mail, which may hold a password. The line that
+    introduces a quote ("On ... wrote:") is shown as ``[above the quote: ...]``. Where only a head without
+    ``>`` (Outlook) hints at an old mail, everything is shown, and a line above
+    that head says that the border is uncertain.
 
-    ``mailbox`` is the agent's own address; a line naming it and ending with a
-    colon is treated as an attribution line (the skill passes its sender).
+    ``mailbox`` is the agent's own address; it can stand for the
+    name in the line above a quote (the skill passes its sender).
     The body is returned whole unless ``max_body_chars`` is given.
     """
-    kept, dropped = own_lines(clean_text(text).split("\n"), mailbox)
-    body = limit_body("\n".join(kept).strip(), max_body_chars)
-    if not dropped:
-        return body
-    count = "1 line" if dropped == 1 else f"{dropped} lines"
-    notice = f"[text below the quoted head was not shown ({count})]"
-    return f"{body}\n{notice}" if body else notice
+    kept, quoted, forwarded = own_lines(clean_text(text).split("\n"), mailbox)
+    # Mail delivery knows these lines by their beginnings: do not change them.
+    parts = [limit_body("\n".join(kept).strip(), max_body_chars)]
+    if quoted:
+        parts.append(
+            f"[{_lines(quoted)} marked as quoted; only the one above an answer is shown]"
+        )
+    if forwarded:
+        parts.append(f"[a forwarded mail was not shown ({_lines(forwarded)})]")
+    return "\n".join(part for part in parts if part)
+
+
+def _lines(count: int) -> str:
+    return "1 line" if count == 1 else f"{count} lines"
 
 
 def extract_reply_body(

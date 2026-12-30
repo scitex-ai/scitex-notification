@@ -169,29 +169,35 @@ def test_invalid_limit_is_refused_loudly(tmp_path, bad):
 # --- quote / attribution stripping --------------------------------
 
 
+def _quoted(count: int) -> str:
+    """The last line of a body: how many quoted lines the mail had."""
+    lines = "1 line" if count == 1 else f"{count} lines"
+    return f"[{lines} marked as quoted; only the one above an answer is shown]"
+
+
 @pytest.mark.parametrize(
     "text, expected",
     [
-        ("OK, go ahead.\n\nOn Mon, 21 Dec 2026, Agent wrote:\n> old", "OK, go ahead."),
+        ("OK, go ahead.\n\nOn Mon, 21 Dec 2026 at 9:05, Agent wrote:\n> old", "OK, go ahead.\n[above the quote: On Mon, 21 Dec 2026 at 9:05, Agent wrote:]\n" + _quoted(1)),
         (
             "1b で。\n\n2026年12月21日(月) 10:00 Agent <agent@scitex.ai>:\n> 旧",
-            "1b で。",
+            "1b で。\n[above the quote: 2026年12月21日(月) 10:00 Agent <agent@scitex.ai>:]\n" + _quoted(1),
         ),
-        ("了解\n\nAgent のメッセージ:\n> 旧", "了解"),
-        ("Yes\n-----Original Message-----\nFrom: x", "Yes"),
-        ("Yes\n---------- Forwarded message ---------\nFrom: x", "Yes"),
-        ("Yes\n________________________________\nFrom: x", "Yes"),
-        ("Yes\nFrom: Agent\nSent: Monday\nTo: op", "Yes"),
-        ("はい\n差出人: Agent\n送信日時: 月曜日", "はい"),
-        ("Yes\n-- \nsignature", "Yes"),
+        ("了解\n\nAgent のメッセージ:\n> 旧", "了解\n\nAgent のメッセージ:\n" + _quoted(1)),
+        (
+            "Yes\n---------- Forwarded message ---------\nFrom: x",
+            "Yes\n[a forwarded mail was not shown (2 lines)]",
+        ),
+        ("明日です\n日時: 1月5日 10:00\n場所: 会議室", "明日です\n日時: 1月5日 10:00\n場所: 会議室"),
+        # A writer's own note with 日時 is no head.
+        (
+            "申請内容\n差出人：担当者\n\n日時：1月5日 10:00\n場所：会議室\n予約をお願いします。",
+            "申請内容\n差出人：担当者\n\n日時：1月5日 10:00\n場所：会議室\n予約をお願いします。",
+        ),
+        ("Yes\n-- \nname\nP.S. wait", "Yes\n--\nname\nP.S. wait"),
         (
             "> quoted first\n\nreal reply\n> later quote\nmore",
-            "> quoted first\nreal reply\n> later quote\nmore",
-        ),
-        ("Yes\nagent@scitex.ai :\nold", "Yes\n[text below the quoted head was not shown (1 line)]"),
-        (
-            "Yes\nOn Monday Agent\n<agent@scitex.ai>\nwrote:\nold",
-            "Yes\n[text below the quoted head was not shown (1 line)]",
+            "> quoted first\nreal reply\n> later quote\nmore\n" + _quoted(2),
         ),
         ("a\r\nb\tc\u202e\x07", "a\nb    c"),
     ],
@@ -236,4 +242,4 @@ def test_html_body_is_converted_and_stripped():
     # Act
     body = extract_reply_body(message, AGENT, config=InboxConfig())
     # Assert
-    assert body == "了解しました\n次へ進めてください"
+    assert body == "了解しました\n次へ進めてください\n" + _quoted(1)
