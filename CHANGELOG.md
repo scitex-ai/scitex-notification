@@ -24,11 +24,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- A reply never loses words of its writer. Below a head without `>` marks (Outlook,
-  `Original Message`) the text was dropped, also when the "head" was the writer's own
-  form or the answer stood below. It is now shown whole, below a line that says the
-  border is uncertain. Signatures are shown, for a P.S. may stand below them. Quoted
-  lines and a forwarded mail are still left out, and the last lines count them.
+- Words of the writer of a reply were dropped. Below a head without `>` marks (Outlook,
+  `Original Message`) the text is now shown whole, below a line that says the border is
+  uncertain. The line that introduces a quote is shown in brackets, and signatures are
+  shown. Only quoted lines and a forwarded mail with all below it are left out, and the
+  last lines count them.
 - `drafts trash` moves drafts without a Message-ID, as phone mail apps save them. It
   used to refuse the whole run. Such a draft is found again in Trash among the new UIDs,
   by the SHA-256 of its header and its size; `drafts set-cc` still needs a Message-ID.

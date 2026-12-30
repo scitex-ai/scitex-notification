@@ -2,8 +2,9 @@
 """Tell the lines a writer wrote from the old mail he answers.
 
 Rule: never lose a line of his. Only what the mail itself marks as old is left
-out, and it is counted: lines with ``>``, the line that introduces them, and a
-forwarded mail (it may hold a password). His signature is shown: a P.S. may stand
+out, and it is counted: lines with ``>`` and a forwarded mail (it may hold a
+password). The line that introduces a quote is shown in brackets, not left out, for
+no form tells it from a sentence of his with a date and an address. His signature is shown: a P.S. may stand
 below it. Where only a head such as
 "From: / Date: / To:" hints at an old mail, nothing is left out: the text is shown
 whole, with BORDER above that head. So the search for a head may be generous: a
@@ -22,9 +23,12 @@ MAX_QUOTED_CHARS = 100
 #: Mail delivery splits a reply at "[border uncertain:": do not change that part.
 BORDER = "[border uncertain: an old mail may begin here; nothing below was left out]"
 
+#: Around the line that introduces a quote ("On ... wrote:"); delivery knows this too.
+ABOVE = "[above the quote: {}]"
+
 #: A line of the mail that looks like one of the lines this package adds.
 _POSES = re.compile(
-    r"^\s*\[(border uncertain|\d+ lines? marked as quoted|a forwarded mail was not)",
+    r"^\s*\[(border uncertain|\d+ lines? marked as quoted|a forwarded mail was not|above the quote)",
     re.I,
 )
 
@@ -80,8 +84,7 @@ def _next_text(lines: list[str], index: int) -> int:
 def _introduction_end(lines: list[str], start: int, mailbox: str | None) -> int | None:
     """The index after "On ... wrote:" and its kin at ``start``, or None.
 
-    These lines are left out, so only the form of a mail program counts: a date with
-    year and time first, a name or address and a colon last, quoted lines below. It
+    Only the form of a mail program counts: a date with year and time first, a name or address and a colon last, quoted lines below. It
     may be wrapped over three lines, before the address or the last words; any other
     line between can be the writer's own.
     """
@@ -225,12 +228,11 @@ def own_lines(
 ) -> tuple[list[str], int, int]:
     """(the lines to show, how many quoted lines there are, how many forwarded).
 
-    Each answer stands below the quoted line it answers. The quoted lines include
-    those that introduce them. Everything else is shown, below BORDER when it may
-    be old.
+    Each answer stands below the quoted line it answers, the line that introduces a
+    quote in ABOVE. Everything else is shown, below BORDER when it may be old.
     """
     kept: list[str] = []
-    quote, uncertain, introducing = _Quote(), False, 0
+    quote, uncertain = _Quote(), False
     index = 0
     while index < len(lines):
         line = lines[index]
@@ -242,12 +244,15 @@ def own_lines(
         if _is_forward(lines, index):
             return (
                 kept,
-                quote.count + introducing,
+                quote.count,
                 sum(1 for x in lines[index:] if x.strip()),
             )
         end = _introduction_end(lines, index, mailbox)
         if end is not None:
-            introducing += end - index
+            while kept and not kept[-1]:
+                kept.pop()
+            head = " ".join(x.strip() for x in lines[index:end])
+            kept.append(ABOVE.format(head))
             index = end
             continue
         border = not uncertain and (
@@ -267,7 +272,7 @@ def own_lines(
             kept.append(BORDER)
         poses = _POSES.match(line)  # nobody may fake the border
         kept.append(("(written in the mail) " if poses else "") + line.rstrip())
-    return kept, quote.count + introducing, 0
+    return kept, quote.count, 0
 
 
 # EOF

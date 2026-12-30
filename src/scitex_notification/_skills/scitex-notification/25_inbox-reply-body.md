@@ -26,15 +26,17 @@ What it does, in order:
    every line he wrote, above, between and below the quotes, his signature
    included. Only what the mail itself marks as old is left out, always with a
    count at the end:
-   - quoted lines (`>`, or `<blockquote>` in HTML) and the line that introduces
-     them, if it has the form of a mail program with year and time
-     (`On Mon, 21 Dec 2026 at 10:00, ... wrote:`, `2026年12月21日 10:00 ... のメール:`). The one directly above
-     each answer stays, shortened to 100 characters, so one sees what he answers:
+   - quoted lines (`>`, or `<blockquote>` in HTML). The one directly above each
+     answer stays, shortened to 100 characters, so one sees what he answers:
      `[N lines marked as quoted; only the one above an answer is shown]`.
    - a forwarded mail, for it may hold a password:
      `[a forwarded mail was not shown (N lines)]`. An answer below it is hidden too.
      A line that only resembles a forward line needs two header lines directly below it;
      without them everything is shown, below the border line.
+
+   The line that introduces a quote is shown in brackets, not left out:
+   `[above the quote: On Mon, 21 Dec 2026 at 10:00, ... wrote:]`. It is normally the
+   mail program's; it can also be a sentence of his with a date and an address.
 
    Old text without `>` (below an Outlook `From:`/`Sent:` block,
    `-----Original Message-----`) cannot be told from his. It is shown whole, below

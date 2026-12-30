@@ -171,9 +171,9 @@ def strip_quoted(
     """Every line he wrote, above, between and below the quoted lines.
 
     Only what the mail itself marks as old is left out, and the last lines say how
-    much: quoted lines (``>``) and the line that introduces them ("On ... wrote:"),
-    except the quoted line directly above each answer, shortened to 100 characters;
-    and a forwarded mail, which may hold a password. Where only a head without
+    much: quoted lines (``>``), except the one directly above each answer, shortened
+    to 100 characters; and a forwarded mail, which may hold a password. The line that
+    introduces a quote ("On ... wrote:") is shown as ``[above the quote: ...]``. Where only a head without
     ``>`` (Outlook) hints at an old mail, everything is shown, and a line above
     that head says that the border is uncertain.
 

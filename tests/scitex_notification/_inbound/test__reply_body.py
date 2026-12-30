@@ -178,10 +178,10 @@ def _quoted(count: int) -> str:
 @pytest.mark.parametrize(
     "text, expected",
     [
-        ("OK, go ahead.\n\nOn Mon, 21 Dec 2026 at 9:05, Agent wrote:\n> old", "OK, go ahead.\n" + _quoted(2)),
+        ("OK, go ahead.\n\nOn Mon, 21 Dec 2026 at 9:05, Agent wrote:\n> old", "OK, go ahead.\n[above the quote: On Mon, 21 Dec 2026 at 9:05, Agent wrote:]\n" + _quoted(1)),
         (
             "1b で。\n\n2026年12月21日(月) 10:00 Agent <agent@scitex.ai>:\n> 旧",
-            "1b で。\n" + _quoted(2),
+            "1b で。\n[above the quote: 2026年12月21日(月) 10:00 Agent <agent@scitex.ai>:]\n" + _quoted(1),
         ),
         ("了解\n\nAgent のメッセージ:\n> 旧", "了解\n\nAgent のメッセージ:\n" + _quoted(1)),
         (

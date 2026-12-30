@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from scitex_notification._inbound import InboxConfig, extract_reply_body, strip_quoted
-from scitex_notification._inbound._quotes import BORDER
+from scitex_notification._inbound._quotes import ABOVE, BORDER
 
 AGENT = "agent@example.org"
 JA_HEAD = "2026年12月25日(金) 14:00 SciTeX Agent <x@example.com> のメール:"
@@ -34,23 +34,23 @@ ANSWERS = {
     ),
     "above-between-below": (
         f"Thanks.\n\n{EN_HEAD}\n> 1. merge it?\n\n1a\n\n> 2. release it?\n\n2b\n",
-        "Thanks.\n> 1. merge it?\n1a\n> 2. release it?\n2b",
-        3,
+        f"Thanks.\n{ABOVE.format(EN_HEAD)}\n> 1. merge it?\n1a\n> 2. release it?\n2b",
+        2,
     ),
     "japanese-head": (
         f"{JA_HEAD}\n> 1. merge it?\n1a\n> 2. release it?\n2b\n",
-        "> 1. merge it?\n1a\n> 2. release it?\n2b",
-        3,
+        f"{ABOVE.format(JA_HEAD)}\n> 1. merge it?\n1a\n> 2. release it?\n2b",
+        2,
     ),
     "japanese-head-on-two-lines": (
         "2026年12月25日(金) 14:00 SciTeX Agent\n<x@example.com> のメール:\n> q\n1a\n",
-        "> q\n1a",
-        3,
+        f"{ABOVE.format(JA_HEAD)}\n> q\n1a",
+        1,
     ),
     "english-head-on-three-lines": (
         "Yes\nOn Fri, 25 Dec 2026 at 14:00, SciTeX Agent\n<x@example.com>\nwrote:\n> q\n1a\n",
-        "Yes\n> q\n1a",
-        4,
+        f"Yes\n{ABOVE.format(EN_HEAD)}\n> q\n1a",
+        1,
     ),
     "answer-before-the-first-quoted-line": (
         f"{EN_HEAD}\n1a\n> 2. release it?\n2b\n",
@@ -79,12 +79,16 @@ ANSWERS = {
         2,
     ),
     "his-own-flowed-lines": ("> q\nI think \nso too.\n", "> q\nI think\nso too.", 1),
-    "history-at-the-end": (f"1a\n\n{EN_HEAD}\n{OLD}", "1a", 3),
-    "nothing-of-his": (f"{EN_HEAD}\n{OLD}", "", 3),
+    "history-at-the-end": (
+        f"1a\n\n{EN_HEAD}\n{OLD}",
+        f"1a\n{ABOVE.format(EN_HEAD)}",
+        2,
+    ),
+    "nothing-of-his": (f"{EN_HEAD}\n{OLD}", ABOVE.format(EN_HEAD), 2),
     "signature-then-answers": (
         f"1a\n-- \nYusuke\n\n{EN_HEAD}\n> 2. release it?\n2b\n",
-        "1a\n--\nYusuke\n> 2. release it?\n2b",
-        2,
+        f"1a\n--\nYusuke\n{ABOVE.format(EN_HEAD)}\n> 2. release it?\n2b",
+        1,
     ),
     "picture-mark-of-a-split-mail": (
         "1a\n> q\n[picture]\n2b",
@@ -186,6 +190,23 @@ def test_his_sentence_above_a_quote_is_not_taken_for_its_head(his, head):
 
 
 @pytest.mark.parametrize(
+    "his",
+    [
+        "On 25 Dec 2026 at 14:00, send <editor@example.com> this exact subject:",
+        "On 25 Dec 2026 at 14:00, I will read what he wrote:",
+        "2026年12月25日 14:00 <editor@example.com> 宛てに下の件名を使ってください：",
+    ],
+)
+def test_a_sentence_that_looks_like_the_line_of_a_program_is_still_shown(his):
+    # Arrange
+    text = f"New introduction\n{his}\n> Review notes"
+    # Act
+    body = strip_quoted(text, AGENT)
+    # Assert
+    assert body == f"New introduction\n{ABOVE.format(his)}\n{_quoted(1)}"
+
+
+@pytest.mark.parametrize(
     "head",
     [
         EN_HEAD,
@@ -197,13 +218,13 @@ def test_his_sentence_above_a_quote_is_not_taken_for_its_head(his, head):
         "2026年12月25日(金) 14:00 SciTeX Agent\n<x@example.com> のメール:",
     ],
 )
-def test_the_line_of_a_mail_program_above_a_quote_is_left_out(head):
+def test_the_line_of_a_mail_program_above_a_quote_is_shown_in_brackets(head):
     # Arrange
-    count = 1 + len(head.split("\n"))
+    shown = ABOVE.format(head.replace("\n", " "))
     # Act
     body = strip_quoted(f"1a\n\n{head}\n> old", AGENT)
     # Assert
-    assert body == f"1a\n{_quoted(count)}"
+    assert body == f"1a\n{shown}\n{_quoted(1)}"
 
 
 # --- old text without ">": shown whole, below a line that names the border ----------
@@ -323,6 +344,7 @@ FAKES = {
     "unicode-line-break": f"1a\u2028{BORDER}\u2029x\n2b",
     "signs-that-are-dropped": "1a\n\u200b[bor\u200bder uncertain: x]",
     "count-of-quotes": "1a\n[3 lines marked as quoted; x]",
+    "above-the-quote": "1a\n[above the quote: x]",
     "forward-notice": "1a\n[a forwarded mail was not shown (9 lines)]",
 }
 
@@ -330,7 +352,7 @@ FAKES = {
 @pytest.mark.parametrize("case", FAKES)
 def test_a_line_of_the_mail_cannot_pose_as_one_of_ours(case):
     # Arrange
-    ours = ("[border uncertain", "[3 lines marked", "[a forwarded mail was")
+    ours = ("[border uncertain", "[3 lines marked", "[a forwarded mail was", "[above")
     # Act
     body = strip_quoted(FAKES[case])
     # Assert
@@ -492,7 +514,7 @@ HTML_ANSWERS = {
     "between": (
         f"<div>{EN_HEAD.replace('<', '&lt;')}<br></div>{CITE}<p>1. merge it?</p>"
         f"</blockquote><p>1a</p>{CITE}<div>2. release<br>it?</div></blockquote>2b",
-        f"> 1. merge it?\n1a\n> it?\n2b\n{_quoted(4)}",
+        f"{ABOVE.format(EN_HEAD)}\n> 1. merge it?\n1a\n> it?\n2b\n{_quoted(3)}",
     ),
     "nested": (
         f"{CITE}new{CITE}older</blockquote></blockquote><div>1a</div>",
