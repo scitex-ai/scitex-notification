@@ -48,7 +48,7 @@ ANSWERS = {
         3,
     ),
     "english-head-on-three-lines": (
-        "Yes\nOn Fri, 25 Dec 2026\nSciTeX Agent <x@example.com>\nwrote:\n> q\n1a\n",
+        "Yes\nOn Fri, 25 Dec 2026 at 14:00, SciTeX Agent\n<x@example.com>\nwrote:\n> q\n1a\n",
         "Yes\n> q\n1a",
         4,
     ),
@@ -164,6 +164,14 @@ def test_a_line_directly_above_the_quote_is_kept(line):
         ("On Monday I release it.", "Agent <x@example.com> wrote:"),
         ("2026年12月25日に出してください。", "Agent <x@example.com> のメール:"),
         ("Please send it to <bob@example.com>:", ""),
+        ("On Monday I plan to publish", "Agent <x@example.com> wrote:"),
+        ("On 25 Dec 2026 at 14:00 I publish", "Agent <x@example.com> wrote:"),
+        ("2026年12月25日 14:00 に出す", "Agent <x@example.com> のメール:"),
+        ("On 25 Dec 2026 at 14:00, we publish", "2b\n<x@example.com> wrote:"),
+        ("On 25 Dec 2026 at 14:00, A", "-- \n<x@example.com> wrote:"),
+        ("On Monday I saw what he wrote:", ""),
+        ("I agree with what Bob <bob@example.com> wrote:", ""),
+        (f"Please ask {AGENT}:", ""),
         ("See what he wrote", ""),
         ("これは私のメッセージ", ""),
     ],
@@ -175,6 +183,27 @@ def test_his_sentence_above_a_quote_is_not_taken_for_its_head(his, head):
     body = strip_quoted(text, AGENT)
     # Assert
     assert body.split("\n")[0] == his
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        EN_HEAD,
+        JA_HEAD,
+        "On Fri, Dec 25, 2026 at 2:00 PM SciTeX Agent <\nx@example.com> wrote:",
+        "On Fri, 25 Dec 2026 at 14:00, SciTeX Agent\n<x@example.com>\nwrote:",
+        "On 12/25/26 14:00, SciTeX Agent wrote:",
+        "2026/12/25 14:00、SciTeX Agent <x@example.com>：",
+        "2026年12月25日(金) 14:00 SciTeX Agent\n<x@example.com> のメール:",
+    ],
+)
+def test_the_line_of_a_mail_program_above_a_quote_is_left_out(head):
+    # Arrange
+    count = 1 + len(head.split("\n"))
+    # Act
+    body = strip_quoted(f"1a\n\n{head}\n> old", AGENT)
+    # Assert
+    assert body == f"1a\n{_quoted(count)}"
 
 
 # --- old text without ">": shown whole, below a line that names the border ----------

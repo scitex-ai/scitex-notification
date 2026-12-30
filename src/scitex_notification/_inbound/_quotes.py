@@ -53,6 +53,15 @@ _KINDS = (
     re.compile(r"^\*{0,2}(Subject|件名)\b", re.I),
 )
 _DATED = re.compile(r"^(On\b|\d{4}[年/-]\s*\d{1,2}[月/-]\s*\d{1,2})")
+#: A date with year and time, as mail programs begin the line above a quote.
+_STAMPED = re.compile(
+    r"^(On\b.*?(\b\d{4}\b|\d{1,2}/\d{1,2}/\d{2}\b)"
+    r"|\d{4}[年/-]\s*\d{1,2}[月/-]\s*\d{1,2}).*?\b\d{1,2}:\d{2}"
+)
+#: How such a line goes on when it is wrapped: with the address or the last words.
+_GOES_ON = re.compile(
+    r"^(<?[^<>\s]+@[^<>\s]+>|(wrote|のメッセージ|のメール|が書きました)\s*[:：]$)", re.I
+)
 _WROTE = re.compile(r"(\bwrote|のメッセージ|のメール|が書きました)\s*[:：]?$", re.I)
 _ADDRESS = re.compile(r"<[^<>\s]+@[^<>\s]+>")
 
@@ -68,31 +77,58 @@ def _next_text(lines: list[str], index: int) -> int:
     return index
 
 
-def _attribution_end(lines: list[str], start: int, mailbox: str | None) -> int | None:
+def _introduction_end(lines: list[str], start: int, mailbox: str | None) -> int | None:
     """The index after "On ... wrote:" and its kin at ``start``, or None.
 
-    It may be wrapped over three lines. Without a date it needs "wrote:", and
-    quoted lines must follow, for the writer may have written the line himself.
+    These lines are left out, so only the form of a mail program counts: a date with
+    year and time first, a name or address and a colon last, quoted lines below. It
+    may be wrapped over three lines, before the address or the last words; any other
+    line between can be the writer's own.
+    """
+    if not _STAMPED.match(lines[start].strip()):
+        return None
+    joined = ""
+    for index in range(start, min(start + 3, len(lines))):
+        line = lines[index].strip()
+        if not line or _is_quoted(line) or (joined and not _GOES_ON.match(line)):
+            return None
+        joined = f"{joined} {line}".strip()
+        if _is_introduction(joined, mailbox):
+            below = _next_text(lines, index + 1)
+            quoted = below < len(lines) and _is_quoted(lines[below])
+            return index + 1 if quoted else None
+        if line.endswith(tuple(".!?。！？")):
+            return None
+    return None
+
+
+def _is_introduction(text: str, mailbox: str | None) -> bool:
+    """Does ``text`` name a writer and end with a colon ("... wrote:")?"""
+    named = _WROTE.search(text) or _ADDRESS.search(text)
+    ours = mailbox and mailbox.lower() in text.lower()
+    return text.endswith((":", "：")) and bool(named or ours)
+
+
+def _may_introduce(lines: list[str], start: int, mailbox: str | None) -> bool:
+    """May this line, or it and the next two, stand above an old mail without ``>``?
+
+    Good for BORDER only: it needs a date or an address, and may be wrong.
     """
     joined = ""
     for index in range(start, min(start + 3, len(lines))):
         line = lines[index].strip()
-        if not line or _is_quoted(line) or (joined and _DATED.match(line)):
-            return None
+        if not line or _is_quoted(line):
+            return False
         joined = f"{joined} {line}".strip()
-        dated, wrote = _DATED.match(joined), _WROTE.search(joined)
-        ours = mailbox and mailbox.lower() in joined.lower()
-        address = ours or _ADDRESS.search(joined)
-        colon = line.endswith((":", "："))
-        if colon and (ours or (dated and (wrote or address))):
-            return index + 1
-        if wrote and (dated or (colon and index == start)):
-            following = _next_text(lines, index + 1)
-            if following < len(lines) and _is_quoted(lines[following]):
-                return index + 1
-        if not dated or line.endswith(tuple(".!?。！？")):
-            return None  # a sentence of his, not the first line of a wrapped head
-    return None
+        dated = _DATED.match(joined)
+        if _is_introduction(joined, mailbox):
+            address = _ADDRESS.search(joined) or not _WROTE.search(joined)
+            below = _next_text(lines, index + 1)
+            quoted = below < len(lines) and _is_quoted(lines[below])
+            return bool((dated or address) and not quoted)
+        if not dated:
+            return False
+    return False
 
 
 def _kinds(texts: list[str]) -> set[int]:
@@ -209,14 +245,14 @@ def own_lines(
                 quote.count + introducing,
                 sum(1 for x in lines[index:] if x.strip()),
             )
-        end = _attribution_end(lines, index, mailbox)
+        end = _introduction_end(lines, index, mailbox)
         if end is not None:
-            begin = _next_text(lines, end)
-            if begin < len(lines) and _is_quoted(lines[begin]):
-                introducing += end - index
-                index = begin
-                continue
-        border = not uncertain and (end is not None or _may_be_old(lines, index))
+            introducing += end - index
+            index = end
+            continue
+        border = not uncertain and (
+            _may_introduce(lines, index, mailbox) or _may_be_old(lines, index)
+        )
         index += 1
         if quote.last and not line.strip():
             continue

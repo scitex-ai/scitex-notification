@@ -27,7 +27,8 @@ What it does, in order:
    included. Only what the mail itself marks as old is left out, always with a
    count at the end:
    - quoted lines (`>`, or `<blockquote>` in HTML) and the line that introduces
-     them (`On ... wrote:`, `2026年12月21日 ... のメール:`). The one directly above
+     them, if it has the form of a mail program with year and time
+     (`On Mon, 21 Dec 2026 at 10:00, ... wrote:`, `2026年12月21日 10:00 ... のメール:`). The one directly above
      each answer stays, shortened to 100 characters, so one sees what he answers:
      `[N lines marked as quoted; only the one above an answer is shown]`.
    - a forwarded mail, for it may hold a password:

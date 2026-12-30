@@ -177,8 +177,8 @@ def strip_quoted(
     ``>`` (Outlook) hints at an old mail, everything is shown, and a line above
     that head says that the border is uncertain.
 
-    ``mailbox`` is the agent's own address; a line naming it and ending with a
-    colon is treated as an attribution line (the skill passes its sender).
+    ``mailbox`` is the agent's own address; it can stand for the
+    name in the line above a quote (the skill passes its sender).
     The body is returned whole unless ``max_body_chars`` is given.
     """
     kept, quoted, forwarded = own_lines(clean_text(text).split("\n"), mailbox)
