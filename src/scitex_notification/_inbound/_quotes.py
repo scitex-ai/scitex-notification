@@ -159,6 +159,8 @@ def _is_header_block(lines: list[str], index: int) -> bool:
     """
     fields: list[str] = []
     for line in lines[index : index + 20]:
+        if _is_quoted(line):
+            break
         if _FIELD.match(line.strip()):
             fields.append(line.strip())
         elif not (fields and line.strip() and line[0] in " \u3000"):

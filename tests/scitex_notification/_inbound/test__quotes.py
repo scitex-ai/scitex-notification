@@ -475,6 +475,9 @@ def test_his_own_line_about_forwards_hides_nothing(line):
         ("> From: A\nSubject: release it", "Subject: release it"),
         (">> From: A\n> Subject: x\nPlease release it.", "Please release it."),
         ("From: guidance\n\nSubject: guidance\nrelease it", "release it"),
+        ("From: guidance\n > sample\nSubject: keep\n\nrelease it", "release it"),
+        ("From: guidance\n\u3000> sample\nSubject: keep\n\nrelease it", "release it"),
+        ("From: guidance\n > Subject: x\n\nrelease it", "release it"),
     ],
 )
 def test_his_words_between_header_lines_are_not_hidden(below, his):
