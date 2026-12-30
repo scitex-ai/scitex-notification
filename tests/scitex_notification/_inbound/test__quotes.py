@@ -158,6 +158,25 @@ def test_a_line_directly_above_the_quote_is_kept(line):
     assert body == f"{line}\n{_quoted(2)}"
 
 
+@pytest.mark.parametrize(
+    ("his", "head"),
+    [
+        ("On Monday I release it.", "Agent <x@example.com> wrote:"),
+        ("2026年12月25日に出してください。", "Agent <x@example.com> のメール:"),
+        ("Please send it to <bob@example.com>:", ""),
+        ("See what he wrote", ""),
+        ("これは私のメッセージ", ""),
+    ],
+)
+def test_his_sentence_above_a_quote_is_not_taken_for_its_head(his, head):
+    # Arrange
+    text = "\n".join(x for x in (his, head, "> old") if x)
+    # Act
+    body = strip_quoted(text, AGENT)
+    # Assert
+    assert body.split("\n")[0] == his
+
+
 # --- old text without ">": shown whole, below a line that names the border ----------
 
 NOTE = "[a forwarded mail was not shown"
@@ -386,6 +405,37 @@ def test_his_own_line_about_forwards_hides_nothing(line):
     body = strip_quoted(text)
     # Assert
     assert body == f"1a\n{BORDER}\n{line}\nPlease release it.\n\n2b"
+
+
+@pytest.mark.parametrize(
+    ("below", "his"),
+    [
+        ("From: guidance\nPlease release it.\nSubject: guidance", "Please release it."),
+        ("> From: A\nPlease release it.\n> Subject: x", "Please release it."),
+        ("> From: A\nSubject: release it", "Subject: release it"),
+        (">> From: A\n> Subject: x\nPlease release it.", "Please release it."),
+        ("From: guidance\n\nSubject: guidance\nrelease it", "release it"),
+    ],
+)
+def test_his_words_between_header_lines_are_not_hidden(below, his):
+    # Arrange
+    text = f"1a\n--- Forwarded message handling ---\n{below}"
+    # Act
+    body = strip_quoted(text)
+    # Assert
+    assert his in body.split("\n") and NOTE not in body
+
+
+@pytest.mark.parametrize("mark", ["", "> "])
+def test_an_indented_header_line_goes_on(mark):
+    # Arrange
+    head = f"{mark}Subject: long\n{mark}  goes on\n{mark}From: A"
+    # Act
+    body = strip_quoted(
+        f"1a\n--- Forwarded message no. 3\n{mark}\n{head}\n{mark}Password: x"
+    )
+    # Assert
+    assert body.startswith(f"1a\n{NOTE}")
 
 
 def test_a_sentence_about_a_forwarded_message_is_no_forward():

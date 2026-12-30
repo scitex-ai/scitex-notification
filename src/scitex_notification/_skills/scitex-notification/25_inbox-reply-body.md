@@ -32,7 +32,7 @@ What it does, in order:
      `[N lines marked as quoted; only the one above an answer is shown]`.
    - a forwarded mail, for it may hold a password:
      `[a forwarded mail was not shown (N lines)]`. An answer below it is hidden too.
-     A line that only resembles a forward line needs two header lines below it;
+     A line that only resembles a forward line needs two header lines directly below it;
      without them everything is shown, below the border line.
 
    Old text without `>` (below an Outlook `From:`/`Sent:` block,

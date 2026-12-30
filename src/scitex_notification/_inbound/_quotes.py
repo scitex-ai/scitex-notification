@@ -71,9 +71,8 @@ def _next_text(lines: list[str], index: int) -> int:
 def _attribution_end(lines: list[str], start: int, mailbox: str | None) -> int | None:
     """The index after "On ... wrote:" and its kin at ``start``, or None.
 
-    It may be wrapped over three lines. With weak signs only (an address, or
-    "wrote" without a date) quoted lines must follow, for the writer may have
-    written the line himself.
+    It may be wrapped over three lines. Without a date it needs "wrote:", and
+    quoted lines must follow, for the writer may have written the line himself.
     """
     joined = ""
     for index in range(start, min(start + 3, len(lines))):
@@ -87,29 +86,53 @@ def _attribution_end(lines: list[str], start: int, mailbox: str | None) -> int |
         colon = line.endswith((":", "："))
         if colon and (ours or (dated and (wrote or address))):
             return index + 1
-        if (colon and address) or (wrote and (dated or index == start)):
+        if wrote and (dated or (colon and index == start)):
             following = _next_text(lines, index + 1)
             if following < len(lines) and _is_quoted(lines[following]):
                 return index + 1
-        if not dated:
-            return None
+        if not dated or line.endswith(tuple(".!?。！？")):
+            return None  # a sentence of his, not the first line of a wrapped head
     return None
 
 
-def _is_head(lines: list[str], index: int) -> bool:
-    """Do the header lines of a mail begin here?
+def _kinds(texts: list[str]) -> set[int]:
+    """Which of From, date, To and Subject these lines hold."""
+    return {n for x in texts for n, kind in enumerate(_KINDS) if kind.match(x)}
 
-    Two of From, date, To and Subject before the next blank line. Other lines may
-    stand between them: a long subject is wrapped.
+
+def _looks_like_head(lines: list[str], index: int) -> bool:
+    """May the header lines of a mail begin here? Good for BORDER only.
+
+    Two kinds before the next blank line. Other lines may stand between them, for a
+    long subject is wrapped; they can be the writer's own words too.
     """
-    texts = [x.lstrip("> ").strip() for x in lines[index : index + 10]]
-    if not texts or not _FIELD.match(texts[0]):
+    texts = [x.strip() for x in lines[index : index + 10]]
+    if not _FIELD.match(texts[0]):
         return False
-    found = set()
-    for text in takewhile(bool, texts):
-        if _FIELD.match(text):
-            found.update(n for n, kind in enumerate(_KINDS) if kind.match(text))
-    return len(found) >= 2
+    return len(_kinds([x for x in takewhile(bool, texts) if _FIELD.match(x)])) >= 2
+
+
+def _is_header_block(lines: list[str], index: int) -> bool:
+    """Do two kinds of header lines stand here with nothing between them?
+
+    What is below may be hidden, so any other line ends the block, also one with
+    more or fewer ``>``. Only an indented line continues a header line.
+    """
+    while index < len(lines) and not lines[index].strip("> "):
+        index += 1
+    fields, depth = [], None
+    for line in lines[index : index + 20]:
+        marks = re.match(r"(?:\s*>)*", line).group()
+        text = line[len(marks) :]
+        text = text[1:] if marks and text.startswith(" ") else text
+        depth = marks.count(">") if depth is None else depth
+        if marks.count(">") != depth:
+            break
+        if _FIELD.match(text.strip()):
+            fields.append(text.strip())
+        elif not (fields and text.strip() and text[0] in " \u3000"):
+            break
+    return len(_kinds(fields)) >= 2
 
 
 def _is_forward(lines: list[str], index: int) -> bool:
@@ -117,8 +140,7 @@ def _is_forward(lines: list[str], index: int) -> bool:
     line = lines[index].strip()
     return bool(
         _FORWARD.match(line)
-        or _FORWARD_WORDS.match(line)
-        and _is_head(lines, _next_text(lines, index + 1))
+        or (_FORWARD_WORDS.match(line) and _is_header_block(lines, index + 1))
     )
 
 
@@ -130,7 +152,7 @@ def _may_be_old(lines: list[str], index: int) -> bool:
     if _RULE.match(line):
         after = _next_text(lines, index + 1)
         return after < len(lines) and bool(_FIELD.match(lines[after].strip()))
-    return _is_head(lines, index)
+    return _looks_like_head(lines, index)
 
 
 class _Quote:
