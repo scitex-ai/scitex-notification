@@ -7,6 +7,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.14.0] - 2027-01-01
+
+### Added
+
+- `client-mail check-length` checks a draft file before it is sent: characters and lines of
+  the newly written text against limits you give, and no headings or bold marks. Quoted mail
+  and the signature do not count.
+
 ## [0.13.0] - 2027-01-01
 
 ### Added
