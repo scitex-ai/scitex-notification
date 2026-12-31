@@ -37,7 +37,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 ### Removed
 
 - The archives on PyPI no longer hold font files, documentation build caches and the output of
-  demo runs. `THIRD_PARTY_LICENSES.txt` names the parts of others in the built help pages.
+  demo runs. `THIRD_PARTY_LICENSES` names the parts of others in the built help pages.
 
 ### Fixed
 
