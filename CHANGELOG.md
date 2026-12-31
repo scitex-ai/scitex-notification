@@ -7,6 +7,49 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.13.0] - 2027-01-01
+
+### Added
+
+- `calendar edit-milestone` and `calendar remove-milestone` (`edit_milestone`,
+  `remove_milestone`) correct or remove a milestone. `add-milestone` now marks its entries;
+  an entry without the mark is refused (`--unmarked` for those of older versions), as is
+  one that changed after it was read. Removal needs `--yes`.
+- `calendar list-events` rows carry `meeting`, `response` and `event_type`: which rows are
+  copies of one meeting, the answer to an invitation, and the kind of entry.
+- The times to ring before a meeting (`_calendar/_rings.py`), with quiet hours in
+  `notification.meeting_rings`. Nothing rings yet: no command uses it.
+- `drafts put` looks at what the recipients already have: Sent, Trash, Drafts and its Send
+  Later subfolder, 90 days back, for every To and Cc address. The same mail (it answers
+  the same message, has the same subject outside a thread, or a text at least 70 % alike)
+  is refused, also when the mailbox owner threw it away. Any other mail found is listed
+  with a code and needs `--seen CODE --why-needed SENTENCE`, which is logged. Only
+  `--owner-word 'uid N: ...'` places the same mail again. A folder that cannot be read
+  refuses the draft.
+
+### Changed
+
+- Calendar commands without `SCITEX_NOTIFICATION_GCAL_ACCOUNT` say which variable is missing,
+  what it is for and how to set it.
+- `send_email(from_name=, header_from=)`: `Reply-To` carries the display name too, so the
+  reply window of a mail app shows who gets the answer. The address stays the mailbox.
+
+### Removed
+
+- The archives on PyPI no longer hold font files, documentation build caches and the output of
+  demo runs. `THIRD_PARTY_LICENSES` names the parts of others in the built help pages.
+
+### Fixed
+
+- Words of the writer of a reply were dropped. Below a head without `>` marks (Outlook,
+  `Original Message`) the text is now shown whole, below a line that says the border is
+  uncertain. The line that introduces a quote is shown in brackets, and signatures are
+  shown. Only quoted lines and a forwarded mail with all below it are left out, and the
+  last lines count them.
+- `drafts trash` moves drafts without a Message-ID, as phone mail apps save them. It
+  used to refuse the whole run. Such a draft is found again in Trash among the new UIDs,
+  by the SHA-256 of its header and its size; `drafts set-cc` still needs a Message-ID.
+
 ## [0.12.0] - 2026-12-25
 
 ### Added
@@ -184,7 +227,7 @@ The first published version since 0.9.14.
   replies to old threads keep validating and threading. The agent name rule
   is unchanged and may contain `-`: `[SciTeX-cc-affairs]` names `cc-affairs`.
 - Inbox routing reads a notice subject tag (either form) as naming its
-  agent, so `Re: [SciTeX-kkj] ...` routes to `kkj` by tag.
+  agent, so `Re: [SciTeX-office] ...` routes to `office` by tag.
 
 ## [0.9.17]
 

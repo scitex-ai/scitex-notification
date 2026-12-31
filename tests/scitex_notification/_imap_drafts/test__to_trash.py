@@ -407,13 +407,72 @@ def test_a_missing_uid_is_refused(drafts_box, tmp_path):
     assert run.error == "no message with UID 99 in 'Drafts'"
 
 
-def test_a_draft_without_message_id_is_refused(drafts_box, tmp_path):
+PHONE = b"Subject: Re: bare\r\nDate: Mon, 28 Dec 2026 02:51:00 +0900\r\n\r\nx\r\n"
+
+
+@pytest.fixture
+def phone(drafts_box, tmp_path):
+    """Two versions of one reply, saved by a phone without a Message-ID.
+
+    Trash already holds a message with the same bytes as the first one.
+    """
+    state = drafts_box[2]
+    state.add("Trash", PHONE, set())
+    uids = [state.add("Drafts", PHONE, {"\\Draft"})]
+    uids.append(state.add("Drafts", PHONE.replace(b":51:", b":52:"), {"\\Draft"}))
+    return _run(drafts_box, tmp_path, "Drafts", uids, apply=True)
+
+
+def test_drafts_without_message_id_are_moved(phone):
     # Arrange
-    uid = drafts_box[2].add("Drafts", b"Subject: bare\r\n\r\nx\r\n", {"\\Draft"})
+    state = phone.state
+    # Act
+    where = (state.uids("Drafts"), state.uids("Trash"))
+    # Assert
+    assert where == ([1, 2], [1, 2, 3])
+
+
+def test_drafts_without_message_id_are_verified_by_their_new_uid(phone):
+    # Arrange
+    messages = phone.result["messages"]
+    # Act
+    seen = [(m["verified"], m["trash_uids"]) for m in messages]
+    # Assert
+    assert seen == [(True, [2]), (True, [3])]
+
+
+def test_the_log_of_a_draft_without_message_id_holds_its_header_hash(phone):
+    # Arrange
+    lines = [json.loads(line) for line in phone.log.read_text().splitlines()]
+    # Act
+    kinds = {(r["message_id_sha256"], len(r["header_sha256"])) for r in lines}
+    # Assert
+    assert kinds == {("", 64)}
+
+
+def test_an_altered_draft_without_message_id_is_not_verified(drafts_box, tmp_path):
+    # Arrange
+    uid = drafts_box[2].add("Drafts", PHONE, {"\\Draft"})
+    drafts_box[2].move_transform = lambda raw: raw.replace(b"bare", b"else")
     # Act
     run = _run(drafts_box, tmp_path, "Drafts", [uid], apply=True)
     # Assert
-    assert "no usable Message-ID" in run.error
+    assert run.result["verified"] is False
+
+
+def test_a_draft_without_message_id_changed_meanwhile_is_refused(drafts_box, tmp_path):
+    # Arrange
+    state = drafts_box[2]
+    uid = state.add("Drafts", PHONE, {"\\Draft"})
+
+    def swap(box):
+        box.folders["Drafts"][-1].raw = PHONE.replace(b"bare", b"else")
+
+    state.on_select = swap
+    # Act
+    run = _run(drafts_box, tmp_path, "Drafts", [uid], apply=True)
+    # Assert
+    assert "changed since it was inspected" in run.error
 
 
 @pytest.mark.parametrize("uids", [[], [0], [-3], list(range(1, 60))])

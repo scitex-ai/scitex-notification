@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2026-03-16 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-notification/src/scitex_notification/_mcp/handlers.py
+# File: src/scitex_notification/_mcp/handlers.py
 
 """MCP handlers for scitex-notification server."""
 

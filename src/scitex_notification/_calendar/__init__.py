@@ -29,7 +29,12 @@ from ._authorize import authorize_calendar, build_authorization_url
 from ._client import GoogleCalendarClient
 from ._credentials import CalendarCredentials, load_credentials
 from ._events import list_events
-from ._milestone import add_milestone, list_calendars
+from ._milestone import (
+    add_milestone,
+    edit_milestone,
+    list_calendars,
+    remove_milestone,
+)
 from ._rules import (
     SCOPES,
     TIMEZONE,
@@ -52,11 +57,13 @@ __all__ = [
     "authorize_calendar",
     "build_authorization_url",
     "build_milestone_event",
+    "edit_milestone",
     "find_duplicate_milestones",
     "list_calendars",
     "list_events",
     "load_credentials",
     "parse_milestone_time",
+    "remove_milestone",
     "verify_milestone_event",
 ]
 

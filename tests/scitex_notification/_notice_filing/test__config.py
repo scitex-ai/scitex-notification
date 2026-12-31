@@ -22,12 +22,12 @@ notification:
     default_folder: scitex ecosystem
     backlog_days: 3
     agents:
-      kkj: kkj
+      office: office
       "paper-*": paper-scitex-clew
       affairs: affairs
     rules:
       - {subject: "(?i)security", folder: scitex ecosystem}
-      - {agent: affairs, subject: "官公需|KKJ", folder: kkj}
+      - {agent: affairs, subject: "官公需|OFFICE", folder: office}
 """
 
 
@@ -77,7 +77,7 @@ def test_project_scope_config_is_not_read(knob, tmp_path):
     project = tmp_path / "project"
     (project / ".scitex" / "notification").mkdir(parents=True)
     (project / ".scitex" / "notification" / "config.yaml").write_text(
-        "notification:\n  notice_filing:\n    default_folder: kkj\n"
+        "notification:\n  notice_filing:\n    default_folder: office\n"
     )
     before = os.getcwd()
     os.chdir(project)
@@ -128,7 +128,7 @@ def test_the_shared_knob_file_is_read(knob):
 def test_host_config_overrides_the_shared_knob_file(knob):
     # Arrange
     knob.with_name("notice-filing.yaml").write_text(
-        "notification:\n  notice_filing:\n    default_folder: kkj\n"
+        "notification:\n  notice_filing:\n    default_folder: office\n"
     )
     # Act
     config = load(knob)
@@ -140,9 +140,9 @@ def test_exact_agent_name_selects_its_folder(knob):
     # Arrange
     config = load(knob)
     # Act
-    folder = resolve_folder(config, "kkj", "[SciTeX-kkj] DONE: x")
+    folder = resolve_folder(config, "office", "[SciTeX-office] DONE: x")
     # Assert
-    assert folder == "kkj"
+    assert folder == "office"
 
 
 def test_agent_glob_selects_its_folder(knob):
@@ -167,7 +167,7 @@ def test_a_subject_rule_overrides_the_agent_folder(knob):
     # Arrange
     config = load(knob)
     # Act
-    folder = resolve_folder(config, "kkj", "[SciTeX-kkj] FYI: Security review")
+    folder = resolve_folder(config, "office", "[SciTeX-office] FYI: Security review")
     # Assert
     assert folder == "scitex ecosystem"
 
@@ -178,21 +178,21 @@ def test_a_rule_needs_both_its_agent_and_its_subject(knob):
     # Act
     folder = resolve_folder(config, "affairs", "[SciTeX-affairs] DONE: 官公需 見積")
     # Assert
-    assert folder == "kkj"
+    assert folder == "office"
 
 
 def test_a_rule_for_another_agent_does_not_apply(knob):
     # Arrange
     config = load(knob)
     # Act
-    folder = resolve_folder(config, "hub-07", "[SciTeX-hub-07] DONE: KKJ")
+    folder = resolve_folder(config, "hub-07", "[SciTeX-hub-07] DONE: OFFICE")
     # Assert
     assert folder == "scitex ecosystem"
 
 
 def test_empty_default_folder_keeps_the_notice_in_inbox():
     # Arrange
-    config = FilingConfig(enabled=True, agents={"kkj": "kkj"})
+    config = FilingConfig(enabled=True, agents={"office": "office"})
     # Act
     folder = resolve_folder(config, "hub-07", "")
     # Assert
@@ -209,7 +209,7 @@ def test_inbox_words_mean_keep_in_inbox(word):
 
 
 @pytest.mark.parametrize(
-    "name", ["../Trash", "/Trash", "kkj/..", "a//b", "kkj*", "%", 'a"b', "a\\b", "a\nb"]
+    "name", ["../Trash", "/Trash", "office/..", "a//b", "office*", "%", 'a"b', "a\\b", "a\nb"]
 )
 def test_unusable_folder_names_are_refused(name):
     # Arrange
@@ -224,7 +224,7 @@ def test_an_invalid_subject_expression_refuses_the_whole_knob(knob):
     # Arrange
     knob.write_text(
         "notification:\n  notice_filing:\n    enabled: true\n"
-        "    rules:\n      - {subject: '(', folder: kkj}\n"
+        "    rules:\n      - {subject: '(', folder: office}\n"
     )
     # Act
     call = lambda: load(knob)  # noqa: E731
@@ -236,7 +236,7 @@ def test_an_invalid_subject_expression_refuses_the_whole_knob(knob):
 def test_a_rule_without_a_condition_is_refused(knob):
     # Arrange
     knob.write_text(
-        "notification:\n  notice_filing:\n    rules:\n      - {folder: kkj}\n"
+        "notification:\n  notice_filing:\n    rules:\n      - {folder: office}\n"
     )
     # Act
     call = lambda: load(knob)  # noqa: E731
@@ -256,7 +256,7 @@ def test_max_messages_above_the_limit_is_refused(knob):
 
 def test_rule_matches_on_subject_alone():
     # Arrange
-    rule = FilingRule(folder="kkj", subject="入札")
+    rule = FilingRule(folder="office", subject="入札")
     # Act
     matched = rule.matches("any-agent", "[SciTeX-x] FYI: 入札公告")
     # Assert
@@ -273,7 +273,7 @@ SUBJECT_FORMS = {
 }
 
 #: The rule form skill 21 recommends: one pattern for both subject tags.
-BOTH_FORMS_RULE = FilingRule(folder="kkj", subject=r"^(?:Re: )?\[SciTeX(?:-|\]\[)kkj\]")
+BOTH_FORMS_RULE = FilingRule(folder="office", subject=r"^(?:Re: )?\[SciTeX(?:-|\]\[)office\]")
 
 
 @pytest.mark.parametrize("form", list(SUBJECT_FORMS))
@@ -283,19 +283,19 @@ def test_a_both_forms_subject_rule_matches_every_form(form):
         enabled=True, default_folder="scitex ecosystem", rules=(BOTH_FORMS_RULE,)
     )
     # Act
-    folder = resolve_folder(config, "", SUBJECT_FORMS[form].format(agent="kkj"))
+    folder = resolve_folder(config, "", SUBJECT_FORMS[form].format(agent="office"))
     # Assert
-    assert folder == "kkj"
+    assert folder == "office"
 
 
 @pytest.mark.parametrize("form", list(SUBJECT_FORMS))
 def test_agent_folder_does_not_depend_on_the_subject_form(form):
     # Arrange
-    config = FilingConfig(enabled=True, agents={"kkj": "kkj"})
+    config = FilingConfig(enabled=True, agents={"office": "office"})
     # Act
-    folder = resolve_folder(config, "kkj", SUBJECT_FORMS[form].format(agent="kkj"))
+    folder = resolve_folder(config, "office", SUBJECT_FORMS[form].format(agent="office"))
     # Assert
-    assert folder == "kkj"
+    assert folder == "office"
 
 
 # EOF

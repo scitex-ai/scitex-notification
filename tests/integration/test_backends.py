@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# File: /home/ywatanabe/proj/scitex-notification/tests/test_backends.py
+# File: tests/test_backends.py
 """Tests for the backend registry and backend types.
 
 Covers:

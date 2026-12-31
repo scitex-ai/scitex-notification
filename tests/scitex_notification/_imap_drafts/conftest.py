@@ -56,6 +56,10 @@ class MailState:
     # that does not keep a message as it was sent).
     append_transform: object = None
     refuse_move: bool = False
+    # UIDs a FETCH says nothing about (a server that leaves a message out).
+    silent_uids: set[int] = field(default_factory=set)
+    # Applied to the bytes a MOVE or COPY writes (a server that alters them).
+    move_transform: object = None
     # Write FLAGS and INTERNALDATE after the literal, as some servers do.
     metadata_after_literal: bool = False
 
@@ -213,6 +217,10 @@ class _Handler(socketserver.StreamRequestHandler):
                 self.send("* SEARCH " + " ".join(map(str, found)))
                 self.send(f"{tag} OK done")
                 return
+            if upper == ["ALL"]:
+                self.send("* SEARCH " + " ".join(str(m.uid) for m in box))
+                self.send(f"{tag} OK done")
+                return
             if "HEADER" not in upper:
                 self.send(f"{tag} BAD only SEARCH HEADER is implemented")
                 return
@@ -227,6 +235,7 @@ class _Handler(socketserver.StreamRequestHandler):
             for piece in tokens[0].split(","):
                 low, _, high = piece.partition(":")
                 wanted.update(range(int(low), int(high or low) + 1))
+            wanted -= state.silent_uids
             whole = re.search(r"BODY\.PEEK\[\]<0\.(\d+)>", rest)
             if whole:
                 for index, message in enumerate(box):
@@ -302,7 +311,10 @@ class _Handler(socketserver.StreamRequestHandler):
                 self.send(f"{tag} NO [TRYCREATE] refused")
                 return
             for message in [m for m in box if m.uid in chosen]:
-                state.add(target, message.raw, message.flags, message.internaldate)
+                raw = message.raw
+                if state.move_transform is not None:
+                    raw = state.move_transform(raw)
+                state.add(target, raw, message.flags, message.internaldate)
             if sub == "MOVE":
                 for index in range(len(box) - 1, -1, -1):
                     if box[index].uid in chosen:
@@ -340,11 +352,15 @@ def imap_server():
 
 @pytest.fixture
 def mailbox(imap_server):
-    """A server with INBOX, a SPECIAL-USE Drafts folder and a Trash folder."""
+    """A server with INBOX and SPECIAL-USE Drafts, Sent and Trash folders."""
     host, port, state = imap_server
-    state.folders.update({"INBOX": [], "Drafts": [], "Trash": []})
+    state.folders.update({"INBOX": [], "Drafts": [], "Sent": [], "Trash": []})
     state.attributes.update(
-        {"Drafts": "\\HasNoChildren \\Drafts", "Trash": "\\HasNoChildren \\Trash"}
+        {
+            "Drafts": "\\HasNoChildren \\Drafts",
+            "Sent": "\\HasNoChildren \\Sent",
+            "Trash": "\\HasNoChildren \\Trash",
+        }
     )
     state.add(
         "INBOX",

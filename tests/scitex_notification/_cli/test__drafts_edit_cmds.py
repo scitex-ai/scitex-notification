@@ -58,7 +58,7 @@ def _trash(env, *args):
 
 def _set_cc(env, *args):
     return _invoke(
-        env, "set-cc", "--mailbox", SEND_LATER, "--uid", "1", "--cc", "kkj@x.org", *args
+        env, "set-cc", "--mailbox", SEND_LATER, "--uid", "1", "--cc", "office@x.org", *args
     )
 
 
@@ -187,7 +187,7 @@ def test_cli_set_cc_dry_run_prints_cc_before_and_after(env):
     # Act
     result = _set_cc(variables).json
     # Assert
-    assert (result["before"]["cc"], result["after"]["cc"]) == ("", "kkj@x.org")
+    assert (result["before"]["cc"], result["after"]["cc"]) == ("", "office@x.org")
 
 
 def test_cli_set_cc_dry_run_prints_the_same_send_time_twice(env):
@@ -223,7 +223,7 @@ def test_cli_set_cc_yes_writes_the_cc_header(env):
     # Assert
     assert (
         email.message_from_bytes(run.state.folders[SEND_LATER][0].raw)["Cc"]
-        == "kkj@x.org"
+        == "office@x.org"
     )
 
 

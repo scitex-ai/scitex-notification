@@ -14,7 +14,7 @@ notification:
   html:
     path_map:
       - {from: /home/x, to: 'U:\\home\\x'}
-      - {from: /home/x/proj/big, to: 'D:\\big'}
+      - {from: /home/x/work/big, to: 'D:\\big'}
       - {from: /srv/only-there, to: 'S:\\srv', hosts: [other-host-*]}
 """
 
@@ -43,10 +43,10 @@ def _links(page, parse_html):
 @pytest.mark.parametrize(
     "path, expected",
     [
-        ("/home/x/proj/a.pdf", r"U:\home\x\proj\a.pdf"),
-        ("/home/x/proj/mail/", "U:\\home\\x\\proj\\mail\\"),
+        ("/home/x/work/a.pdf", r"U:\home\x\work\a.pdf"),
+        ("/home/x/work/mail/", "U:\\home\\x\\work\\mail\\"),
         ("/home/x", "U:\\home\\x\\"),
-        ("/home/x/proj/../docs/a.md", r"U:\home\x\docs\a.md"),
+        ("/home/x/work/../docs/a.md", r"U:\home\x\docs\a.md"),
         ("/home/x/見積 (final).pdf", r"U:\home\x\見積 (final).pdf"),
     ],
 )
@@ -63,9 +63,9 @@ def test_tilde_is_read_against_the_home_directory():
     # Arrange
     mappings = MAP
     # Act
-    mapped = map_posix_path("~/proj/a.pdf", mappings, home="/home/x")
+    mapped = map_posix_path("~/work/a.pdf", mappings, home="/home/x")
     # Assert
-    assert mapped == r"U:\home\x\proj\a.pdf"
+    assert mapped == r"U:\home\x\work\a.pdf"
 
 
 @pytest.mark.parametrize(
@@ -114,7 +114,7 @@ def test_the_shared_knob_file_is_read_longest_prefix_first(knob):
     # Act
     pairs = local_path_map(host="this-host")
     # Assert
-    assert pairs == [("/home/x/proj/big", "D:\\big"), ("/home/x", "U:\\home\\x")]
+    assert pairs == [("/home/x/work/big", "D:\\big"), ("/home/x", "U:\\home\\x")]
 
 
 def test_an_entry_for_other_hosts_is_left_out(knob):
@@ -180,29 +180,29 @@ def test_rendering_skips_an_unusable_entry(knob, entry):
 
 def test_a_mapped_posix_path_links_to_the_windows_path(knob, parse_html):
     # Arrange
-    text = "report: /home/x/proj/a.pdf"
+    text = "report: /home/x/work/a.pdf"
     # Act
     links = _links(_linkify(text), parse_html)
     # Assert
-    assert links == [("scitex-open:///U:/home/x/proj/a.pdf", "/home/x/proj/a.pdf")]
+    assert links == [("scitex-open:///U:/home/x/work/a.pdf", "/home/x/work/a.pdf")]
 
 
 def test_the_longest_prefix_wins(knob, parse_html):
     # Arrange
-    text = "/home/x/proj/big/run1/"
+    text = "/home/x/work/big/run1/"
     # Act
     links = _links(_linkify(text), parse_html)
     # Assert
-    assert links == [("scitex-open:///D:/big/run1/", "/home/x/proj/big/run1/")]
+    assert links == [("scitex-open:///D:/big/run1/", "/home/x/work/big/run1/")]
 
 
 def test_a_japanese_path_is_sent_in_the_b64_form(knob, parse_html):
     # Arrange
-    text = "/home/x/proj/報告書/見積.pdf"
+    text = "/home/x/work/報告書/見積.pdf"
     # Act
     links = _links(_linkify(text), parse_html)
     # Assert
-    assert links == [(_b64("U:/home/x/proj/報告書/見積.pdf"), text)]
+    assert links == [(_b64("U:/home/x/work/報告書/見積.pdf"), text)]
 
 
 def test_the_file_scheme_percent_encodes_japanese_in_the_href_only(
@@ -219,7 +219,7 @@ def test_the_file_scheme_percent_encodes_japanese_in_the_href_only(
 
 def test_a_path_with_spaces_and_parentheses_in_angle_brackets(knob, parse_html):
     # Arrange
-    text = "<~/proj/budget 2026 (final).xlsx>"
+    text = "<~/work/budget 2026 (final).xlsx>"
     home = "/home/x"
     import os
 
@@ -236,8 +236,8 @@ def test_a_path_with_spaces_and_parentheses_in_angle_brackets(knob, parse_html):
     # Assert
     assert links == [
         (
-            _b64("U:/home/x/proj/budget 2026 (final).xlsx"),
-            "~/proj/budget 2026 (final).xlsx",
+            _b64("U:/home/x/work/budget 2026 (final).xlsx"),
+            "~/work/budget 2026 (final).xlsx",
         )
     ]
 
@@ -245,12 +245,12 @@ def test_a_path_with_spaces_and_parentheses_in_angle_brackets(knob, parse_html):
 @pytest.mark.parametrize(
     "text, shown",
     [
-        ("保存先は /home/x/proj/mail/。", "/home/x/proj/mail/"),
-        ("（/home/x/proj/a.pdf）を参照", "/home/x/proj/a.pdf"),
-        ("「/home/x/proj/a.pdf」", "/home/x/proj/a.pdf"),
-        ("(see /home/x/proj/a.pdf).", "/home/x/proj/a.pdf"),
-        ("/home/x/proj/a(1).pdf, then", "/home/x/proj/a(1).pdf"),
-        ("--out=/home/x/proj/out/", "/home/x/proj/out/"),
+        ("保存先は /home/x/work/mail/。", "/home/x/work/mail/"),
+        ("（/home/x/work/a.pdf）を参照", "/home/x/work/a.pdf"),
+        ("「/home/x/work/a.pdf」", "/home/x/work/a.pdf"),
+        ("(see /home/x/work/a.pdf).", "/home/x/work/a.pdf"),
+        ("/home/x/work/a(1).pdf, then", "/home/x/work/a(1).pdf"),
+        ("--out=/home/x/work/out/", "/home/x/work/out/"),
     ],
 )
 def test_trailing_punctuation_stays_outside_the_link(knob, parse_html, text, shown):
@@ -264,7 +264,7 @@ def test_trailing_punctuation_stays_outside_the_link(knob, parse_html, text, sho
 
 def test_the_visible_text_is_exactly_what_was_written(knob, parse_html):
     # Arrange
-    text = "保存先は /home/x/proj/mail/。次へ"
+    text = "保存先は /home/x/work/mail/。次へ"
     # Act
     page = _linkify(text)
     # Assert
@@ -305,12 +305,12 @@ def test_a_url_path_is_not_taken_for_a_posix_path(knob, parse_html):
 
 def test_a_windows_path_is_still_linked_as_written(knob, parse_html):
     # Arrange
-    text = r"U:\home\x\proj\mail\ "
+    text = r"U:\home\x\work\mail\ "
     # Act
     links = _links(_linkify(text), parse_html)
     # Assert
     assert links == [
-        ("scitex-open:///U:/home/x/proj/mail/", "U:\\home\\x\\proj\\mail\\")
+        ("scitex-open:///U:/home/x/work/mail/", "U:\\home\\x\\work\\mail\\")
     ]
 
 

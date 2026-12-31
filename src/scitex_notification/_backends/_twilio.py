@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# File: /home/ywatanabe/proj/scitex-notification/src/scitex_notification/_backends/_twilio.py
+# File: src/scitex_notification/_backends/_twilio.py
 
 """Twilio phone call notification backend.
 

@@ -91,10 +91,10 @@ def test_build_message_from_name_encodes_non_ascii():
     # Arrange
     args = ("ops@example.org", "S", "B", "agent@example.org")
     # Act
-    msg = _build_message(*args, from_name="渡邉 エージェント")
+    msg = _build_message(*args, from_name="山田 エージェント")
     # Assert
     assert msg.as_string().isascii() and _parsed_from(msg) == (
-        "渡邉 エージェント",
+        "山田 エージェント",
         "agent@example.org",
     )
 
@@ -136,8 +136,17 @@ def test_header_from_shows_the_variant_and_replies_go_to_the_mailbox():
     # Assert
     assert (_parsed_from(msg), msg["Reply-To"]) == (
         ("W1", "agent+w1@example.org"),
-        "agent@example.org",
+        "W1 <agent@example.org>",
     )
+
+
+def test_replies_go_to_the_bare_mailbox_when_the_sender_has_no_name():
+    # Arrange
+    args = ("ops@example.org", "S", "B", "agent@example.org")
+    # Act
+    msg = _build_message(*args, header_from="agent+w1@example.org")
+    # Assert
+    assert msg["Reply-To"] == "agent@example.org"
 
 
 @pytest.mark.parametrize(

@@ -1,0 +1,14 @@
+From: operator@example.invalid
+To: agent@example.invalid
+Subject: Synthetic review
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+MIME-Version: 1.0
+
+NEW_TOP_680
+差出人：A
+日時：2030年1月5日
+件名：更新
+宛先：B
+
+OLD_BODY_417

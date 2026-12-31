@@ -132,7 +132,7 @@ def test_agent_check_rejects_another_agent(subject):
     "subject, expected",
     [
         ("[SciTeX-cc-affairs] DONE: x", "cc-affairs"),
-        ("Re: [SciTeX][kkj] FYI: y", "kkj"),
+        ("Re: [SciTeX][office] FYI: y", "office"),
         ("返信: [SciTeX-affairs-30] DONE: z", "affairs-30"),
         ("no tag here", None),
     ],

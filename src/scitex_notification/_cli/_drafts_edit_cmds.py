@@ -154,7 +154,7 @@ def set_cc_cmd(mailbox, uid, cc, dry_run, yes, uidvalidity, send_later_folder):
     \b
     Examples:
       scitex-notification drafts set-cc --mailbox 'Drafts/Send Later' --uid 2 \\
-          --cc kkj@example.org
+          --cc office@example.org
       scitex-notification drafts set-cc --mailbox Drafts --uid 816 \\
           --cc 'a@example.org, Bob <b@example.org>' --yes
     """

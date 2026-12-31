@@ -91,7 +91,7 @@ def route_cmd(subject, body_file):
 
     \b
     Example:
-      scitex-notification inbox route --subject 'AIST の件' --body-file body.txt
+      scitex-notification inbox route --subject 'ACME の件' --body-file body.txt
     """
     from .._inbox_routing import route_mail
 
@@ -117,8 +117,8 @@ def claim_cmd(agent, subject, body_file, received, dry_run, message_id, mailbox,
 
     \b
     Examples:
-      scitex-notification inbox claim --agent kkj --uid 600 --subject 'AIST の件'
-      scitex-notification inbox claim --agent kkj --uid 600 --dry-run
+      scitex-notification inbox claim --agent office --uid 600 --subject 'ACME の件'
+      scitex-notification inbox claim --agent office --uid 600 --dry-run
     """
     from .._inbox_routing import ClaimRefused, ClaimStore, decide, route_mail
 
@@ -165,7 +165,7 @@ def assign_cmd(to, by, message_id, mailbox, uid):
 
     \b
     Example:
-      scitex-notification inbox assign --uid 600 --by affairs --to kkj
+      scitex-notification inbox assign --uid 600 --by affairs --to office
     """
     from .._inbox_routing import ClaimRefused, ClaimStore
 

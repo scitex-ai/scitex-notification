@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# File: /home/ywatanabe/proj/scitex-notification/tests/test_api.py
+# File: tests/test_api.py
 """Tests for the public API of scitex_notification.
 
 Covers:

@@ -17,22 +17,22 @@ from scitex_notification._notice_filing import (
 from .conftest import ARRIVED, OWNER, PARENT, Message, connect, notice, seed
 
 MUTATING = ("STORE", "COPY", "EXPUNGE", "APPEND", "CREATE", "DELETE", "CLOSE", "RENAME")
-KKJ, AFFAIRS = f"{PARENT}/kkj", f"{PARENT}/affairs"
+OFFICE, AFFAIRS = f"{PARENT}/office", f"{PARENT}/affairs"
 
 
 def seed_filed(state, **options):
     """The filing fixture, plus mail already filed under the parent.
 
-    kkj: UID 1 (unread), 2 (read), 3 naming the keeper. affairs: UID 1 (read).
+    office: UID 1 (unread), 2 (read), 3 naming the keeper. affairs: UID 1 (read).
     Other, outside the parent: UID 1. INBOX keeps its six messages (UIDs 1-6).
     """
     seed(state, **options)
     for folder, uid, raw, flags in (
-        (KKJ, 1, notice(11, "kkj"), ()),
-        (KKJ, 2, notice(12, "kkj"), ("\\Seen",)),
-        (KKJ, 3, notice(13, "kkj", extra="Cc: keeper@scitex.ai\r\n"), ()),
+        (OFFICE, 1, notice(11, "office"), ()),
+        (OFFICE, 2, notice(12, "office"), ("\\Seen",)),
+        (OFFICE, 3, notice(13, "office", extra="Cc: keeper@scitex.ai\r\n"), ()),
         (AFFAIRS, 1, notice(14, "affairs"), ("\\Seen",)),
-        ("Other", 1, notice(15, "kkj"), ()),
+        ("Other", 1, notice(15, "office"), ()),
     ):
         state.add(folder, Message(uid, set(flags), raw, ARRIVED))
 
@@ -69,7 +69,7 @@ def test_dry_run_counts_each_subfolder(imap_server, tmp_path):
     # Assert
     assert [(f.folder, f.found, f.unread, len(f.to_move)) for f in plan.folders] == [
         ("affairs", 1, 0, 1),
-        ("kkj", 3, 2, 2),
+        ("office", 3, 2, 2),
         ("scitex ecosystem", 0, 0, 0),
     ]
 
@@ -81,7 +81,7 @@ def test_dry_run_moves_nothing(imap_server, tmp_path):
     # Act
     restore(imap_server, tmp_path)
     # Assert
-    assert (state.uids(KKJ), state.uids(AFFAIRS)) == ([1, 2, 3], [1])
+    assert (state.uids(OFFICE), state.uids(AFFAIRS)) == ([1, 2, 3], [1])
 
 
 def test_dry_run_never_selects_a_mailbox_for_writing(imap_server, tmp_path):
@@ -120,7 +120,7 @@ def test_apply_empties_the_subfolders_but_for_protected_mail(imap_server, tmp_pa
     # Act
     restore(imap_server, tmp_path, apply=True)
     # Assert
-    assert (state.uids(KKJ), state.uids(AFFAIRS)) == ([3], [])
+    assert (state.uids(OFFICE), state.uids(AFFAIRS)) == ([3], [])
 
 
 def test_apply_keeps_the_message_bytes(imap_server, tmp_path):
@@ -130,7 +130,7 @@ def test_apply_keeps_the_message_bytes(imap_server, tmp_path):
     # Act
     restore(imap_server, tmp_path, apply=True)
     # Assert
-    assert {notice(11, "kkj"), notice(12, "kkj"), notice(14, "affairs")} <= set(
+    assert {notice(11, "office"), notice(12, "office"), notice(14, "affairs")} <= set(
         _raws(state, "INBOX")
     )
 
@@ -142,7 +142,7 @@ def test_apply_keeps_unread_mail_unread(imap_server, tmp_path):
     # Act
     restore(imap_server, tmp_path, apply=True)
     # Assert
-    assert [m.flags for m in state.folders["INBOX"] if m.raw == notice(11, "kkj")] == [
+    assert [m.flags for m in state.folders["INBOX"] if m.raw == notice(11, "office")] == [
         set()
     ]
 
@@ -154,7 +154,7 @@ def test_apply_keeps_read_mail_read(imap_server, tmp_path):
     # Act
     restore(imap_server, tmp_path, apply=True)
     # Assert
-    assert [m.flags for m in state.folders["INBOX"] if m.raw == notice(12, "kkj")] == [
+    assert [m.flags for m in state.folders["INBOX"] if m.raw == notice(12, "office")] == [
         {"\\Seen"}
     ]
 
@@ -198,7 +198,7 @@ def test_only_subfolders_of_the_parent_are_opened(imap_server, tmp_path):
         line.split(" SELECT ", 1)[1].strip('"')
         for line in state.commands
         if " SELECT " in line
-    } == {KKJ, AFFAIRS, f"{PARENT}/scitex ecosystem"}
+    } == {OFFICE, AFFAIRS, f"{PARENT}/scitex ecosystem"}
 
 
 def test_mail_outside_the_parent_stays(imap_server, tmp_path):
@@ -218,7 +218,7 @@ def test_mail_naming_the_keeper_is_never_moved(imap_server, tmp_path):
     # Act
     plan = restore(imap_server, tmp_path, apply=True)
     # Assert
-    assert [f.protected for f in plan.folders if f.folder == "kkj"] == [[3]]
+    assert [f.protected for f in plan.folders if f.folder == "office"] == [[3]]
 
 
 def test_no_folder_is_created_or_removed(imap_server, tmp_path):
@@ -267,7 +267,7 @@ def test_without_move_nothing_is_copied_or_expunged(imap_server, tmp_path):
     # Act
     refusal(imap_server, tmp_path, apply=True)
     # Assert
-    assert (state.uids(KKJ), len(state.folders["INBOX"])) == ([1, 2, 3], 6)
+    assert (state.uids(OFFICE), len(state.folders["INBOX"])) == ([1, 2, 3], 6)
 
 
 def test_a_missing_parent_folder_is_refused(imap_server, tmp_path):
@@ -331,7 +331,7 @@ def test_the_log_records_each_moved_uid(imap_server, tmp_path):
     ]
     assert sorted(
         (r["mailbox"], r["uid"], r["folder"]) for r in records if r["status"] == "moved"
-    ) == [(AFFAIRS, 1, "INBOX"), (KKJ, 1, "INBOX"), (KKJ, 2, "INBOX")]
+    ) == [(AFFAIRS, 1, "INBOX"), (OFFICE, 1, "INBOX"), (OFFICE, 2, "INBOX")]
 
 
 def test_the_log_holds_no_address_or_subject(imap_server, tmp_path):
@@ -361,7 +361,7 @@ def test_describe_shows_counts_per_folder(imap_server, tmp_path):
     lines = describe_restore(restore(imap_server, tmp_path))
     # Assert
     assert (
-        "  kkj: 3 found (2 unread), would move (dry run): 2, protected address: 1"
+        "  office: 3 found (2 unread), would move (dry run): 2, protected address: 1"
         in lines
     )
 

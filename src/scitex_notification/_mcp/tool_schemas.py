@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2026-03-16 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-notification/src/scitex_notification/_mcp/tool_schemas.py
+# File: src/scitex_notification/_mcp/tool_schemas.py
 
 """Tool schemas for the scitex-notification MCP server."""
 

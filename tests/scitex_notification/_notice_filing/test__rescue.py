@@ -63,7 +63,7 @@ UNPROVEN = {
 }
 
 
-def ours(uid, agent="kkj", auth=PASS, extra="", **options):
+def ours(uid, agent="office", auth=PASS, extra="", **options):
     """One of our notices as the receiving server stored it, with its verdict."""
     return notice(uid, agent, extra=auth + extra, **options)
 
@@ -76,7 +76,7 @@ FILTERED = ours(24).replace(
 def seed_junk(state, **options):
     """The filing fixture, plus a junk folder.
 
-    junk: UID 1 our kkj notice (unread), 2 our affairs notice (read), 3 real
+    junk: UID 1 our office notice (unread), 2 our affairs notice (read), 3 real
     spam, 4 a notice naming the keeper, 5 our display name from a stranger's
     address, 6 a notice to someone else, 7 our notice with filter headers,
     8 our From and his To but no authentication verdict. UIDs 1, 2 and 7
@@ -171,8 +171,8 @@ def test_our_notices_are_listed_with_date_from_and_subject(imap_server, tmp_path
     assert plan.ours[0].as_dict() == {
         "uid": 1,
         "date": "2026-12-06T09:00:00+00:00",
-        "from": f'"SciTeX Agent (kkj)" <{SENDER}>',
-        "subject": "[SciTeX-kkj] DONE: item 21",
+        "from": f'"SciTeX Agent (office)" <{SENDER}>',
+        "subject": "[SciTeX-office] DONE: item 21",
         "unread": True,
         "ours": True,
         "auth": "spf=pass dkim=pass dmarc=pass",
@@ -409,7 +409,7 @@ def test_without_move_nothing_is_copied_or_expunged(imap_server, tmp_path):
 
 @pytest.mark.parametrize(
     "name",
-    ["", "INBOX", "inbox", "No such folder", PARENT + "/kkj/x", "jun", "JUNK", "Junk"],
+    ["", "INBOX", "inbox", "No such folder", PARENT + "/office/x", "jun", "JUNK", "Junk"],
 )
 def test_a_junk_name_that_matches_no_folder_is_refused(imap_server, tmp_path, name):
     # Arrange
@@ -695,8 +695,8 @@ RESERVED_PINS = [
     PARENT,
     PARENT.upper(),
     "INBOX/" + PARENT,
-    PARENT + "/kkj",
-    "x/" + PARENT + " /kkj",
+    PARENT + "/office",
+    "x/" + PARENT + " /office",
 ]
 
 

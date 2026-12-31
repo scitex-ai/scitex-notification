@@ -94,7 +94,12 @@ class CalendarCredentials:
 def _paths(environ: Mapping[str, str]) -> tuple[str, Path, Path]:
     account = (environ.get(ENV_PREFIX + "ACCOUNT") or "").strip()
     if not account:
-        raise CalendarError(f"{ENV_PREFIX}ACCOUNT is not set (the account to write as)")
+        raise CalendarError(
+            f"The environment variable {ENV_PREFIX}ACCOUNT is not set. It names the "
+            "Google account whose calendars are read and written, so nothing was "
+            "tried. Set it and run the command again, for example: "
+            f"export {ENV_PREFIX}ACCOUNT=name@example.org"
+        )
     if not _ADDRESS.match(account):
         raise CalendarError(f"{ENV_PREFIX}ACCOUNT is not a single email address")
     base = secrets_dir(environ)

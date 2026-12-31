@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2026-01-13 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-notification/src/scitex_notification/_backends/_email.py
+# File: src/scitex_notification/_backends/_email.py
 
 """Email notification backend."""
 
@@ -139,7 +139,7 @@ def _build_message(
     shown = header_from or from_addr
     msg["From"] = formataddr((from_name, shown)) if from_name else shown
     if header_from is not None:
-        msg["Reply-To"] = from_addr
+        msg["Reply-To"] = formataddr((from_name, from_addr)) if from_name else from_addr
     msg["To"] = to
     if message_id is not None:
         msg["Message-ID"] = message_id

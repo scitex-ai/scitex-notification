@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2026-06-18 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-notification/src/scitex_notification/_backends/_audio.py
+# File: src/scitex_notification/_backends/_audio.py
 
 """Audio notification backend via TTS.
 

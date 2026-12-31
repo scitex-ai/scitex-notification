@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# File: /home/ywatanabe/proj/scitex-notification/tests/test_cli.py
+# File: tests/test_cli.py
 """Tests for the CLI entry point.
 
 Covers:

@@ -12,11 +12,11 @@ from scitex_notification._inbox_routing import named_agent, route_mail
 @pytest.mark.parametrize(
     "subject",
     [
-        "[kkj] 見積の件",
-        "@kkj 見積の件",
-        "kkj: 見積の件",
-        "KKJ：見積の件",
-        "Re: [kkj] x",
+        "[office] 見積の件",
+        "@office 見積の件",
+        "office: 見積の件",
+        "OFFICE：見積の件",
+        "Re: [office] x",
     ],
 )
 def test_a_tag_at_the_start_of_the_subject_names_the_agent(config, subject):
@@ -24,14 +24,14 @@ def test_a_tag_at_the_start_of_the_subject_names_the_agent(config, subject):
     # Act
     route = route_mail(subject, "", config)
     # Assert
-    assert (route.agent, route.how) == ("kkj", "tag")
+    assert (route.agent, route.how) == ("office", "tag")
 
 
 @pytest.mark.parametrize(
     "subject, agent",
     [
-        ("Re: [SciTeX-kkj] DONE: x", "kkj"),
-        ("Re: [SciTeX][kkj] DONE: x", "kkj"),
+        ("Re: [SciTeX-office] DONE: x", "office"),
+        ("Re: [SciTeX][office] DONE: x", "office"),
         ("[SciTeX-paper-scitex-clew] FYI: y", "paper-scitex-clew"),
     ],
 )
@@ -54,7 +54,7 @@ def test_a_tag_on_the_first_body_line_names_the_agent(config):
 def test_a_tag_wins_over_keywords(config):
     # Arrange
     # Act
-    route = route_mail("[affairs] AIST の入札", "", config)
+    route = route_mail("[affairs] ACME の入札", "", config)
     # Assert
     assert route.agent == "affairs"
 
@@ -62,7 +62,7 @@ def test_a_tag_wins_over_keywords(config):
 def test_an_unknown_tag_is_not_a_tag(config):
     # Arrange
     # Act
-    agent = named_agent("[urgent] AIST", config)
+    agent = named_agent("[urgent] ACME", config)
     # Assert
     assert agent is None
 
@@ -70,7 +70,7 @@ def test_an_unknown_tag_is_not_a_tag(config):
 def test_a_name_in_the_middle_of_a_line_is_not_a_tag(config):
     # Arrange
     # Act
-    agent = named_agent("please ask kkj: about it", config)
+    agent = named_agent("please ask office: about it", config)
     # Assert
     assert agent is None
 
@@ -78,9 +78,9 @@ def test_a_name_in_the_middle_of_a_line_is_not_a_tag(config):
 def test_keywords_name_the_agent(config):
     # Arrange
     # Act
-    route = route_mail("相談", "AIST の入札説明書を読んでください", config)
+    route = route_mail("相談", "ACME の入札説明書を読んでください", config)
     # Assert
-    assert (route.agent, route.how) == ("kkj", "keyword")
+    assert (route.agent, route.how) == ("office", "keyword")
 
 
 def test_keywords_ignore_case(config):
@@ -94,15 +94,15 @@ def test_keywords_ignore_case(config):
 def test_more_matching_keywords_win(config):
     # Arrange
     # Act
-    route = route_mail("", "invoice と AIST の入札", config)
+    route = route_mail("", "invoice と ACME の入札", config)
     # Assert
-    assert route.agent == "kkj"
+    assert route.agent == "office"
 
 
 def test_a_tie_goes_to_the_dispatcher_marked_ambiguous(config):
     # Arrange
     # Act
-    route = route_mail("", "clew と AIST", config)
+    route = route_mail("", "clew と ACME", config)
     # Assert
     assert (route.agent, route.how) == ("affairs", "ambiguous")
 
@@ -110,9 +110,9 @@ def test_a_tie_goes_to_the_dispatcher_marked_ambiguous(config):
 def test_a_tie_reports_the_candidates(config):
     # Arrange
     # Act
-    route = route_mail("", "clew と AIST", config)
+    route = route_mail("", "clew と ACME", config)
     # Assert
-    assert set(route.candidates) == {"kkj", "paper-scitex-clew"}
+    assert set(route.candidates) == {"office", "paper-scitex-clew"}
 
 
 def test_no_match_goes_to_the_dispatcher(config):
@@ -128,23 +128,23 @@ def test_the_same_mail_gets_the_same_agent_every_time(config):
     # Act
     routes = {route_mail("相談", "官公需の件", config).agent for _ in range(20)}
     # Assert
-    assert routes == {"kkj"}
+    assert routes == {"office"}
 
 
 @pytest.mark.parametrize(
     "line",
-    ["Kkj さん、これを見て", "kkjさんへ", "bot-kkj 様", "[bot-kkj] x", "@BOT-kkj x"],
+    ["Office さん、これを見て", "officeさんへ", "bot-office 様", "[bot-office] x", "@BOT-office x"],
 )
 def test_a_line_that_addresses_an_agent_names_it(config, line):
     # Arrange
     # Act
     route = route_mail("お願い", line, config)
     # Assert
-    assert (route.agent, route.how) == ("kkj", "tag")
+    assert (route.agent, route.how) == ("office", "tag")
 
 
 @pytest.mark.parametrize(
-    "line", ["田中さん、これを見て", "other さん、これ", "今日 kkj さんに聞いた"]
+    "line", ["田中さん、これを見て", "other さん、これ", "今日 office さんに聞いた"]
 )
 def test_a_line_about_somebody_else_names_nobody(config, line):
     # Arrange
@@ -156,11 +156,11 @@ def test_a_line_about_somebody_else_names_nobody(config, line):
 
 @pytest.mark.parametrize(
     "subject, agent",
-    [("入札 官公需 clew", "paper-scitex-clew"), ("入札 官公需", "kkj")],
+    [("入札 官公需 clew", "paper-scitex-clew"), ("入札 官公需", "office")],
 )
 def test_a_general_agent_counts_only_when_no_other_matches(config, subject, agent):
     # Arrange
-    general = replace(config, general_agents=("kkj",))
+    general = replace(config, general_agents=("office",))
     # Act
     route = route_mail(subject, "", general)
     # Assert

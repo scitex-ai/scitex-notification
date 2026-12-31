@@ -11,6 +11,7 @@ ENTRIES = [
     {"id": "b@group", "summary": "Busy only", "accessRole": "freeBusyReader"},
 ]
 TIMED = {
+    "iCalUID": "m1@example.org",
     "summary": "Meeting",
     "description": "private text",
     "start": {"dateTime": "2026-12-29T04:00:00Z"},
@@ -63,6 +64,9 @@ def test_timed_event_is_shown_in_tokyo_time_without_description():
         "end": "2026-12-29T14:00:00+09:00",
         "all_day": False,
         "busy": True,
+        "meeting": "m1@example.org",
+        "response": None,
+        "event_type": "default",
     }
 
 
@@ -93,3 +97,17 @@ def test_free_or_declined_event_is_not_busy(extra):
     row = summarize_event(event, "Work")
     # Assert
     assert row["busy"] is False
+
+
+def test_copies_of_one_date_of_a_repeating_meeting_share_their_name():
+    # Arrange
+    utc = {"originalStartTime": {"dateTime": "2026-12-29T04:00:00Z"}}
+    tokyo = {"originalStartTime": {"dateTime": "2026-12-29T13:00:00+09:00"}}
+    moved = {"start": {"dateTime": "2026-12-29T06:00:00Z"}, "summary": "Renamed"}
+    # Act
+    names = {
+        summarize_event({**TIMED, **extra}, "Work")["meeting"]
+        for extra in (utc, tokyo, {**utc, **moved})
+    }
+    # Assert
+    assert names == {"m1@example.org 2026-12-29T13:00:00+09:00"}
