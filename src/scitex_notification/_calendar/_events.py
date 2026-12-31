@@ -51,12 +51,22 @@ def summarize_event(event: Mapping[str, Any], calendar: str) -> dict:
     """What a schedule check needs; no description, guests or links.
 
     ``busy`` is False for an event marked Free and for one the account
-    declined. ``title`` is None when the calendar hides it.
+    declined. ``title`` is None when the calendar hides it. ``meeting`` is the
+    same for every copy of one meeting (one date of a repeating one) in all
+    calendars and stays when it is moved or renamed. ``response`` is the
+    account's answer to an invitation, None when there is none to give.
     """
     start, end = event.get("start") or {}, event.get("end") or {}
     all_day = "date" in start
     mine = [a for a in event.get("attendees") or [] if a.get("self")]
+    response = mine[0].get("responseStatus") if mine else None
     declined = any(a.get("responseStatus") == "declined" for a in mine)
+    date = event.get("originalStartTime") or {}
+    if "dateTime" in date:
+        date = event_time(date).isoformat()
+    else:
+        date = date.get("date", "")
+    meeting = f"{event.get('iCalUID') or event.get('id')} {date}".strip()
     return {
         "calendar": calendar,
         "title": event.get("summary"),
@@ -64,6 +74,9 @@ def summarize_event(event: Mapping[str, Any], calendar: str) -> dict:
         "end": end["date"] if all_day else event_time(end).isoformat(),
         "all_day": all_day,
         "busy": event.get("transparency") != "transparent" and not declined,
+        "meeting": meeting,
+        "response": "declined" if declined else response,
+        "event_type": event.get("eventType") or "default",
     }
 
 

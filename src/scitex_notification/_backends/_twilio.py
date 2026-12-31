@@ -107,10 +107,14 @@ class TwilioBackend(BaseNotifyBackend):
                     elif level == NotifyLevel.ERROR:
                         full_message = f"Error. {full_message}"
 
-                    twiml = _say_twice(
-                        full_message,
-                        kwargs.get("language") or "en-US",
-                        kwargs.get("voice"),
+                    twiml = (
+                        f"<Response>"
+                        f'<Say voice="alice" language="en-US">'
+                        f"{_escape_xml(full_message)}</Say>"
+                        f'<Pause length="2"/>'
+                        f'<Say voice="alice" language="en-US">'
+                        f"{_escape_xml(full_message)}</Say>"
+                        f"</Response>"
                     )
 
                     await loop.run_in_executor(
@@ -312,23 +316,6 @@ async def send_sms(
             timestamp=datetime.now().isoformat(),
             error=str(e),
         )
-
-
-#: A voice that does not speak the language makes the call fail. Names from
-#: https://www.twilio.com/docs/voice/twiml/say/text-speech
-_VOICES = {"en-US": "alice", "ja-JP": "Polly.Kazuha-Neural"}
-
-
-def _say_twice(message: str, language: str, voice: Optional[str] = None) -> str:
-    """TwiML that reads ``message`` aloud twice in ``language`` (e.g. ja-JP)."""
-    voice = voice or _VOICES.get(language)
-    if not voice:
-        raise ValueError(f"name a Twilio voice for {language}")
-    say = (
-        f'<Say voice="{_escape_xml(voice)}" language="{_escape_xml(language)}">'
-        f"{_escape_xml(message)}</Say>"
-    )
-    return f'<Response>{say}<Pause length="2"/>{say}</Response>'
 
 
 def _escape_xml(text: str) -> str:

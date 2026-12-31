@@ -1,25 +1,32 @@
-"""When the phone rings before invented meetings; nothing is called."""
+"""When it rings before invented meetings; nothing is called."""
 
 import datetime as dt
 
 import pytest
 
+from scitex_notification import CalendarInputError
 from scitex_notification._calendar._rings import (
-    due_rings,
+    RingConfig,
+    load_ring_config,
     plan_rings,
     ring_due,
     ring_text,
 )
 
+CLOCKS = [f"{hour:02}:{minute:02}" for hour in range(24) for minute in range(60)]
 
-def meeting(**changes):
+
+def meeting(start="14:00", end="15:00", **changes):
     row = {
         "calendar": "Work",
         "title": "架空の会議",
-        "start": "2027-01-05T14:00:00+09:00",
-        "end": "2027-01-05T15:00:00+09:00",
+        "start": f"2027-01-05T{start}:00+09:00",
+        "end": f"2027-01-05T{end}:00+09:00",
         "all_day": False,
         "busy": True,
+        "meeting": "m1@example.org",
+        "response": None,
+        "event_type": "default",
     }
     return row | changes
 
@@ -28,20 +35,35 @@ def at(clock):
     return dt.datetime.fromisoformat(f"2027-01-05T{clock}:00+09:00")
 
 
-def run(events, clock, state, answered=True):
+def run(events, clock, state, answer=True, **options):
     """The number of calls made by one run at ``clock``."""
     calls = []
-    ring_due(events, at(clock), lambda due: calls.append(due) or answered, state)
+    ring_due(
+        events, at(clock), lambda due: calls.append(due) or answer, state, **options
+    )
     return len(calls)
 
 
-def test_a_meeting_rings_two_hours_and_fifteen_minutes_before():
+def day(events, state, clocks=CLOCKS, **options):
+    """The times that ring when a run is made every minute."""
+    return [clock for clock in clocks if run(events, clock, state, **options)]
+
+
+@pytest.fixture
+def state(tmp_path):
+    return tmp_path / "rings.json"
+
+
+# --- which entries ring ----------------------------------------------------
+
+
+def test_a_meeting_rings_twice_on_its_day(state):
     # Arrange
     events = [meeting()]
     # Act
-    times = [ring["ring_at"][11:16] for ring in plan_rings(events)]
+    rung = day(events, state)
     # Assert
-    assert times == ["12:00", "13:45"]
+    assert rung == ["12:00", "13:45"]
 
 
 @pytest.mark.parametrize(
@@ -50,12 +72,29 @@ def test_a_meeting_rings_two_hours_and_fifteen_minutes_before():
         {"all_day": True, "start": "2027-01-05", "end": "2027-01-06"},
         {"busy": False},
         {"end": "2027-01-05T14:00:00+09:00"},
+        {
+            "start": "2027-01-05T00:00:00+09:00",
+            "end": "2027-01-05T23:59:00+09:00",
+        },
+        {"end": "2027-01-07T15:00:00+09:00"},
+        {"event_type": "outOfOffice"},
+        {"event_type": "focusTime"},
+        {"response": "needsAction"},
     ],
-    ids=["all-day", "free-or-declined", "milestone"],
+    ids=[
+        "all-day",
+        "free",
+        "milestone",
+        "nearly-a-day",
+        "two-days",
+        "out-of-office",
+        "focus-time",
+        "unanswered",
+    ],
 )
-def test_entries_that_are_no_meeting_do_not_ring(changes):
+def test_entries_that_are_no_agreed_meeting_do_not_ring(changes):
     # Arrange
-    events = [meeting(**changes)]
+    events = [{**meeting(), **changes}]
     # Act
     rings = plan_rings(events)
     # Assert
@@ -63,75 +102,208 @@ def test_entries_that_are_no_meeting_do_not_ring(changes):
 
 
 @pytest.mark.parametrize(
-    ("clock", "count"),
+    ("answers", "count"),
     [
-        ("11:59", 0),
-        ("12:00", 1),
-        ("13:00", 1),
-        ("13:01", 0),
-        ("13:44", 0),
-        ("13:45", 1),
-        ("13:59", 1),
-        ("14:00", 0),
+        (["declined", None], 0),
+        ([None, "declined"], 0),
+        (["accepted", "declined"], 0),
+        (["needsAction", None], 0),
+        (["accepted", None], 2),
+        (["tentative", None], 2),
+        (["needsAction", "accepted"], 2),
     ],
 )
-def test_a_late_run_still_rings_only_inside_its_window(clock, count):
+def test_the_answer_in_one_calendar_counts_for_every_copy(answers, count):
     # Arrange
-    rings = plan_rings([meeting()])
+    copies = [
+        meeting(response=answer, busy=answer != "declined", calendar=str(place))
+        for place, answer in enumerate(answers)
+    ]
     # Act
-    due = due_rings(rings, at(clock))
+    rings = plan_rings(copies)
     # Assert
-    assert len(due) == count
+    assert len(rings) == count
 
 
-def test_every_minute_of_the_day_rings_exactly_twice(tmp_path):
+def test_declining_one_meeting_leaves_the_others(state):
     # Arrange
-    state = tmp_path / "rings.json"
-    clocks = [f"{hour:02}:{minute:02}" for hour in range(24) for minute in range(60)]
+    other = meeting(meeting="m2@example.org", response="declined", busy=False)
     # Act
-    calls = [clock for clock in clocks if run([meeting()], clock, state)]
+    rung = day([meeting(), other], state)
     # Assert
-    assert calls == ["12:00", "13:45"]
+    assert rung == ["12:00", "13:45"]
 
 
-def test_a_failed_call_is_tried_again(tmp_path):
+# --- quiet hours -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "rung"),
+    [
+        ("08:00", "09:00", ["07:00", "07:45"]),
+        ("07:10", "08:00", ["07:00"]),
+        ("03:00", "04:00", []),
+        ("23:00", "23:30", ["21:00"]),
+    ],
+)
+def test_it_never_rings_at_night(state, start, end, rung):
     # Arrange
-    state = tmp_path / "rings.json"
-    run([meeting()], "13:45", state, answered=False)
+    events = [meeting(start, end)]
     # Act
-    calls = run([meeting()], "13:46", state)
+    found = day(events, state)
     # Assert
-    assert calls == 1
+    assert found == rung
 
 
-def test_a_moved_meeting_rings_for_its_new_time(tmp_path):
+def test_quiet_hours_are_japanese_time(state):
     # Arrange
-    state = tmp_path / "rings.json"
+    now = at("06:30").astimezone(dt.timezone.utc)
+    calls = []
+    # Act
+    ring_due([meeting("08:00", "09:00")], now, calls.append, state)
+    # Assert
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    ("text", "config"),
+    [
+        ("", RingConfig(dt.time(22), dt.time(7))),
+        (
+            "quiet_from: 21:30\n    quiet_to: 08:15",
+            RingConfig(dt.time(21, 30), dt.time(8, 15)),
+        ),
+        ("quiet_to: '06:00'", RingConfig(dt.time(22), dt.time(6))),
+    ],
+    ids=["default", "unquoted", "one-of-them"],
+)
+def test_quiet_hours_are_read_from_the_settings(tmp_path, text, config):
+    # Arrange
+    path = tmp_path / "config.yaml"
+    path.write_text(f"notification:\n  meeting_rings:\n    {text}\n")
+    # Act
+    found = load_ring_config(path)
+    # Assert
+    assert found == config
+
+
+def test_a_wrong_quiet_time_is_refused_not_ignored(tmp_path):
+    # Arrange
+    path = tmp_path / "config.yaml"
+    path.write_text("notification:\n  meeting_rings:\n    quiet_from: late\n")
+    # Act
+    call = lambda: load_ring_config(path)  # noqa: E731
+    # Assert
+    with pytest.raises(CalendarInputError, match="quiet_from"):
+        call()
+
+
+def test_the_same_time_twice_switches_quiet_hours_off(state):
+    # Arrange
+    config = RingConfig(dt.time(0), dt.time(0))
+    # Act
+    rung = day([meeting("03:00", "04:00")], state, config=config)
+    # Assert
+    assert rung == ["01:00", "02:45"]
+
+
+# --- never twice -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"title": "新しい名前"},
+        {"calendar": "Team"},
+        {"start": "2027-01-05T14:05:00+09:00"},
+        {"start": "2027-01-05T13:50:00+09:00"},
+        {"start": "2027-01-05T05:00:00+00:00"},
+    ],
+    ids=["renamed", "other-copy", "5-min-later", "10-min-earlier", "other-zone"],
+)
+def test_a_small_change_after_the_ring_does_not_ring_again(state, changes):
+    # Arrange
     run([meeting()], "12:00", state)
-    moved = meeting(start="2027-01-05T17:00:00+09:00", end="2027-01-05T18:00:00+09:00")
+    changed = [{**meeting(), **changes}]
     # Act
-    calls = run([moved], "15:00", state)
+    calls = sum(run(changed, clock, state) for clock in ("12:01", "12:10", "12:40"))
+    # Assert
+    assert calls == 0
+
+
+def test_many_small_moves_do_not_add_up_to_a_ring_each(state):
+    # Arrange
+    starts = ["14:00", "14:05", "14:10", "14:14"]
+    # Act
+    calls = sum(run([meeting(start)], "13:59", state) for start in starts)
     # Assert
     assert calls == 1
 
 
-def test_two_meetings_at_once_and_a_copied_one_make_one_call(tmp_path):
+def test_a_meeting_moved_as_it_begins_does_not_ring_again(state):
     # Arrange
-    copied = meeting(
-        calendar="Shared",
-        start="2027-01-05T05:00:00+00:00",
-        end="2027-01-05T06:00:00+00:00",
-    )
+    run([meeting()], "13:45", state)
+    moved = [meeting("14:10")]
+    # Act
+    calls = run([meeting()], "13:50", state) + run(moved, "14:01", state)
+    # Assert
+    assert calls == 0
+
+
+def test_a_meeting_moved_by_hours_rings_for_its_new_time(state):
+    # Arrange
+    run([meeting()], "12:00", state)
+    # Act
+    rung = day([meeting("17:00", "18:00")], state, CLOCKS[12 * 60 :])
+    # Assert
+    assert rung == ["15:00", "16:45"]
+
+
+def test_two_meetings_at_once_and_a_copy_make_one_call(state):
+    # Arrange
+    copy = meeting(calendar="Team")
+    other = meeting(meeting="m2@example.org", title="別の会議")
     calls = []
     # Act
     ring_due(
-        [meeting(), copied, meeting(title="別の会議")],
+        [meeting(), copy, other],
         at("13:45").astimezone(dt.timezone.utc),
-        lambda due: calls.append([ring["title"] for ring in due]) or True,
-        tmp_path / "rings.json",
+        lambda due: calls.append([ring["title"] for ring in due]),
+        state,
     )
     # Assert
     assert calls == [["架空の会議", "別の会議"]]
+
+
+def test_a_lost_answer_counts_as_rung(state):
+    # Arrange
+    def lost(due):
+        raise TimeoutError("no answer")
+
+    with pytest.raises(TimeoutError):
+        ring_due([meeting()], at("12:00"), lost, state)
+    # Act
+    calls = run([meeting()], "12:01", state)
+    # Assert
+    assert calls == 0
+
+
+def test_an_unclear_answer_counts_as_rung(state):
+    # Arrange
+    run([meeting()], "12:00", state, answer=None)
+    # Act
+    calls = run([meeting()], "12:01", state)
+    # Assert
+    assert calls == 0
+
+
+def test_a_clear_refusal_is_tried_three_times_in_all(state):
+    # Arrange
+    clocks = CLOCKS[12 * 60 : 13 * 60]
+    # Act
+    rung = day([meeting()], state, clocks, answer=False)
+    # Assert
+    assert rung == ["12:00", "12:01", "12:02"]
 
 
 def test_no_call_when_the_memory_cannot_be_written(tmp_path):
@@ -146,30 +318,7 @@ def test_no_call_when_the_memory_cannot_be_written(tmp_path):
     assert calls == []
 
 
-def test_a_call_that_keeps_failing_stops_after_three_tries(tmp_path):
-    # Arrange
-    state = tmp_path / "rings.json"
-    clocks = [f"12:{minute:02}" for minute in range(60)]
-    # Act
-    calls = sum(run([meeting()], clock, state, answered=False) for clock in clocks)
-    # Assert
-    assert calls == 3
-
-
-def test_a_ring_function_that_breaks_counts_as_a_try(tmp_path):
-    # Arrange
-    state = tmp_path / "rings.json"
-
-    def broken(due):
-        raise RuntimeError("line down")
-
-    for clock in ("12:00", "12:01", "12:02"):
-        with pytest.raises(RuntimeError):
-            ring_due([meeting()], at(clock), broken, state)
-    # Act
-    calls = run([meeting()], "12:03", state)
-    # Assert
-    assert calls == 0
+# --- the words -------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
@@ -180,7 +329,7 @@ def test_a_ring_function_that_breaks_counts_as_a_try(tmp_path):
         ("13:45", "14:00", "架空の会議", "あと15分で、14時から架空の会議です。"),
     ],
 )
-def test_the_phone_says_how_long_is_left(clock, start, title, text):
+def test_the_words_say_how_long_is_left(clock, start, title, text):
     # Arrange
     due = [{"start": at(start).isoformat(), "title": title}]
     # Act

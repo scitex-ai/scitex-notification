@@ -9,6 +9,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `calendar list-events` rows carry `meeting`, `response` and `event_type`: which rows are
+  copies of one meeting, the answer to an invitation, and the kind of entry.
+- The times to ring before a meeting (`_calendar/_rings.py`), with quiet hours in
+  `notification.meeting_rings`. Nothing rings yet: no command uses it.
 - `drafts put` looks at what the recipients already have: Sent, Trash, Drafts and its Send
   Later subfolder, 90 days back, for every To and Cc address. The same mail (it answers
   the same message, has the same subject outside a thread, or a text at least 70 % alike)
