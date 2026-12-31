@@ -275,17 +275,25 @@ def test_two_meetings_at_once_and_a_copy_make_one_call(state):
     assert calls == [["架空の会議", "別の会議"]]
 
 
+def _raised(call):
+    """The kind of error the call raises, or None when it goes through."""
+    try:
+        call()
+    except Exception as error:
+        return type(error)
+    return None
+
+
 def test_a_lost_answer_counts_as_rung(state):
     # Arrange
     def lost(due):
         raise TimeoutError("no answer")
 
-    with pytest.raises(TimeoutError):
-        ring_due([meeting()], at("12:00"), lost, state)
     # Act
+    raised = _raised(lambda: ring_due([meeting()], at("12:00"), lost, state))
     calls = run([meeting()], "12:01", state)
     # Assert
-    assert calls == 0
+    assert (raised, calls) == (TimeoutError, 0)
 
 
 def test_an_unclear_answer_counts_as_rung(state):
@@ -312,10 +320,11 @@ def test_no_call_when_the_memory_cannot_be_written(tmp_path):
     blocked.write_text("")
     calls = []
     # Act
-    with pytest.raises(OSError):
-        ring_due([meeting()], at("13:45"), calls.append, blocked / "rings.json")
+    raised = _raised(
+        lambda: ring_due([meeting()], at("13:45"), calls.append, blocked / "rings.json")
+    )
     # Assert
-    assert calls == []
+    assert (raised is not None and issubclass(raised, OSError), calls) == (True, [])
 
 
 # --- the words -------------------------------------------------------------

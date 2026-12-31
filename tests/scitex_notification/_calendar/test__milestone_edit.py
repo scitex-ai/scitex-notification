@@ -178,6 +178,15 @@ def test_removal_deletes_and_returns_the_old_values(server):
     )
 
 
+def _refusal(call):
+    """The words of the CalendarError the call raises, or "" when it goes through."""
+    try:
+        call()
+    except CalendarError as error:
+        return str(error)
+    return ""
+
+
 CHANGES = [
     pytest.param(lambda c, **k: edit_milestone("Work", "m1", title="T", client=c, **k)),
     pytest.param(lambda c, **k: remove_milestone("Work", "m1", client=c, **k)),
@@ -200,10 +209,9 @@ def test_entry_that_is_no_own_milestone_is_never_touched(server, change, kind):
     # Arrange
     server.events["m1"].update(FOREIGN[kind])
     # Act
-    with pytest.raises(CalendarError, match="not a milestone of this package"):
-        change(server.client)
+    message = _refusal(lambda: change(server.client))
     # Assert
-    assert server.writes == []
+    assert ("not a milestone of this package" in message, server.writes) == (True, [])
 
 
 @pytest.mark.parametrize("change", CHANGES, ids=["edit", "remove"])
@@ -211,20 +219,20 @@ def test_entry_changed_by_someone_meanwhile_is_kept(server, change):
     # Arrange
     server.raced = True
     # Act
-    with pytest.raises(CalendarError, match="HTTP 412"):
-        change(server.client)
+    message = _refusal(lambda: change(server.client))
     # Assert
-    assert server.events == {"m1": MILESTONE}
+    assert ("HTTP 412" in message, server.events) == (True, {"m1": MILESTONE})
 
 
 def test_edit_that_would_copy_another_entry_is_refused(server):
     # Arrange
     server.events["m2"] = {**MILESTONE, "id": "m2", "summary": "T"}
     # Act
-    with pytest.raises(CalendarError, match="already has this title"):
-        edit_milestone("Work", "m1", title="T", client=server.client)
+    message = _refusal(
+        lambda: edit_milestone("Work", "m1", title="T", client=server.client)
+    )
     # Assert
-    assert server.writes == []
+    assert ("already has this title" in message, server.writes) == (True, [])
 
 
 @pytest.mark.parametrize("change", CHANGES, ids=["edit", "remove"])
@@ -242,10 +250,9 @@ def test_the_switch_does_not_open_a_meeting(server, change):
     # Arrange
     server.events["m1"].update(FOREIGN["meeting"], extendedProperties={})
     # Act
-    with pytest.raises(CalendarError, match="duration is not zero"):
-        change(server.client, unmarked=True)
+    message = _refusal(lambda: change(server.client, unmarked=True))
     # Assert
-    assert server.writes == []
+    assert ("duration is not zero" in message, server.writes) == (True, [])
 
 
 def test_a_new_milestone_can_be_corrected_without_the_switch(server):
