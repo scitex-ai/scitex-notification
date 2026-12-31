@@ -45,3 +45,12 @@ def test_cli_list_events_with_a_naive_time_exits_2():
     result = CliRunner().invoke(cli, args)
     # Assert
     assert result.exit_code == 2
+
+
+def test_cli_edit_without_a_change_exits_2():
+    # Arrange
+    args = ["calendar", "edit-milestone", "-c", "Work", "--event-id", "m1"]
+    # Act
+    result = CliRunner().invoke(cli, args)
+    # Assert
+    assert result.exit_code == 2

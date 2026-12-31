@@ -41,6 +41,12 @@ scitex-notification calendar add-milestone ... --dry-run
 # write it (prints status created|exists, event_id, html_link)
 scitex-notification calendar add-milestone ...
 
+# correct or remove an entry this account wrote (event_id from add-milestone)
+scitex-notification calendar edit-milestone -c "SciTeX Ecosystem" \
+    --event-id abc123 -t "【clew】| DONE | v0.38.0 published" [--at ...] [-n ...] [--dry-run]
+scitex-notification calendar remove-milestone -c "SciTeX Ecosystem" --event-id abc123        # check only
+scitex-notification calendar remove-milestone -c "SciTeX Ecosystem" --event-id abc123 --yes  # remove
+
 scitex-notification calendar list-calendars   # names, ids, colours, descriptions
 
 # is a slot free? read-only: title, start, end, all_day, busy
@@ -50,6 +56,10 @@ scitex-notification calendar list-events \
 
 `list-events` reads only the calendars named in `searched`. A calendar that is not
 shared with the account does not appear, so an empty list is not proof of a free slot.
+
+`edit-milestone` and `remove-milestone` refuse meetings, all-day and repeating
+entries, entries with guests, and entries another account wrote. They also stop
+when the entry changed after it was read. Both print the old values under `before`.
 
 Exit codes: 0 ok, 1 credential/account/API failure, 2 invalid milestone.
 

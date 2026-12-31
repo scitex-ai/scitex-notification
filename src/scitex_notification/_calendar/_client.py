@@ -26,12 +26,15 @@ def request_json(
     token: Optional[str] = None,
     body: Optional[Mapping[str, Any]] = None,
     form: Optional[Mapping[str, str]] = None,
+    if_match: Optional[str] = None,
 ) -> dict:
     """One HTTPS call; an HTTP error is a :class:`CalendarError` (no secrets)."""
     headers = {"Accept": "application/json"}
     data = None
     if token:
         headers["Authorization"] = f"Bearer {token}"
+    if if_match:
+        headers["If-Match"] = if_match
     if body is not None:
         data = json.dumps(dict(body)).encode("utf-8")
         headers["Content-Type"] = "application/json"
@@ -67,6 +70,7 @@ class GoogleCalendarClient:
         self, credentials: CalendarCredentials, access_token: Optional[str] = None
     ):
         self.credentials = credentials
+        self.api = API
         self._access_token = access_token
 
     def _token(self) -> str:
@@ -91,7 +95,7 @@ class GoogleCalendarClient:
         query = urllib.parse.urlencode(
             {k: v for k, v in params.items() if v is not None}
         )
-        url = f"{API}{path}" + (f"?{query}" if query else "")
+        url = f"{self.api}{path}" + (f"?{query}" if query else "")
         return request_json("GET", url, token=self._token())
 
     @staticmethod
@@ -129,13 +133,31 @@ class GoogleCalendarClient:
                 return items
 
     def insert_event(self, calendar_id: str, event: Mapping[str, Any]) -> dict:
-        url = f"{API}/calendars/{self._quote(calendar_id)}/events"
+        url = f"{self.api}/calendars/{self._quote(calendar_id)}/events"
         return request_json("POST", url, token=self._token(), body=event)
 
     def get_event(self, calendar_id: str, event_id: str) -> dict:
         return self._get(
             f"/calendars/{self._quote(calendar_id)}/events/{self._quote(event_id)}"
         )
+
+    def _change(self, method: str, calendar_id: str, event: Mapping[str, Any], body):
+        """Change ``event`` only while it is still the version that was read."""
+        url = (
+            f"{self.api}/calendars/{self._quote(calendar_id)}"
+            f"/events/{self._quote(event['id'])}?sendUpdates=none"
+        )
+        return request_json(
+            method, url, token=self._token(), body=body, if_match=event["etag"]
+        )
+
+    def patch_event(
+        self, calendar_id: str, event: Mapping[str, Any], changes: Mapping[str, Any]
+    ) -> dict:
+        return self._change("PATCH", calendar_id, event, changes)
+
+    def delete_event(self, calendar_id: str, event: Mapping[str, Any]) -> None:
+        self._change("DELETE", calendar_id, event, None)
 
 
 # EOF

@@ -72,9 +72,11 @@ from ._calendar import (  # noqa: E402
     add_milestone,
     authorize_calendar,
     build_milestone_event,
+    edit_milestone,
     list_calendars,
     list_events,
     load_credentials,
+    remove_milestone,
 )
 from ._documents import (  # noqa: E402
     CoverSheet,
@@ -214,6 +216,8 @@ __all__ = [
     "set_draft_cc",
     "trash_drafts",
     "add_milestone",
+    "edit_milestone",
+    "remove_milestone",
     "authorize_calendar",
     "agent_inbox_cron_line",
     "build_agent_notice",
