@@ -57,6 +57,20 @@ scitex-notification calendar list-events \
 `list-events` reads only the calendars named in `searched`. A calendar that is not
 shared with the account does not appear, so an empty list is not proof of a free slot.
 
+Each row also has `meeting` (the same for all copies of one meeting), `response`
+(the account's answer to an invitation) and `event_type`.
+
+`_calendar/_rings.py` works out from these rows when to ring before a meeting: two
+hours and 15 minutes before, once each. No command rings yet. Quiet hours are a
+setting in `config.yaml` (Asia/Tokyo; the same time twice switches them off):
+
+```yaml
+notification:
+  meeting_rings:
+    quiet_from: "22:00"   # default
+    quiet_to: "07:00"     # default
+```
+
 `edit-milestone` and `remove-milestone` refuse meetings, all-day and repeating
 entries, entries with guests, and every entry without the mark that `add-milestone`
 puts into its own: a person wrote or copied those. Milestones of older versions have no
