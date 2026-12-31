@@ -28,7 +28,7 @@ def parse(raw: str):
 # iPhone Mail reply with a photo placed in the text: multipart/alternative whose
 # HTML alternative is multipart/related holding the JPEG inline by Content-ID.
 IPHONE = f"""\
-From: Yusuke Watanabe <ywatanabe@scitex.ai>
+From: Taro Yamada <taro@example.org>
 To: agent@scitex.ai
 Subject: Re: [SciTeX][w] DONE: x
 Message-Id: <A1B2C3D4-0000-4000-8000-000000000001@scitex.ai>

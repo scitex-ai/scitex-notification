@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# File: /home/ywatanabe/proj/scitex-notification/tests/test_config.py
+# File: tests/test_config.py
 """Tests for the notification configuration module.
 
 Covers:

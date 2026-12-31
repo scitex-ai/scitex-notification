@@ -19,7 +19,7 @@ TAG = "tag"
 KEYWORD = "keyword"
 AMBIGUOUS = "ambiguous"
 NO_MATCH = "no-match"
-# "[kkj] ...", "@kkj ...", "kkj: ...", "kkj さん、..." at the very start of a line.
+# "[office] ...", "@office ...", "office: ...", "office さん、..." at the very start of a line.
 _TAG = re.compile(
     r"^\s*(?:\[([^\]\s]{1,128})\]|@(\S{1,128})|([^\s:：]{1,128})\s*[:：]"
     r"|([A-Za-z0-9._@-]{1,128})\s*(?:さん|さま|様))"
@@ -59,10 +59,10 @@ def _tagged(line: str, config: RoutingConfig) -> str | None:
 def named_agent(text: str, config: RoutingConfig) -> str | None:
     """The agent a line names at its start.
 
-    ``[kkj]``, ``@kkj``, ``kkj:`` and the Japanese address ``kkj さん``.
+    ``[office]``, ``@office``, ``office:`` and the Japanese address ``office さん``.
 
-    A notice subject tag names its agent too: ``[SciTeX-kkj]`` and the older
-    ``[SciTeX][kkj]`` both give ``kkj``.
+    A notice subject tag names its agent too: ``[SciTeX-office]`` and the older
+    ``[SciTeX][office]`` both give ``office``.
     """
     tagged = config.known_name(subject_agent(text or "") or "")
     return tagged or _tagged(_REPLY_PREFIX.sub("", text or ""), config)

@@ -9,6 +9,7 @@ audit:
  root-whitelist:
   files:
   - codecov.yml # Codecov v2 config; canonical location is repo root.
+  - THIRD_PARTY_LICENSES # Licences of shipped third-party parts; stands beside LICENSE.
  exemptions:
   PS-224:
   - path: .github/workflows/cla.yml::call

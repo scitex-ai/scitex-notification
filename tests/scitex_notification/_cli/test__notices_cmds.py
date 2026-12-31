@@ -24,7 +24,7 @@ notification:
   notice_filing:
     enabled: true
     default_folder: scitex ecosystem
-    agents: {kkj: kkj, affairs: affairs}
+    agents: {office: office, affairs: affairs}
 """
 
 
@@ -89,7 +89,7 @@ def test_cli_move_json_reports_what_moved(env):
     result = _invoke(variables, "move", "--yes", "--json")
     # Assert
     assert [m["folder"] for m in json.loads(result.output)["moved"]] == [
-        "kkj",
+        "office",
         "affairs",
         "scitex ecosystem",
     ]
@@ -170,7 +170,7 @@ def test_cli_move_invalid_knob_exits_2(env):
     variables, state, knob = env
     knob.write_text(
         "notification:\n  notice_filing:\n    enabled: true\n"
-        "    agents: {kkj: '../Trash'}\n"
+        "    agents: {office: '../Trash'}\n"
     )
     # Act
     result = _invoke(variables, "move", "--yes")
@@ -186,7 +186,7 @@ def test_cli_list_folders_names_the_subfolders(env):
     # Assert
     assert json.loads(result.output)["folders"] == [
         "affairs",
-        "kkj",
+        "office",
         "scitex ecosystem",
     ]
 
@@ -295,9 +295,9 @@ def test_cli_show_config_resolves_an_agents_folder(env):
     # Arrange
     variables, state, _ = env
     # Act
-    result = _invoke(variables, "show-config", "--json", "--agent", "kkj")
+    result = _invoke(variables, "show-config", "--json", "--agent", "office")
     # Assert
-    assert json.loads(result.output)["folder"] == "kkj"
+    assert json.loads(result.output)["folder"] == "office"
 
 
 def test_cli_show_config_contacts_no_server(env):
@@ -319,9 +319,9 @@ def test_cli_show_config_reports_new_mail_only(env):
 
 
 def _file_two(state):
-    """Two notices already filed under the parent: kkj unread, affairs read."""
+    """Two notices already filed under the parent: office unread, affairs read."""
     for folder, number, agent, flags in (
-        (f"{PARENT}/kkj", 11, "kkj", set()),
+        (f"{PARENT}/office", 11, "office", set()),
         (f"{PARENT}/affairs", 12, "affairs", {"\\Seen"}),
     ):
         state.add(folder, Message(1, flags, notice(number, agent), ARRIVED))
@@ -347,7 +347,7 @@ def test_cli_restore_dry_run_reports_the_counts(env):
     assert [
         (f["folder"], f["found"], f["unread"])
         for f in json.loads(result.output)["folders"]
-    ] == [("affairs", 1, 0), ("kkj", 1, 1), ("scitex ecosystem", 0, 0)]
+    ] == [("affairs", 1, 0), ("office", 1, 1), ("scitex ecosystem", 0, 0)]
 
 
 def test_cli_restore_yes_moves_the_filed_mail_to_inbox(env):
@@ -408,12 +408,12 @@ def _junk(env):
     verdict = (
         "Authentication-Results: mx.example.org; dkim=pass header.d=example.org\r\n"
     )
-    state.add("junk", Message(1, set(), notice(31, "kkj", extra=verdict), ARRIVED))
+    state.add("junk", Message(1, set(), notice(31, "office", extra=verdict), ARRIVED))
     state.add(
         "junk",
-        Message(2, set(), notice(32, "kkj", sender="stranger@example.org"), ARRIVED),
+        Message(2, set(), notice(32, "office", sender="stranger@example.org"), ARRIVED),
     )
-    state.add("junk", Message(3, set(), notice(33, "kkj"), ARRIVED))
+    state.add("junk", Message(3, set(), notice(33, "office"), ARRIVED))
     return (
         {
             **variables,
@@ -459,7 +459,7 @@ def test_cli_rescue_json_lists_our_notice(env):
     result = _invoke(variables, "rescue", "--json")
     # Assert
     assert [m["subject"] for m in json.loads(result.output)["folders"][0]["ours"]] == [
-        "[SciTeX-kkj] DONE: item 31"
+        "[SciTeX-office] DONE: item 31"
     ]
 
 
@@ -557,7 +557,7 @@ def _two_junk_folders(env):
         "Authentication-Results: mx.example.org; dkim=pass header.d=example.org\r\n"
     )
     state.folders["Junk"] = []
-    state.add("Junk", Message(1, set(), notice(34, "kkj", extra=verdict), ARRIVED))
+    state.add("Junk", Message(1, set(), notice(34, "office", extra=verdict), ARRIVED))
     return (
         {
             **variables,

@@ -91,10 +91,10 @@ def test_build_message_from_name_encodes_non_ascii():
     # Arrange
     args = ("ops@example.org", "S", "B", "agent@example.org")
     # Act
-    msg = _build_message(*args, from_name="渡邉 エージェント")
+    msg = _build_message(*args, from_name="山田 エージェント")
     # Assert
     assert msg.as_string().isascii() and _parsed_from(msg) == (
-        "渡邉 エージェント",
+        "山田 エージェント",
         "agent@example.org",
     )
 

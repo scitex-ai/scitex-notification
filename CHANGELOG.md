@@ -7,8 +7,18 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.13.0] - 2027-01-01
+
 ### Added
 
+- `calendar edit-milestone` and `calendar remove-milestone` (`edit_milestone`,
+  `remove_milestone`) correct or remove a milestone. `add-milestone` now marks its entries;
+  an entry without the mark is refused (`--unmarked` for those of older versions), as is
+  one that changed after it was read. Removal needs `--yes`.
+- `calendar list-events` rows carry `meeting`, `response` and `event_type`: which rows are
+  copies of one meeting, the answer to an invitation, and the kind of entry.
+- The times to ring before a meeting (`_calendar/_rings.py`), with quiet hours in
+  `notification.meeting_rings`. Nothing rings yet: no command uses it.
 - `drafts put` looks at what the recipients already have: Sent, Trash, Drafts and its Send
   Later subfolder, 90 days back, for every To and Cc address. The same mail (it answers
   the same message, has the same subject outside a thread, or a text at least 70 % alike)
@@ -19,8 +29,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Calendar commands without `SCITEX_NOTIFICATION_GCAL_ACCOUNT` say which variable is missing,
+  what it is for and how to set it.
 - `send_email(from_name=, header_from=)`: `Reply-To` carries the display name too, so the
   reply window of a mail app shows who gets the answer. The address stays the mailbox.
+
+### Removed
+
+- The archives on PyPI no longer hold font files, documentation build caches and the output of
+  demo runs. `THIRD_PARTY_LICENSES` names the parts of others in the built help pages.
 
 ### Fixed
 
@@ -210,7 +227,7 @@ The first published version since 0.9.14.
   replies to old threads keep validating and threading. The agent name rule
   is unchanged and may contain `-`: `[SciTeX-cc-affairs]` names `cc-affairs`.
 - Inbox routing reads a notice subject tag (either form) as naming its
-  agent, so `Re: [SciTeX-kkj] ...` routes to `kkj` by tag.
+  agent, so `Re: [SciTeX-office] ...` routes to `office` by tag.
 
 ## [0.9.17]
 

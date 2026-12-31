@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2026-03-22 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-notification/src/scitex_notification/telegram_channel.py
+# File: src/scitex_notification/telegram_channel.py
 
 """Telegram Channel MCP Server for Claude Code.
 

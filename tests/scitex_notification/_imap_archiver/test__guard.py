@@ -187,24 +187,24 @@ def test_revoke_returns_the_client_to_read_only(imap_server):
     client.logout()
 
 
-FOLDER = "Agents inbox/kkj"
+FOLDER = "Agents inbox/office"
 
 MOVE_ONLY_REFUSED = [
-    ("UID", "COPY", "3", '"Agents inbox/kkj"'),
+    ("UID", "COPY", "3", '"Agents inbox/office"'),
     ("UID", "STORE", "3", "+FLAGS.SILENT", "(\\Deleted)"),
     ("UID", "EXPUNGE", "3"),
-    ("UID", "MOVE", "9", '"Agents inbox/kkj"'),
+    ("UID", "MOVE", "9", '"Agents inbox/office"'),
     ("UID", "MOVE", "3", '"Trash"'),
     ("UID", "MOVE", "3", '"Agents inbox"'),
-    ("UID", "MOVE", "1:*", '"Agents inbox/kkj"'),
-    ("MOVE", "3", '"Agents inbox/kkj"'),
+    ("UID", "MOVE", "1:*", '"Agents inbox/office"'),
+    ("MOVE", "3", '"Agents inbox/office"'),
     ("EXPUNGE",),
     ("CLOSE",),
     ("STORE", "3", "+FLAGS", "(\\Deleted)"),
-    ("APPEND", '"Agents inbox/kkj"', "(\\Seen)", "", "x"),
+    ("APPEND", '"Agents inbox/office"', "(\\Seen)", "", "x"),
     ("CREATE", '"Agents inbox/new"'),
-    ("DELETE", '"Agents inbox/kkj"'),
-    ("RENAME", '"Agents inbox/kkj"', '"x"'),
+    ("DELETE", '"Agents inbox/office"'),
+    ("RENAME", '"Agents inbox/office"', '"x"'),
     ("UID", "FETCH", "3", "(BODY[])"),
 ]
 
@@ -226,7 +226,7 @@ def test_move_only_approval_refuses_everything_but_its_move(command):
     "command",
     [
         ("SELECT", "INBOX"),
-        ("UID", "MOVE", "3,4", '"Agents inbox/kkj"'),
+        ("UID", "MOVE", "3,4", '"Agents inbox/office"'),
         ("UID", "SEARCH", None, "FROM", '"agent@example.org"'),
         ("UID", "FETCH", "3", "(UID FLAGS BODY.PEEK[HEADER.FIELDS (FROM)])"),
     ],

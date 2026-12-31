@@ -29,8 +29,8 @@ def env(server, tmp_path):  # noqa: F811
             "SCITEX_NOTIFICATION_TAGS_IMAP_HOST": host,
             "SCITEX_NOTIFICATION_TAGS_IMAP_PORT": str(port),
             "SCITEX_NOTIFICATION_TAGS_IMAP_TLS": "0",
-            "SCITEX_NOTIFICATION_TAGS_ROOT": "INBOX/KKJ",
-            "SCITEX_NOTIFICATION_TAGS_ALLOWED": f"{TAG} kkj_done",
+            "SCITEX_NOTIFICATION_TAGS_ROOT": "INBOX/OFFICE",
+            "SCITEX_NOTIFICATION_TAGS_ALLOWED": f"{TAG} office_done",
             "SCITEX_NOTIFICATION_TAGS_LOG": str(tmp_path / "log" / "tags.jsonl"),
         },
         state,
@@ -62,12 +62,12 @@ def test_without_yes_nothing_is_tagged(env):
 
 def test_yes_tags_each_mail_as_the_plan_says(env):
     # Arrange
-    rows = [row(1, TAG), row(2, "kkj_done"), row(3, "")]
+    rows = [row(1, TAG), row(2, "office_done"), row(3, "")]
     # Act
     result = invoke(env, "add", rows, "--yes", "--json")
     # Assert
     after = flags(env[1])
-    assert (json.loads(result.output)["success"], after[1], "kkj_done" in after[2]) == (
+    assert (json.loads(result.output)["success"], after[1], "office_done" in after[2]) == (
         True,
         {TAG},
         True,
@@ -76,11 +76,11 @@ def test_yes_tags_each_mail_as_the_plan_says(env):
 
 def test_limit_counts_over_all_folders(env):
     # Arrange
-    rows = [row(1, TAG), row(2, "kkj_done")]
+    rows = [row(1, TAG), row(2, "office_done")]
     # Act
     invoke(env, "add", rows, "--yes", "--limit", "1")
     # Assert
-    assert sum(bool(f & {TAG, "kkj_done"}) for u, f in flags(env[1]).items() if u < 3) == 1
+    assert sum(bool(f & {TAG, "office_done"}) for u, f in flags(env[1]).items() if u < 3) == 1
 
 
 def test_remove_takes_them_off_again(env):
@@ -97,13 +97,13 @@ def test_remove_takes_them_off_again(env):
     "bad",
     [
         row(1, TAG, "INBOX"),
-        row(1, TAG, "INBOX/KKJother"),
+        row(1, TAG, "INBOX/OFFICEother"),
         row(1, TAG, "Trash"),
-        row(1, "kkj_nict"),
+        row(1, "office_beta"),
         row(1, "\\Deleted"),
         row("1:*", TAG),
         row("", TAG),
-        row(1, TAG) + row(1, "kkj_done"),
+        row(1, TAG) + row(1, "office_done"),
         row("01", TAG),
         row("0", TAG),
         row("\u00b2", TAG),

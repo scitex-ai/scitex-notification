@@ -17,7 +17,7 @@ from tests.scitex_notification._imap_archiver.conftest import (
     make_raw,
 )
 
-CASE, TAG = "INBOX/KKJ/Wheel", "kkj_wheel"
+CASE, TAG = "INBOX/OFFICE/Acme", "office_acme"
 
 
 class _TagHandler(_Handler):
@@ -188,7 +188,7 @@ def test_an_ok_without_effect_is_reported_as_an_error(server, tmp_path):
     assert (plan.changed, "2 mails did not take" in plan.error) == ([], True)
 
 
-@pytest.mark.parametrize("word", ["\\Deleted", "\\Seen", "Junk", "$label1", "kkj", "A_B", ""])
+@pytest.mark.parametrize("word", ["\\Deleted", "\\Seen", "Junk", "$label1", "office", "A_B", ""])
 def test_only_keywords_of_ours(server, tmp_path, word):
     # Arrange
     call = lambda: run(server, tmp_path, keyword=word)  # noqa: E731
@@ -212,7 +212,7 @@ GUARD = {
         ("UID", "STORE", "1", "+FLAGS.SILENT", "(\\Deleted)"),
         ("UID", "STORE", "1", "+FLAGS.SILENT", f"({TAG} \\Deleted)"),
         ("UID", "STORE", "1", "FLAGS.SILENT", f"({TAG})"),
-        ("UID", "STORE", "1", "+FLAGS.SILENT", "(kkj_nict)"),
+        ("UID", "STORE", "1", "+FLAGS.SILENT", "(office_beta)"),
         ("UID", "STORE", "3", "+FLAGS.SILENT", f"({TAG})"),
         ("UID", "STORE", "1:*", "+FLAGS.SILENT", f"({TAG})"),
         ("UID", "MOVE", "1", "Trash"),

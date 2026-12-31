@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2026-05-30 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-notification/src/scitex_notification/_notify_legacy.py
+# File: src/scitex_notification/_notify_legacy.py
 
 """Legacy ``notify`` / ``send_gmail`` helpers migrated from the scitex umbrella.
 

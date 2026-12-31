@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2026-01-13 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-notification/src/scitex_notification/_backends/_types.py
+# File: src/scitex_notification/_backends/_types.py
 
 """Core types for notification backends."""
 

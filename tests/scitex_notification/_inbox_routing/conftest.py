@@ -20,7 +20,7 @@ def config(tmp_path):
         fallback_owner="affairs",
         claim_wait_minutes=30,
         agents={
-            "kkj": ("入札", "AIST", "官公需"),
+            "office": ("入札", "ACME", "官公需"),
             "paper-scitex-clew": ("clew", "manuscript"),
             "affairs": ("融資", "invoice"),
         },

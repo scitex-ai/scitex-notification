@@ -1,7 +1,7 @@
 <!-- ---
 !-- Timestamp: 2026-03-16 09:11:05
 !-- Author: ywatanabe
-!-- File: /home/ywatanabe/proj/scitex-notification/README.md
+!-- File: README.md
 !-- --- -->
 
 # SciTeX Notification (<code>scitex-notification</code>)

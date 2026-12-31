@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2026-03-16 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-notification/src/scitex_notification/_cli/_helpers.py
+# File: src/scitex_notification/_cli/_helpers.py
 
 """Shared CLI helper utilities."""
 

@@ -1,7 +1,7 @@
 <!-- ---
 !-- Timestamp: 2026-03-16 08:03:01
 !-- Author: ywatanabe
-!-- File: /home/ywatanabe/proj/scitex-notification/docs/speak-and-continue.md
+!-- File: docs/speak-and-continue.md
 !-- --- -->
 
 ## Speak Feedback Rules

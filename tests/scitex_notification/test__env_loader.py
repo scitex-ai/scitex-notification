@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# File: /home/ywatanabe/proj/scitex-notification/tests/test_env_loader.py
+# File: tests/test_env_loader.py
 """Tests for the environment variable loader.
 
 Covers:
