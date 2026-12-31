@@ -16,9 +16,24 @@ scitex-notification client-mail read case-1 01234567 --agent agent-1
 scitex-notification client-mail save-attachments case-1 01234567 --agent agent-1
 ```
 
-There is no option for a sender, a word, a folder, a mailbox or a path. The
+The mailbox commands have no option for a sender, a word, a folder, a mailbox or a path. The
 number comes from `list` (`--json` for programs). It is made from the mail itself, so it stays the same
 when the mail is moved or other mail arrives.
+
+## Check a local outgoing draft
+
+```bash
+scitex-notification client-mail check-length draft.txt --max-characters 300 --max-ascii-characters 600 --max-lines 12
+```
+
+The draft must be UTF-8. Pass `-` to read standard input. Choose the limits
+for the correspondence. The command counts nonblank lines and characters in
+the new text: lines beginning with `>`, everything below the head of an old
+mail (or a rule of ten dashes) and the signature do not count. The optional ASCII
+limit applies when more than 80% of the counted characters are ASCII.
+The command prints `OK` on success and returns 1 with one sentence advising
+how to shorten or simplify the draft if it fails. The check reads only the
+supplied draft.
 
 ## What limits the caller
 

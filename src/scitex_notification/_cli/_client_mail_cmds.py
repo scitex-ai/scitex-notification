@@ -105,7 +105,38 @@ _number = click.argument("number", metavar="NUMBER")
 
 @click.group("client-mail")
 def client_mail_group():
-    """Read one client's mails about one case; read-only, nothing else is shown."""
+    """Read scoped client mail and check local drafts."""
+
+
+@client_mail_group.command("check-length")
+@click.argument("draft", type=click.File("r", encoding="utf-8"))
+@click.option("--max-characters", type=click.IntRange(min=1), required=True)
+@click.option("--max-ascii-characters", type=click.IntRange(min=1))
+@click.option("--max-lines", type=click.IntRange(min=1))
+def check_length_cmd(draft, max_characters, max_ascii_characters, max_lines):
+    """Check a UTF-8 draft file (use '-' for stdin) without opening a mailbox.
+
+    \b
+    Example:
+      $ scitex-notification client-mail check-length draft.txt --max-characters 300
+    """
+    from .._client_mail._draft_length import draft_length_problem
+
+    try:
+        text = draft.read()
+    except (OSError, UnicodeError):
+        click.echo("下書きをUTF-8のテキストとして読み込めません。", err=True)
+        raise click.exceptions.Exit(2) from None
+    problem = draft_length_problem(
+        text,
+        max_characters=max_characters,
+        max_ascii_characters=max_ascii_characters,
+        max_lines=max_lines,
+    )
+    if problem:
+        click.echo(problem)
+        raise click.exceptions.Exit(1)
+    click.echo("OK")
 
 
 @client_mail_group.command("list")
