@@ -17,7 +17,7 @@ notification:
     dispatcher: affairs
     claim_wait_minutes: 20
     agents:
-      kkj: [入札, AIST]
+      office: [入札, ACME]
       affairs: [融資]
 """
 
@@ -34,7 +34,7 @@ def test_the_knob_file_is_read(tmp_path):
     # Act
     config = _load(tmp_path, KNOB)
     # Assert
-    assert config.agents["kkj"] == ("入札", "AIST")
+    assert config.agents["office"] == ("入札", "ACME")
 
 
 def test_the_fallback_owner_defaults_to_the_dispatcher(tmp_path):
@@ -80,9 +80,9 @@ def test_claims_default_under_the_notification_runtime(tmp_path):
         "enabled: true\n    dispatcher: 'not a name'",
         "dispatcher: affairs\n    claim_wait_minutes: 0",
         "dispatcher: affairs\n    claim_wait_minutes: soon",
-        "dispatcher: affairs\n    agents: [kkj]",
-        "dispatcher: affairs\n    agents: {kkj: AIST}",
-        "dispatcher: affairs\n    agents: {kkj: [a]}",
+        "dispatcher: affairs\n    agents: [office]",
+        "dispatcher: affairs\n    agents: {office: ACME}",
+        "dispatcher: affairs\n    agents: {office: [a]}",
     ],
 )
 def test_an_unusable_knob_is_refused(tmp_path, bad):
@@ -101,9 +101,9 @@ def test_an_unusable_knob_is_refused(tmp_path, bad):
 @pytest.mark.parametrize(
     "given, known",
     [
-        ("kkj", "kkj"),
-        ("KKJ", "kkj"),
-        ("bot-kkj", "kkj"),
+        ("office", "office"),
+        ("OFFICE", "office"),
+        ("bot-office", "office"),
         ("bot-", None),
         ("bot-x", None),
         ("", None),
@@ -138,12 +138,12 @@ def test_name_prefixes_that_cannot_be_used_are_refused(tmp_path, value):
         load_routing_config(knob, {"SCITEX_DIR": str(tmp_path)})
 
 
-@pytest.mark.parametrize("value", ["kkj", "[nobody]"])
+@pytest.mark.parametrize("value", ["office", "[nobody]"])
 def test_general_agents_that_cannot_be_used_are_refused(tmp_path, value):
     # Arrange
     knob = tmp_path / "knob.yaml"
     knob.write_text(
-        "notification:\n  inbox_routing:\n    agents: {kkj: [xx]}\n"
+        "notification:\n  inbox_routing:\n    agents: {office: [xx]}\n"
         f"    general_agents: {value}\n"
     )
     # Act

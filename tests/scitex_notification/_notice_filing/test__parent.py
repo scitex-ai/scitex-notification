@@ -10,14 +10,14 @@ LINES = [
     b'(\\HasNoChildren) "/" "INBOX"',
     b'(\\HasNoChildren \\Trash) "/" "Trash"',
     b'(\\HasChildren) "/" "Agents inbox"',
-    b'(\\HasNoChildren) "/" "Agents inbox/kkj"',
+    b'(\\HasNoChildren) "/" "Agents inbox/office"',
     b'(\\HasNoChildren) "/" "Agents inbox/scitex ecosystem"',
     b'(\\HasChildren) "/" "Agents inbox/affairs"',
     b'(\\HasNoChildren) "/" "Agents inbox/affairs/bank"',
     b'(\\Noselect) "/" "Agents inbox/hidden"',
     b'(\\HasNoChildren \\Junk) "/" "Agents inbox/spam"',
     b'(\\HasNoChildren) "/" "Agents inbox extra"',
-    b'(\\HasNoChildren) "/" "Other/kkj"',
+    b'(\\HasNoChildren) "/" "Other/office"',
 ]
 
 
@@ -29,7 +29,7 @@ def test_children_are_keyed_by_their_relative_name():
     assert sorted(folders.children) == [
         "affairs",
         "affairs/bank",
-        "kkj",
+        "office",
         "scitex ecosystem",
     ]
 
@@ -47,12 +47,12 @@ def test_parent_under_inbox_with_a_dot_delimiter_is_found():
     lines = [
         b'(\\HasChildren) "." "INBOX"',
         b'(\\HasChildren) "." "INBOX.Agents inbox"',
-        b'(\\HasNoChildren) "." "INBOX.Agents inbox.kkj"',
+        b'(\\HasNoChildren) "." "INBOX.Agents inbox.office"',
     ]
     # Act
     folders = find_filing_folders(lines, "Agents inbox")
     # Assert
-    assert folders.children == {"kkj": "INBOX.Agents inbox.kkj"}
+    assert folders.children == {"office": "INBOX.Agents inbox.office"}
 
 
 def test_a_japanese_subfolder_name_is_decoded():
@@ -77,7 +77,7 @@ def test_find_ignores_case():
 
 
 @pytest.mark.parametrize(
-    "name", ["Trash", "Other/kkj", "../Trash", "hidden", "spam", "Agents inbox", ""]
+    "name", ["Trash", "Other/office", "../Trash", "hidden", "spam", "Agents inbox", ""]
 )
 def test_find_refuses_anything_that_is_not_a_usable_subfolder(name):
     # Arrange

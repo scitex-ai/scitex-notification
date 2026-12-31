@@ -213,7 +213,7 @@ def test_notice_rejects_subject_agent_mismatch():
 
 def test_notice_rejects_unknown_first_line():
     # Arrange
-    body = "Hi Yusuke,\n" + BODY
+    body = "Hi Taro,\n" + BODY
     # Act
     joined = _violations(SUBJECT, body)
     # Assert

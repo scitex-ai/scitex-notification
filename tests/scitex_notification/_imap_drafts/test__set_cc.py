@@ -33,7 +33,7 @@ READ_ONLY = {"CAPABILITY", "LOGIN", "LIST", "EXAMINE", "UID FETCH", "LOGOUT"}
 READ_ONLY_APPLIED = READ_ONLY | {"UID SEARCH"}
 WRITES = {"UID MOVE", "UID COPY", "UID STORE", "UID EXPUNGE", "EXPUNGE", "APPEND"}
 SEND_LATER = "Drafts/Send Later"
-KKJ = "kkj@example.org"
+OFFICE = "office@example.org"
 # 12:00 JST on 6 Dec; QUEUED is sent at 08:30 JST on 7 Dec.
 NOW = dt.datetime(2026, 12, 6, 3, 0, tzinfo=dt.timezone.utc)
 SEND_AT = dt.datetime(2026, 12, 6, 23, 30, tzinfo=dt.timezone.utc)
@@ -43,7 +43,7 @@ def _client(host, port):
     return connect_drafts_imap(host, port, "owner@example.org", "pw", tls=False)
 
 
-def _run(box, tmp_path, mailbox=SEND_LATER, uid=1, cc=KKJ, **options):
+def _run(box, tmp_path, mailbox=SEND_LATER, uid=1, cc=OFFICE, **options):
     """One set_draft_cc call; returns the result or the refusal, and the state."""
     host, port, state = box
     client = _client(host, port)
@@ -100,7 +100,7 @@ def test_dry_run_shows_the_cc_before_and_after(dry):
     # Act
     shown = (result["before"]["cc"], result["after"]["cc"])
     # Assert
-    assert shown == ("", KKJ)
+    assert shown == ("", OFFICE)
 
 
 def test_dry_run_shows_the_recipient_unchanged(dry):
@@ -163,7 +163,7 @@ def test_apply_sets_the_cc_address(applied):
     # Act
     addresses = _cc(copy.raw)
     # Assert
-    assert addresses == [KKJ]
+    assert addresses == [OFFICE]
 
 
 def test_apply_keeps_the_body_bytes(applied):
@@ -196,7 +196,7 @@ def test_apply_keeps_the_send_later_headers_byte_for_byte(applied):
 def test_apply_differs_from_the_original_by_the_cc_line_only(applied):
     # Arrange
     expected = QUEUED.replace(
-        b" carol@example.org\r\n", b" carol@example.org\r\nCc: kkj@example.org\r\n"
+        b" carol@example.org\r\n", b" carol@example.org\r\nCc: office@example.org\r\n"
     )
     # Act
     stored = applied.copy.raw
@@ -289,9 +289,9 @@ def test_apply_replaces_an_existing_cc(drafts_box, tmp_path):
     # Arrange
     box = drafts_box
     # Act
-    run = _run(box, tmp_path, "Drafts", 1, f"{KKJ}, Bob <b@example.org>", apply=True)
+    run = _run(box, tmp_path, "Drafts", 1, f"{OFFICE}, Bob <b@example.org>", apply=True)
     # Assert
-    assert _cc(run.state.folders["Drafts"][-1].raw) == [KKJ, "b@example.org"]
+    assert _cc(run.state.folders["Drafts"][-1].raw) == [OFFICE, "b@example.org"]
 
 
 def test_apply_keeps_keyword_flags(drafts_box, tmp_path):
@@ -340,7 +340,7 @@ def test_an_unscheduled_draft_gains_no_send_later_header(drafts_box, tmp_path):
     # Arrange
     box = drafts_box
     # Act
-    run = _run(box, tmp_path, "Drafts", 1, KKJ, apply=True)
+    run = _run(box, tmp_path, "Drafts", 1, OFFICE, apply=True)
     # Assert
     assert send_later_fields(run.state.folders["Drafts"][-1].raw) == []
 
@@ -556,7 +556,7 @@ def _move_schedule(data: bytes) -> bytes:
 
 
 def _drop_cc(data: bytes) -> bytes:
-    return data.replace(b"Cc: kkj@example.org\r\n", b"")
+    return data.replace(b"Cc: office@example.org\r\n", b"")
 
 
 @pytest.fixture(params=[_mangle_body, _drop_schedule, _move_schedule, _drop_cc])

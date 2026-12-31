@@ -73,7 +73,7 @@ def test_other_text_gets_no_advice(line):
 
 def test_the_validator_warns_and_still_accepts_the_notice():
     # Arrange
-    subject, body = _notice(r"filed under 03_programs\kkj\a.pdf")
+    subject, body = _notice(r"filed under 03_programs\office\a.pdf")
     # Act
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -85,7 +85,7 @@ def test_the_validator_warns_and_still_accepts_the_notice():
     ) == (
         None,
         [
-            r"line 2: '03_programs\\kkj\\a.pdf' looks like a relative path; "
+            r"line 2: '03_programs\\office\\a.pdf' looks like a relative path; "
             "write the full path so it becomes a link"
         ],
     )
@@ -93,7 +93,7 @@ def test_the_validator_warns_and_still_accepts_the_notice():
 
 def test_the_validator_is_silent_for_full_paths():
     # Arrange
-    subject, body = _notice(r"filed under U:\home\x\proj\03_programs\kkj\a.pdf")
+    subject, body = _notice(r"filed under U:\home\x\proj\03_programs\office\a.pdf")
     # Act
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")

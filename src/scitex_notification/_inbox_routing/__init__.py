@@ -6,7 +6,7 @@ Every agent sees it; one must answer and the others must leave it alone.
 
 * :func:`route_mail` is a pure function of the mail and the knob
   (``notification.inbox_routing`` in ``~/.scitex/notification/inbox-routing.yaml``):
-  a tag (``[kkj]``, ``@kkj``, ``kkj:``), else keywords, else the dispatcher.
+  a tag (``[office]``, ``@office``, ``office:``), else keywords, else the dispatcher.
   Every agent computes the same owner without asking anyone.
 * :class:`ClaimStore` records the owner once (atomic create), so a second
   session, a fallback owner or a hand-over cannot produce a second answer

@@ -40,7 +40,7 @@ def test_dry_run_plans_the_three_notices(imap_server, tmp_path):
     plan = run(imap_server, tmp_path)
     # Assert
     assert [(n.uid, n.folder) for n in plan.to_move] == [
-        (1, "kkj"),
+        (1, "office"),
         (2, "affairs"),
         (3, "scitex ecosystem"),
     ]
@@ -83,7 +83,7 @@ def test_apply_files_each_notice_in_its_folder(imap_server, tmp_path):
     # Act
     run(imap_server, tmp_path, apply=True)
     # Assert
-    assert [len(state.folders[f"{PARENT}/{name}"]) for name in ("kkj", "affairs")] == [
+    assert [len(state.folders[f"{PARENT}/{name}"]) for name in ("office", "affairs")] == [
         1,
         1,
     ]
@@ -96,7 +96,7 @@ def test_apply_keeps_the_message_bytes(imap_server, tmp_path):
     # Act
     run(imap_server, tmp_path, apply=True)
     # Assert
-    assert state.folders[f"{PARENT}/kkj"][0].raw == notice(1, "kkj")
+    assert state.folders[f"{PARENT}/office"][0].raw == notice(1, "office")
 
 
 def test_apply_keeps_the_read_state(imap_server, tmp_path):
@@ -152,7 +152,7 @@ def test_a_strangers_mail_with_the_agent_display_name_is_not_moved(
     state.folders["INBOX"][3] = Message(
         4,
         set(),
-        notice(4, "kkj", sender="stranger@example.org", extra=f"Cc: {SENDER}\r\n"),
+        notice(4, "office", sender="stranger@example.org", extra=f"Cc: {SENDER}\r\n"),
         ARRIVED,
     )
     # Act
@@ -183,7 +183,7 @@ def test_a_folder_that_does_not_exist_keeps_the_notice_in_inbox(imap_server, tmp
     # Arrange
     state = imap_server[2]
     seed(state)
-    config = dataclasses.replace(CONFIG, agents={"kkj": "no such folder"})
+    config = dataclasses.replace(CONFIG, agents={"office": "no such folder"})
     # Act
     run(imap_server, tmp_path, config, apply=True)
     # Assert
@@ -194,7 +194,7 @@ def test_a_missing_folder_is_never_created(imap_server, tmp_path):
     # Arrange
     state = imap_server[2]
     seed(state)
-    config = dataclasses.replace(CONFIG, agents={"kkj": "no such folder"})
+    config = dataclasses.replace(CONFIG, agents={"office": "no such folder"})
     # Act
     run(imap_server, tmp_path, config, apply=True)
     # Assert
@@ -207,7 +207,7 @@ def test_a_folder_outside_the_parent_cannot_be_a_destination(
 ):
     # Arrange
     seed(imap_server[2])
-    config = FilingConfig(enabled=True, agents={"kkj": folder})
+    config = FilingConfig(enabled=True, agents={"office": folder})
     # Act
     plan = run(imap_server, tmp_path, config, apply=True)
     # Assert
@@ -338,7 +338,7 @@ def test_a_failed_move_leaves_the_notice_and_reports_it(imap_server, tmp_path):
     seed(state)
     client = connect(imap_server)
     folders = list_filing_folders(client, PARENT)
-    del state.folders[f"{PARENT}/kkj"]  # the folder vanishes after LIST
+    del state.folders[f"{PARENT}/office"]  # the folder vanishes after LIST
     client.logout()
     # Act
     plan = _run_with_stale_list(imap_server, tmp_path, folders)
@@ -412,7 +412,7 @@ def test_describe_shows_agent_and_folder(imap_server, tmp_path):
     # Act
     lines = describe_filing(plan)
     # Assert
-    assert any("kkj -> kkj" in line for line in lines)
+    assert any("office -> office" in line for line in lines)
 
 
 def test_describe_never_shows_a_subject(imap_server, tmp_path):
@@ -458,7 +458,7 @@ def test_list_filing_folders_names_only_subfolders(imap_server):
     folders = list_filing_folders(client, PARENT)
     client.logout()
     # Assert
-    assert sorted(folders.children) == ["affairs", "kkj", "scitex ecosystem"]
+    assert sorted(folders.children) == ["affairs", "office", "scitex ecosystem"]
 
 
 def test_guard_is_closed_again_after_a_run(imap_server, tmp_path):
@@ -477,33 +477,33 @@ def test_guard_is_closed_again_after_a_run(imap_server, tmp_path):
         log_path=tmp_path / "f.jsonl",
     )
     # Act
-    call = lambda: client.uid("MOVE", "4", f'"{PARENT}/kkj"')  # noqa: E731
+    call = lambda: client.uid("MOVE", "4", f'"{PARENT}/office"')  # noqa: E731
     # Assert
     with pytest.raises(PermissionError):
         call()
 
 
 KEEPER_HEADERS = {
-    "from-alone": 'From: "SciTeX Agent (kkj)" <keeper@scitex.ai>\r\nTo: {owner}\r\n',
+    "from-alone": 'From: "SciTeX Agent (office)" <keeper@scitex.ai>\r\nTo: {owner}\r\n',
     "from-second": (
-        'From: "SciTeX Agent (kkj)" <{sender}>, keeper@scitex.ai\r\nTo: {owner}\r\n'
+        'From: "SciTeX Agent (office)" <{sender}>, keeper@scitex.ai\r\nTo: {owner}\r\n'
     ),
-    "sender": 'From: "SciTeX Agent (kkj)" <{sender}>\r\nSender: keeper@scitex.ai\r\nTo: {owner}\r\n',
+    "sender": 'From: "SciTeX Agent (office)" <{sender}>\r\nSender: keeper@scitex.ai\r\nTo: {owner}\r\n',
     "reply-to": (
-        'From: "SciTeX Agent (kkj)" <{sender}>\r\nReply-To: Keeper <keeper@scitex.ai>\r\n'
+        'From: "SciTeX Agent (office)" <{sender}>\r\nReply-To: Keeper <keeper@scitex.ai>\r\n'
         "To: {owner}\r\n"
     ),
-    "to": 'From: "SciTeX Agent (kkj)" <{sender}>\r\nTo: {owner}, keeper@scitex.ai\r\n',
-    "cc": 'From: "SciTeX Agent (kkj)" <{sender}>\r\nTo: {owner}\r\nCc: keeper@scitex.ai\r\n',
-    "bcc": 'From: "SciTeX Agent (kkj)" <{sender}>\r\nTo: {owner}\r\nBcc: keeper@scitex.ai\r\n',
-    "upper-case": 'From: "SciTeX Agent (kkj)" <{sender}>\r\nTo: {owner}\r\nCc: KEEPER@SciTeX.AI\r\n',
+    "to": 'From: "SciTeX Agent (office)" <{sender}>\r\nTo: {owner}, keeper@scitex.ai\r\n',
+    "cc": 'From: "SciTeX Agent (office)" <{sender}>\r\nTo: {owner}\r\nCc: keeper@scitex.ai\r\n',
+    "bcc": 'From: "SciTeX Agent (office)" <{sender}>\r\nTo: {owner}\r\nBcc: keeper@scitex.ai\r\n',
+    "upper-case": 'From: "SciTeX Agent (office)" <{sender}>\r\nTo: {owner}\r\nCc: KEEPER@SciTeX.AI\r\n',
 }
 
 
 def _keeper_mail(headers: str) -> bytes:
     return (
         headers.format(sender=SENDER, owner=OWNER)
-        + "Subject: [SciTeX-kkj] DONE: one-time code inside\r\n"
+        + "Subject: [SciTeX-office] DONE: one-time code inside\r\n"
         "Message-ID: <keeper-7@example.org>\r\n"
         "Date: Sun, 06 Dec 2026 09:00:00 +0000\r\n\r\nbody 7\r\n"
     ).encode()
@@ -593,7 +593,7 @@ def _inbox_with(state, subjects):
     state.folders = {
         "INBOX": [],
         PARENT: [],
-        f"{PARENT}/kkj": [],
+        f"{PARENT}/office": [],
         f"{PARENT}/affairs": [],
         f"{PARENT}/scitex ecosystem": [],
     }
@@ -608,21 +608,21 @@ def test_a_notice_in_either_subject_form_is_filed_by_its_agent(
 ):
     # Arrange
     state = imap_server[2]
-    _inbox_with(state, [("kkj", SUBJECT_FORMS[form]), ("affairs", SUBJECT_FORMS[form])])
+    _inbox_with(state, [("office", SUBJECT_FORMS[form]), ("affairs", SUBJECT_FORMS[form])])
     # Act
     run(imap_server, tmp_path, apply=True)
     # Assert
-    assert [len(state.folders[f"{PARENT}/{n}"]) for n in ("kkj", "affairs")] == [1, 1]
+    assert [len(state.folders[f"{PARENT}/{n}"]) for n in ("office", "affairs")] == [1, 1]
 
 
 def test_old_and_new_form_notices_of_one_agent_share_a_folder(imap_server, tmp_path):
     # Arrange
     state = imap_server[2]
-    _inbox_with(state, [("kkj", SUBJECT_FORMS["new"]), ("kkj", SUBJECT_FORMS["old"])])
+    _inbox_with(state, [("office", SUBJECT_FORMS["new"]), ("office", SUBJECT_FORMS["old"])])
     # Act
     run(imap_server, tmp_path, apply=True)
     # Assert
-    assert (len(state.folders["INBOX"]), len(state.folders[f"{PARENT}/kkj"])) == (0, 2)
+    assert (len(state.folders["INBOX"]), len(state.folders[f"{PARENT}/office"])) == (0, 2)
 
 
 # Notices that were read, a day later: what moves, and what stays in INBOX.
@@ -635,7 +635,7 @@ CALM = dataclasses.replace(
     only_seen=True,
     keep_open_questions=True,
 )
-PLUS = "agent+cc-kkj@example.org"
+PLUS = "agent+cc-office@example.org"
 
 
 def inbox(server, *messages):
@@ -661,7 +661,7 @@ def test_a_read_notice_goes_into_the_parent_itself(imap_server, tmp_path):
 
 def test_the_plus_address_of_an_agent_is_a_notice_too(imap_server, tmp_path):
     # Arrange
-    inbox(imap_server, (1, notice(1, "cc-kkj", sender=PLUS), ("\\Seen",)))
+    inbox(imap_server, (1, notice(1, "cc-office", sender=PLUS), ("\\Seen",)))
     # Act
     plan = run(imap_server, tmp_path, config=CALM)
     # Assert
@@ -674,7 +674,7 @@ def test_the_plus_address_of_an_agent_is_a_notice_too(imap_server, tmp_path):
 )
 def test_other_addresses_are_never_notices(imap_server, tmp_path, sender):
     # Arrange
-    inbox(imap_server, (1, notice(1, "cc-kkj", sender=sender), ("\\Seen",)))
+    inbox(imap_server, (1, notice(1, "cc-office", sender=sender), ("\\Seen",)))
     # Act
     plan = run(imap_server, tmp_path, config=CALM)
     # Assert
