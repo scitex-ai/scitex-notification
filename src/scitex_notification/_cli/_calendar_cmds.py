@@ -198,10 +198,17 @@ def add_milestone_cmd(
     is_flag=True,
     help="Suppress interactive confirmation (none is asked).",
 )
-def edit_milestone_cmd(calendar, event_id, title, at, note, note_file, dry_run, yes):
-    """Correct a milestone this account wrote; what is not given stays.
+@click.option(
+    "--unmarked",
+    is_flag=True,
+    help="Also accept a milestone of an older version, which has no mark.",
+)
+def edit_milestone_cmd(
+    calendar, event_id, title, at, note, note_file, dry_run, yes, unmarked
+):
+    """Correct a milestone this package wrote; what is not given stays.
 
-    Entries of other people, meetings and repeating entries are refused.
+    Entries a person wrote or copied, meetings and repeating entries are refused.
     The output holds the old values under "before".
 
     \b
@@ -214,7 +221,13 @@ def edit_milestone_cmd(calendar, event_id, title, at, note, note_file, dry_run, 
     text = _read_note(note, note_file)
     try:
         result = edit_milestone(
-            calendar, event_id, title=title, at=at, note=text, dry_run=dry_run
+            calendar,
+            event_id,
+            title=title,
+            at=at,
+            note=text,
+            dry_run=dry_run,
+            unmarked=unmarked,
         )
     except CalendarInputError as exc:
         _fail(exc, 2)
@@ -228,10 +241,15 @@ def edit_milestone_cmd(calendar, event_id, title, at, note, note_file, dry_run, 
 @click.option("--event-id", required=True, help="event_id printed by add-milestone.")
 @click.option("--dry-run", is_flag=True, help="Check only (default without --yes).")
 @click.option("-y", "--yes", is_flag=True, help="Really remove the entry.")
-def remove_milestone_cmd(calendar, event_id, dry_run, yes):
-    """Remove a milestone this account wrote. Without --yes, only check.
+@click.option(
+    "--unmarked",
+    is_flag=True,
+    help="Also accept a milestone of an older version, which has no mark.",
+)
+def remove_milestone_cmd(calendar, event_id, dry_run, yes, unmarked):
+    """Remove a milestone this package wrote. Without --yes, only check.
 
-    Entries of other people, meetings and repeating entries are refused.
+    Entries a person wrote or copied, meetings and repeating entries are refused.
     The output holds the removed values under "before".
 
     \b
@@ -242,7 +260,9 @@ def remove_milestone_cmd(calendar, event_id, dry_run, yes):
     from scitex_notification import CalendarError, CalendarInputError, remove_milestone
 
     try:
-        result = remove_milestone(calendar, event_id, dry_run=dry_run or not yes)
+        result = remove_milestone(
+            calendar, event_id, dry_run=dry_run or not yes, unmarked=unmarked
+        )
     except CalendarInputError as exc:
         _fail(exc, 2)
     except CalendarError as exc:

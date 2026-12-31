@@ -10,7 +10,12 @@ import pytest
 
 from scitex_notification import CalendarError, CalendarInputError
 from scitex_notification._calendar._client import GoogleCalendarClient
-from scitex_notification._calendar._milestone import edit_milestone, remove_milestone
+from scitex_notification._calendar._milestone import (
+    MARK,
+    add_milestone,
+    edit_milestone,
+    remove_milestone,
+)
 
 ACCOUNT = "dev@example.org"
 OLD = {"dateTime": "2026-11-28T18:24:40+09:00", "timeZone": "Asia/Tokyo"}
@@ -26,9 +31,12 @@ MILESTONE = {
     "transparency": "transparent",
     "visibility": "private",
     "reminders": {"useDefault": False},
+    "extendedProperties": {"private": {MARK: "m1"}},
 }
 LATER = {"dateTime": "2026-11-28T19:24:40+09:00"}
 FOREIGN = {
+    "written-by-hand": {"extendedProperties": {}},
+    "copied-by-hand": {"extendedProperties": {"private": {MARK: "m0"}}},
     "other-account": {"creator": {"email": "x@example.org"}},
     "meeting": {"end": LATER, "transparency": "opaque"},
     "all-day": {"start": {"date": "2026-11-28"}, "end": {"date": "2026-11-29"}},
@@ -63,6 +71,13 @@ class _Calendar(http.server.BaseHTTPRequestHandler):
             return None
         return event
 
+    def do_POST(self):  # noqa: N802
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        self.server.writes.append("POST")
+        event = {**body, "etag": '"1"', "creator": {"self": True}}
+        self.server.events[body["id"]] = event
+        self.answer(event)
+
     def do_PATCH(self):  # noqa: N802
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         event = self.change()
@@ -86,7 +101,9 @@ def server():
         running.events = {"m1": dict(MILESTONE)}
         running.writes = []
         running.raced = False
-        thread = threading.Thread(target=running.serve_forever, daemon=True)
+        thread = threading.Thread(
+            target=running.serve_forever, args=(0.01,), daemon=True
+        )
         thread.start()
         running.client = GoogleCalendarClient(
             SimpleNamespace(account=ACCOUNT), "local-only"
@@ -183,7 +200,7 @@ def test_entry_that_is_no_own_milestone_is_never_touched(server, change, kind):
     # Arrange
     server.events["m1"].update(FOREIGN[kind])
     # Act
-    with pytest.raises(CalendarError, match="not a milestone of this account"):
+    with pytest.raises(CalendarError, match="not a milestone of this package"):
         change(server.client)
     # Assert
     assert server.writes == []
@@ -208,3 +225,35 @@ def test_edit_that_would_copy_another_entry_is_refused(server):
         edit_milestone("Work", "m1", title="T", client=server.client)
     # Assert
     assert server.writes == []
+
+
+@pytest.mark.parametrize("change", CHANGES, ids=["edit", "remove"])
+def test_old_milestone_without_a_mark_needs_the_switch(server, change):
+    # Arrange
+    server.events["m1"]["extendedProperties"] = {}
+    # Act
+    result = change(server.client, unmarked=True)
+    # Assert
+    assert result["status"] in ("edited", "removed")
+
+
+@pytest.mark.parametrize("change", CHANGES, ids=["edit", "remove"])
+def test_the_switch_does_not_open_a_meeting(server, change):
+    # Arrange
+    server.events["m1"].update(FOREIGN["meeting"], extendedProperties={})
+    # Act
+    with pytest.raises(CalendarError, match="duration is not zero"):
+        change(server.client, unmarked=True)
+    # Assert
+    assert server.writes == []
+
+
+def test_a_new_milestone_can_be_corrected_without_the_switch(server):
+    # Arrange
+    server.events.clear()
+    at = "2026-12-01T00:00:00Z"
+    made = add_milestone("Work", "typo", at, client=server.client)["event_id"]
+    # Act
+    result = edit_milestone("Work", made, title="right", client=server.client)
+    # Assert
+    assert (result["status"], server.events[made]["summary"]) == ("edited", "right")

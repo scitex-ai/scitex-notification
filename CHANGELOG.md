@@ -10,8 +10,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 ### Added
 
 - `calendar edit-milestone` and `calendar remove-milestone` (`edit_milestone`,
-  `remove_milestone`) correct or remove a milestone the configured account wrote. Any other
-  entry is refused, as is one that changed after it was read. Removal needs `--yes`.
+  `remove_milestone`) correct or remove a milestone. `add-milestone` now marks its entries;
+  an entry without the mark is refused (`--unmarked` for those of older versions), as is
+  one that changed after it was read. Removal needs `--yes`.
 - `drafts put` looks at what the recipients already have: Sent, Trash, Drafts and its Send
   Later subfolder, 90 days back, for every To and Cc address. The same mail (it answers
   the same message, has the same subject outside a thread, or a text at least 70 % alike)

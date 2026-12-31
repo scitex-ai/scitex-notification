@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import datetime as _dt
+import uuid
 from typing import Any, Mapping, Optional
 
 from ._client import GoogleCalendarClient
@@ -20,6 +21,16 @@ from ._rules import (
     parse_milestone_time,
     verify_milestone_event,
 )
+
+#: A private property of every milestone written here; its value is the id of
+#: the event, so a copy made by hand does not pass for one.
+MARK = "scitexNotificationMilestone"
+
+
+def has_mark(event: Mapping[str, Any]) -> bool:
+    """Whether this package wrote ``event`` itself (not a person, not a copy)."""
+    private = (event.get("extendedProperties") or {}).get("private") or {}
+    return bool(event.get("id")) and private.get(MARK) == event["id"]
 
 
 def verify_account(entries: list, account: str) -> None:
@@ -120,9 +131,17 @@ def add_milestone(
         }
     if dry_run:
         return {**result, "status": "dry_run", "would_create": True, "event": event}
-    created = client.insert_event(entry["id"], event)
+    event_id = "m" + uuid.uuid4().hex  # Google allows the letters a-v and digits
+    marked = {
+        **event,
+        "id": event_id,
+        "extendedProperties": {"private": {MARK: event_id}},
+    }
+    created = client.insert_event(entry["id"], marked)
     saved = client.get_event(entry["id"], created["id"])
     problems = verify_milestone_event(saved, event)
+    if not has_mark(saved):
+        problems.append("the mark of this package was not saved")
     if problems:
         raise CalendarError(
             f"saved event {created['id']} breaks the milestone rules: "
@@ -139,14 +158,23 @@ def add_milestone(
     }
 
 
-def check_own_milestone(event: Mapping[str, Any]) -> _dt.datetime:
-    """The time of ``event``; raise unless this account wrote it as a milestone.
+def check_own_milestone(
+    event: Mapping[str, Any], unmarked: bool = False
+) -> _dt.datetime:
+    """The time of ``event``; raise unless this package wrote it as a milestone.
 
-    Meetings, all-day and repeating entries, and entries of other people are
-    refused, so a wrong event id cannot change somebody's schedule.
+    Meetings, all-day and repeating entries, and entries a person wrote are
+    refused, so a wrong event id cannot change somebody's schedule. With
+    ``unmarked``, an entry without the mark passes (milestones of older
+    versions have none), if this account wrote it and all else fits.
     """
     at = event_time(event.get("start"))
     problems = []
+    if not unmarked and not has_mark(event):
+        problems.append(
+            "it has no mark of this package (a person wrote or copied it, or an "
+            "older version; if it is yours for certain, say so with --unmarked)"
+        )
     if event.get("status") == "cancelled":
         problems.append("it is already removed")
     if not (event.get("creator") or {}).get("self"):
@@ -161,13 +189,13 @@ def check_own_milestone(event: Mapping[str, Any]) -> _dt.datetime:
         problems += verify_milestone_event(event, event)
     if problems:
         raise CalendarError(
-            f"event {event.get('id')} is not a milestone of this account: "
+            f"event {event.get('id')} is not a milestone of this package: "
             + "; ".join(problems)
         )
     return at
 
 
-def _open_milestone(calendar, event_id, client):
+def _open_milestone(calendar, event_id, client, unmarked):
     """(client, calendar entry, event, its time, common result fields)."""
     if not (event_id or "").strip():
         raise CalendarInputError("event id must be non-empty")
@@ -176,7 +204,7 @@ def _open_milestone(calendar, event_id, client):
     verify_account(entries, client.credentials.account)
     entry = resolve_calendar(entries, calendar)
     event = client.get_event(entry["id"], event_id.strip())
-    at = check_own_milestone(event)
+    at = check_own_milestone(event, unmarked)
     result = {
         "account": client.credentials.account,
         "calendar": summarize_calendar(entry)["name"],
@@ -199,14 +227,16 @@ def edit_milestone(
     at: Any = None,
     note: Optional[str] = None,
     dry_run: bool = False,
+    unmarked: bool = False,
     client: Optional[GoogleCalendarClient] = None,
 ) -> dict:
-    """Change title, time or note of a milestone this account wrote.
+    """Change title, time or note of a milestone this package wrote.
 
     What is None stays; an empty ``note`` removes the note. ``status`` is
     ``edited`` (written, read back and verified), ``unchanged`` or
-    ``dry_run``. ``before`` holds the old values. An entry that is no
-    milestone of this account, that changed since it was read, or that would
+    ``dry_run``. ``before`` holds the old values. ``unmarked`` also accepts a
+    milestone of an older version, which has no mark. An entry that is no
+    milestone of this package, that changed since it was read, or that would
     become a copy of another entry raises :class:`CalendarError`.
     """
     if title is None and at is None and note is None:
@@ -214,7 +244,9 @@ def edit_milestone(
     if title is not None:  # validate before any network
         title = check_title(title)
     when = None if at is None else parse_milestone_time(at)
-    client, entry, event, old, result = _open_milestone(calendar, event_id, client)
+    client, entry, event, old, result = _open_milestone(
+        calendar, event_id, client, unmarked
+    )
     when = when or old
     wanted = build_milestone_event(
         event.get("summary", "") if title is None else title,
@@ -265,14 +297,18 @@ def remove_milestone(
     event_id: str,
     *,
     dry_run: bool = False,
+    unmarked: bool = False,
     client: Optional[GoogleCalendarClient] = None,
 ) -> dict:
-    """Remove a milestone this account wrote.
+    """Remove a milestone this package wrote.
 
     ``status`` is ``removed`` (and no longer listed) or ``dry_run``.
-    ``before`` holds what is needed to write it again.
+    ``before`` holds what is needed to write it again. ``unmarked`` as in
+    :func:`edit_milestone`.
     """
-    client, entry, event, at, result = _open_milestone(calendar, event_id, client)
+    client, entry, event, at, result = _open_milestone(
+        calendar, event_id, client, unmarked
+    )
     if dry_run:
         return {**result, "status": "dry_run", "would_remove": True}
     client.delete_event(entry["id"], event)
