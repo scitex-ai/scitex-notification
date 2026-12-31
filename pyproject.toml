@@ -8,6 +8,7 @@ version = "0.13.0"
 description = "Multi-backend notification system for SciTeX"
 readme = "README.md"
 license = "AGPL-3.0-only"
+license-files = ["LICENSE", "THIRD_PARTY_LICENSES.txt"]
 requires-python = ">=3.10"
 authors = [
     { name = "Yusuke Watanabe", email = "ywatanabe@scitex.ai" },
@@ -113,6 +114,19 @@ scitex-notification = "scitex_notification"
 Homepage = "https://github.com/ywatanabe1989/scitex-notification"
 Repository = "https://github.com/ywatanabe1989/scitex-notification"
 Documentation = "https://scitex-notification.readthedocs.io"
+
+[tool.hatch.build]
+# Fonts of the help theme have licences of their own; build caches and the output of
+# demo runs are of no use to anybody who installs the package.
+exclude = [
+    "src/scitex_notification/_sphinx_html/.doctrees",
+    "src/scitex_notification/_sphinx_html/.buildinfo",
+    "*.eot",
+    "*.ttf",
+    "*.woff",
+    "*.woff2",
+    "examples/*_out",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/scitex_notification"]

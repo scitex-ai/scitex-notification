@@ -34,6 +34,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `send_email(from_name=, header_from=)`: `Reply-To` carries the display name too, so the
   reply window of a mail app shows who gets the answer. The address stays the mailbox.
 
+### Removed
+
+- The archives on PyPI no longer hold font files, documentation build caches and the output of
+  demo runs. `THIRD_PARTY_LICENSES.txt` names the parts of others in the built help pages.
+
 ### Fixed
 
 - Words of the writer of a reply were dropped. Below a head without `>` marks (Outlook,
