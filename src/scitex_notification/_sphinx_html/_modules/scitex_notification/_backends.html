@@ -5,14 +5,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_notification._backends &mdash; scitex-notification 0.2.8 documentation</title>
+  <title>scitex_notification._backends &mdash; scitex-notification 0.14.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../_static/documentation_options.js?v=b01fafc3"></script>
+      <script src="../../_static/documentation_options.js?v=49218dbd"></script>
       <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../_static/js/theme.js"></script>
@@ -44,6 +44,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../quickstart.html">Quickstart</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../backends.html">Backends</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../calendar_setup.html">Google Calendar Channel Setup</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../env_vars.html">Environment Variables</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -80,17 +81,17 @@
              
   <h1>Source code for scitex_notification._backends</h1><div class="highlight"><pre>
 <span></span><span class="ch">#!/usr/bin/env python3</span>
-<span class="c1"># Timestamp: &quot;2026-01-13 (ywatanabe)&quot;</span>
+<span class="c1"># Timestamp: "2026-01-13 (ywatanabe)"</span>
 <span class="c1"># File: src/scitex_notification/_backends/__init__.py</span>
 
-<span class="sd">&quot;&quot;&quot;Notification backend registry and utilities.&quot;&quot;&quot;</span>
+<span class="sd">"""Notification backend registry and utilities."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">._audio</span><span class="w"> </span><span class="kn">import</span> <span class="n">AudioBackend</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._desktop</span><span class="w"> </span><span class="kn">import</span> <span class="n">DesktopBackend</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._emacs</span><span class="w"> </span><span class="kn">import</span> <span class="n">EmacsBackend</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">._email</span><span class="w"> </span><span class="kn">import</span> <span class="n">EmailBackend</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._email</span><span class="w"> </span><span class="kn">import</span> <span class="n">EmailBackend</span><span class="p">,</span> <span class="n">send_email</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._matplotlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">MatplotlibBackend</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._playwright</span><span class="w"> </span><span class="kn">import</span> <span class="n">PlaywrightBackend</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._telegram</span><span class="w"> </span><span class="kn">import</span> <span class="n">TelegramBackend</span>
@@ -99,43 +100,44 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">._webhook</span><span class="w"> </span><span class="kn">import</span> <span class="n">WebhookBackend</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;NotifyLevel&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;NotifyResult&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;BaseNotifyBackend&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;AudioBackend&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;EmailBackend&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;DesktopBackend&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;EmacsBackend&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;WebhookBackend&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;MatplotlibBackend&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;PlaywrightBackend&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;TelegramBackend&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;TwilioBackend&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;BACKENDS&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;get_backend&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;available_backends&quot;</span><span class="p">,</span>
+    <span class="s2">"NotifyLevel"</span><span class="p">,</span>
+    <span class="s2">"NotifyResult"</span><span class="p">,</span>
+    <span class="s2">"BaseNotifyBackend"</span><span class="p">,</span>
+    <span class="s2">"AudioBackend"</span><span class="p">,</span>
+    <span class="s2">"EmailBackend"</span><span class="p">,</span>
+    <span class="s2">"send_email"</span><span class="p">,</span>
+    <span class="s2">"DesktopBackend"</span><span class="p">,</span>
+    <span class="s2">"EmacsBackend"</span><span class="p">,</span>
+    <span class="s2">"WebhookBackend"</span><span class="p">,</span>
+    <span class="s2">"MatplotlibBackend"</span><span class="p">,</span>
+    <span class="s2">"PlaywrightBackend"</span><span class="p">,</span>
+    <span class="s2">"TelegramBackend"</span><span class="p">,</span>
+    <span class="s2">"TwilioBackend"</span><span class="p">,</span>
+    <span class="s2">"BACKENDS"</span><span class="p">,</span>
+    <span class="s2">"get_backend"</span><span class="p">,</span>
+    <span class="s2">"available_backends"</span><span class="p">,</span>
 <span class="p">]</span>
 
 <span class="c1"># Registry of available backends</span>
 <span class="n">BACKENDS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">type</span><span class="p">[</span><span class="n">BaseNotifyBackend</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
-    <span class="s2">&quot;audio&quot;</span><span class="p">:</span> <span class="n">AudioBackend</span><span class="p">,</span>
-    <span class="s2">&quot;email&quot;</span><span class="p">:</span> <span class="n">EmailBackend</span><span class="p">,</span>
-    <span class="s2">&quot;desktop&quot;</span><span class="p">:</span> <span class="n">DesktopBackend</span><span class="p">,</span>
-    <span class="s2">&quot;emacs&quot;</span><span class="p">:</span> <span class="n">EmacsBackend</span><span class="p">,</span>
-    <span class="s2">&quot;webhook&quot;</span><span class="p">:</span> <span class="n">WebhookBackend</span><span class="p">,</span>
-    <span class="s2">&quot;matplotlib&quot;</span><span class="p">:</span> <span class="n">MatplotlibBackend</span><span class="p">,</span>
-    <span class="s2">&quot;playwright&quot;</span><span class="p">:</span> <span class="n">PlaywrightBackend</span><span class="p">,</span>
-    <span class="s2">&quot;telegram&quot;</span><span class="p">:</span> <span class="n">TelegramBackend</span><span class="p">,</span>
-    <span class="s2">&quot;twilio&quot;</span><span class="p">:</span> <span class="n">TwilioBackend</span><span class="p">,</span>
+    <span class="s2">"audio"</span><span class="p">:</span> <span class="n">AudioBackend</span><span class="p">,</span>
+    <span class="s2">"email"</span><span class="p">:</span> <span class="n">EmailBackend</span><span class="p">,</span>
+    <span class="s2">"desktop"</span><span class="p">:</span> <span class="n">DesktopBackend</span><span class="p">,</span>
+    <span class="s2">"emacs"</span><span class="p">:</span> <span class="n">EmacsBackend</span><span class="p">,</span>
+    <span class="s2">"webhook"</span><span class="p">:</span> <span class="n">WebhookBackend</span><span class="p">,</span>
+    <span class="s2">"matplotlib"</span><span class="p">:</span> <span class="n">MatplotlibBackend</span><span class="p">,</span>
+    <span class="s2">"playwright"</span><span class="p">:</span> <span class="n">PlaywrightBackend</span><span class="p">,</span>
+    <span class="s2">"telegram"</span><span class="p">:</span> <span class="n">TelegramBackend</span><span class="p">,</span>
+    <span class="s2">"twilio"</span><span class="p">:</span> <span class="n">TwilioBackend</span><span class="p">,</span>
 <span class="p">}</span>
 
 
 <div class="viewcode-block" id="get_backend">
 <a class="viewcode-back" href="../../api/backends.html#scitex_notification._backends.get_backend">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">get_backend</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BaseNotifyBackend</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Get a notification backend by name.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Get a notification backend by name."""</span>
     <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">BACKENDS</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Unknown backend: </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">. Available: </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">BACKENDS</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unknown backend: </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">. Available: </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">BACKENDS</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">return</span> <span class="n">BACKENDS</span><span class="p">[</span><span class="n">name</span><span class="p">](</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
 
 
@@ -143,7 +145,7 @@
 <div class="viewcode-block" id="available_backends">
 <a class="viewcode-back" href="../../api/backends.html#scitex_notification._backends.available_backends">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">available_backends</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return list of available notification backends.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return list of available notification backends."""</span>
     <span class="n">available</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="bp">cls</span> <span class="ow">in</span> <span class="n">BACKENDS</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="k">try</span><span class="p">:</span>

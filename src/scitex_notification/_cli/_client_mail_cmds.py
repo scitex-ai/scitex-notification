@@ -120,7 +120,7 @@ def check_length_cmd(draft, max_characters, max_ascii_characters, max_lines):
     Example:
       $ scitex-notification client-mail check-length draft.txt --max-characters 300
     """
-    from .._client_mail._draft_length import draft_length_problem
+    from .._client_mail._draft_length import counted, draft_length_problem
 
     try:
         text = draft.read()
@@ -136,7 +136,8 @@ def check_length_cmd(draft, max_characters, max_ascii_characters, max_lines):
     if problem:
         click.echo(problem)
         raise click.exceptions.Exit(1)
-    click.echo("OK")
+    characters, count = counted(text)
+    click.echo(f"OK（本文{characters}字、{count}行）")
 
 
 @client_mail_group.command("list")

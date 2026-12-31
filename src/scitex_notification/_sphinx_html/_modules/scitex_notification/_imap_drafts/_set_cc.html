@@ -1,0 +1,395 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>scitex_notification._imap_drafts._set_cc &mdash; scitex-notification 0.14.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=49218dbd"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            scitex-notification
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../backends.html">Backends</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../calendar_setup.html">Google Calendar Channel Setup</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../env_vars.html">Environment Variables</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/scitex_notification.html">scitex_notification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/backends.html">Backends API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/mcp.html">MCP Server</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">scitex-notification</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+          <li class="breadcrumb-item"><a href="../../scitex_notification.html">scitex_notification</a></li>
+      <li class="breadcrumb-item active">scitex_notification._imap_drafts._set_cc</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for scitex_notification._imap_drafts._set_cc</h1><div class="highlight"><pre>
+<span></span><span class="ch">#!/usr/bin/env python3</span>
+<span class="sd">"""Set the Cc header of an existing draft; the body and schedule stay as they are.</span>
+
+<span class="sd">IMAP cannot edit a stored message, so the draft is replaced: the same bytes</span>
+<span class="sd">with only the Cc header changed are appended to the same folder with the</span>
+<span class="sd">same flags and internal date, the copy is read back and checked, and only</span>
+<span class="sd">then is the original moved to Trash (:mod:`._to_trash`). Nothing is sent,</span>
+<span class="sd">and no ``X-Send-Later-*`` header is added, changed or removed, so this</span>
+<span class="sd">cannot schedule or reschedule a message.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">email</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">email.policy</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">imaplib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">email.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">getaddresses</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._imap_archiver._guard</span><span class="w"> </span><span class="kn">import</span> <span class="n">quote_mailbox</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._imap_archiver._move</span><span class="w"> </span><span class="kn">import</span> <span class="n">append_archive_log</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._mailbox</span><span class="w"> </span><span class="kn">import</span> <span class="n">DraftRefused</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._message</span><span class="w"> </span><span class="kn">import</span> <span class="n">format_recipients</span><span class="p">,</span> <span class="n">parse_recipients</span><span class="p">,</span> <span class="n">show_recipients</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._place</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">_APPENDUID</span><span class="p">,</span>
+    <span class="n">PROTECTED_RECIPIENTS</span><span class="p">,</span>
+    <span class="n">SEND_LATER_FOLDER</span><span class="p">,</span>
+    <span class="n">_check_log</span><span class="p">,</span>
+    <span class="n">_examine</span><span class="p">,</span>
+    <span class="n">_require_guard</span><span class="p">,</span>
+    <span class="n">message_id_hash</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._send_later</span><span class="w"> </span><span class="kn">import</span> <span class="n">send_later_schedule</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._splice</span><span class="w"> </span><span class="kn">import</span> <span class="n">body_sha256</span><span class="p">,</span> <span class="n">send_later_fields</span><span class="p">,</span> <span class="n">splice_cc</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._to_trash</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">fetch_flags</span><span class="p">,</span>
+    <span class="n">fetch_internaldate</span><span class="p">,</span>
+    <span class="n">fetch_one</span><span class="p">,</span>
+    <span class="n">fetch_size</span><span class="p">,</span>
+    <span class="n">header_text</span><span class="p">,</span>
+    <span class="n">inspect_draft</span><span class="p">,</span>
+    <span class="n">move_verified</span><span class="p">,</span>
+    <span class="n">refuse_protected_party</span><span class="p">,</span>
+    <span class="n">resolve_target</span><span class="p">,</span>
+    <span class="n">search_message_id</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">MAX_SET_CC_BYTES</span> <span class="o">=</span> <span class="mi">50</span> <span class="o">*</span> <span class="mi">2</span><span class="o">**</span><span class="mi">20</span>
+<span class="c1"># For a moment the original and its copy both sit in the folder. A message</span>
+<span class="c1"># Send Later is about to send is left alone, so it cannot go out twice.</span>
+<span class="n">SEND_SOON_MARGIN</span> <span class="o">=</span> <span class="n">dt</span><span class="o">.</span><span class="n">timedelta</span><span class="p">(</span><span class="n">minutes</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>
+<span class="n">_FULL_ITEMS</span> <span class="o">=</span> <span class="s2">"(UID FLAGS INTERNALDATE RFC822.SIZE BODY.PEEK[])"</span>
+<span class="n">_INTERNALDATE</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\d{1,2}-[A-Za-z]</span><span class="si">{3}</span><span class="s2">-\d</span><span class="si">{4}</span><span class="s2"> \d\d:\d\d:\d\d [+-]\d</span><span class="si">{4}</span><span class="s2">"</span><span class="p">)</span>
+<span class="n">_SYSTEM_FLAGS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">draft"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">seen"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">answered"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">flagged"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_system</span><span class="p">(</span><span class="n">flags</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">flags</span><span class="p">}</span> <span class="o">&amp;</span> <span class="nb">set</span><span class="p">(</span><span class="n">_SYSTEM_FLAGS</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_view</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+    <span class="n">message</span> <span class="o">=</span> <span class="n">email</span><span class="o">.</span><span class="n">message_from_bytes</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">policy</span><span class="o">=</span><span class="n">email</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">default</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"to"</span><span class="p">:</span> <span class="n">header_text</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="s2">"To"</span><span class="p">),</span>
+        <span class="s2">"cc"</span><span class="p">:</span> <span class="n">header_text</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="s2">"Cc"</span><span class="p">),</span>
+        <span class="s2">"send_later"</span><span class="p">:</span> <span class="n">send_later_schedule</span><span class="p">(</span><span class="n">message</span><span class="p">),</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_cc_addresses</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="n">message</span> <span class="o">=</span> <span class="n">email</span><span class="o">.</span><span class="n">message_from_bytes</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">policy</span><span class="o">=</span><span class="n">email</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">compat32</span><span class="p">)</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">message</span><span class="o">.</span><span class="n">get_all</span><span class="p">(</span><span class="s2">"Cc"</span><span class="p">,</span> <span class="p">[])]</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">address</span> <span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">address</span> <span class="ow">in</span> <span class="n">getaddresses</span><span class="p">(</span><span class="n">values</span><span class="p">)]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_send_time_note</span><span class="p">(</span><span class="n">schedule</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="n">now</span><span class="p">:</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Why a scheduled draft must not be replaced right now, or ``None``."""</span>
+    <span class="k">if</span> <span class="n">schedule</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">schedule</span><span class="p">[</span><span class="s2">"at"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"its Send Later time cannot be read, so how soon it is sent is unknown"</span>
+    <span class="k">if</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">schedule</span><span class="p">[</span><span class="s2">"at"</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="n">now</span> <span class="o">+</span> <span class="n">SEND_SOON_MARGIN</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">(</span>
+            <span class="s2">"Send Later sends it within "</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">SEND_SOON_MARGIN</span><span class="o">.</span><span class="n">total_seconds</span><span class="p">()</span><span class="w"> </span><span class="o">//</span><span class="w"> </span><span class="mi">60</span><span class="p">)</span><span class="si">}</span><span class="s2"> minutes (or it is overdue); "</span>
+            <span class="s2">"a copy placed now could be sent twice"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_read_original</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">uid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">mailbox</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">bytes</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""``(raw message, flags, internal date)`` of the draft; refused when unsafe."""</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">fetch_one</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">uid</span><span class="p">,</span> <span class="n">_FULL_ITEMS</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no message with UID </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">uid</span><span class="p">)</span><span class="si">}</span><span class="s2"> in </span><span class="si">{</span><span class="n">mailbox</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">meta</span><span class="p">,</span> <span class="n">raw</span> <span class="o">=</span> <span class="n">found</span>
+    <span class="n">size</span> <span class="o">=</span> <span class="n">fetch_size</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">size</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">size</span> <span class="o">&gt;</span> <span class="n">MAX_SET_CC_BYTES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="sa">f</span><span class="s2">"the draft is larger than </span><span class="si">{</span><span class="n">MAX_SET_CC_BYTES</span><span class="si">}</span><span class="s2"> bytes"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">size</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">size</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">raw</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="s2">"the draft was not read whole; nothing is written"</span><span class="p">)</span>
+    <span class="n">flags</span> <span class="o">=</span> <span class="n">fetch_flags</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span>
+    <span class="k">if</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">deleted"</span> <span class="ow">in</span> <span class="p">{</span><span class="n">f</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">flags</span><span class="p">}:</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="s2">"the draft is flagged </span><span class="se">\\</span><span class="s2">Deleted; it is left alone"</span><span class="p">)</span>
+    <span class="n">internaldate</span> <span class="o">=</span> <span class="n">fetch_internaldate</span><span class="p">(</span><span class="n">meta</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_INTERNALDATE</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">internaldate</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="s2">"the server gave no usable INTERNALDATE for the draft"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">raw</span><span class="p">,</span> <span class="n">flags</span><span class="p">,</span> <span class="n">internaldate</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_append_copy</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">raw</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">flags</span><span class="p">,</span> <span class="n">internaldate</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">item</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""APPEND the copy to the source folder; return its UID (0: not found)."""</span>
+    <span class="n">before</span> <span class="o">=</span> <span class="n">search_message_id</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">message_id</span><span class="p">)</span>
+    <span class="n">client</span><span class="o">.</span><span class="n">approve_draft_append</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">source_raw</span><span class="p">,</span> <span class="n">flags</span><span class="o">=</span><span class="n">flags</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">status</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="n">quote_mailbox</span><span class="p">(</span><span class="n">target</span><span class="o">.</span><span class="n">source_raw</span><span class="p">),</span>
+            <span class="s2">"("</span> <span class="o">+</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">flags</span><span class="p">)</span> <span class="o">+</span> <span class="s2">")"</span> <span class="k">if</span> <span class="n">flags</span> <span class="k">else</span> <span class="s2">""</span><span class="p">,</span>
+            <span class="sa">f</span><span class="s1">'"</span><span class="si">{</span><span class="n">internaldate</span><span class="si">}</span><span class="s1">"'</span><span class="p">,</span>
+            <span class="n">raw</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">client</span><span class="o">.</span><span class="n">revoke_draft_append</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="s2">"OK"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="s2">"the server refused APPEND; nothing was changed"</span><span class="p">)</span>
+    <span class="n">match</span> <span class="o">=</span> <span class="n">_APPENDUID</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">b</span><span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">d</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">data</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">d</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">)))</span>
+    <span class="k">if</span> <span class="n">match</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>
+    <span class="n">_examine</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">target</span><span class="o">.</span><span class="n">source_raw</span><span class="p">)</span>  <span class="c1"># no UIDPLUS: the one UID that is new</span>
+    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span><span class="n">search_message_id</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">message_id</span><span class="p">)</span> <span class="o">-</span> <span class="n">before</span><span class="p">,</span> <span class="n">default</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_copy</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">uid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">new_raw</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">original</span><span class="p">:</span> <span class="nb">bytes</span><span class="p">,</span> <span class="n">flags</span><span class="p">,</span> <span class="n">pairs</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Read the copy back; return the named checks (all must hold)."""</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">fetch_one</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">uid</span><span class="p">,</span> <span class="n">_FULL_ITEMS</span><span class="p">)</span> <span class="k">if</span> <span class="n">uid</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">found</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"copy_found"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span>
+    <span class="n">meta</span><span class="p">,</span> <span class="n">stored</span> <span class="o">=</span> <span class="n">found</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">checks</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"copy_found"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+            <span class="s2">"cc_round_trip"</span><span class="p">:</span> <span class="n">_cc_addresses</span><span class="p">(</span><span class="n">stored</span><span class="p">)</span> <span class="o">==</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">_n</span><span class="p">,</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">pairs</span><span class="p">],</span>
+            <span class="s2">"send_later_unchanged"</span><span class="p">:</span> <span class="n">send_later_fields</span><span class="p">(</span><span class="n">stored</span><span class="p">)</span>
+            <span class="o">==</span> <span class="n">send_later_fields</span><span class="p">(</span><span class="n">original</span><span class="p">),</span>
+            <span class="s2">"body_sha256_equal"</span><span class="p">:</span> <span class="n">body_sha256</span><span class="p">(</span><span class="n">stored</span><span class="p">)</span> <span class="o">==</span> <span class="n">body_sha256</span><span class="p">(</span><span class="n">original</span><span class="p">),</span>
+            <span class="s2">"flags_kept"</span><span class="p">:</span> <span class="n">_system</span><span class="p">(</span><span class="n">fetch_flags</span><span class="p">(</span><span class="n">meta</span><span class="p">))</span> <span class="o">==</span> <span class="n">_system</span><span class="p">(</span><span class="n">flags</span><span class="p">),</span>
+        <span class="p">}</span>
+    <span class="k">except</span> <span class="n">DraftRefused</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"copy_found"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"readable"</span><span class="p">:</span> <span class="kc">False</span><span class="p">}</span>
+    <span class="n">checks</span><span class="p">[</span><span class="s2">"bytes_identical"</span><span class="p">]</span> <span class="o">=</span> <span class="n">stored</span> <span class="o">==</span> <span class="n">new_raw</span>  <span class="c1"># reported, not required</span>
+    <span class="k">return</span> <span class="n">checks</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_passed</span><span class="p">(</span><span class="n">checks</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">all</span><span class="p">(</span><span class="n">value</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">checks</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">key</span> <span class="o">!=</span> <span class="s2">"bytes_identical"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="set_draft_cc">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.set_draft_cc">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">set_draft_cc</span><span class="p">(</span>
+    <span class="n">client</span><span class="p">,</span>
+    <span class="n">mailbox</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">uid</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+    <span class="n">cc</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">apply</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">log_path</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">send_later_folder</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">SEND_LATER_FOLDER</span><span class="p">,</span>
+    <span class="n">uidvalidity</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Plan (and with ``apply=True`` perform) setting one draft's Cc header.</span>
+
+<span class="sd">    ``mailbox`` is the Drafts folder or its Send Later subfolder; ``cc`` is</span>
+<span class="sd">    written like ``build_draft(cc=...)`` and replaces any Cc the draft has.</span>
+<span class="sd">    Only the Cc header changes (:func:`splice_cc`): the body bytes, every</span>
+<span class="sd">    other header, the flags and the internal date are kept, so a message</span>
+<span class="sd">    scheduled with Send Later keeps its ``X-Send-Later-*`` headers exactly.</span>
+
+<span class="sd">    Applied, in this order: APPEND the copy to the same folder; read it</span>
+<span class="sd">    back and check it (Cc addresses, ``X-Send-Later-*`` fields, body</span>
+<span class="sd">    SHA-256, flags); move the original to Trash with</span>
+<span class="sd">    :func:`move_verified`. When a check fails nothing is removed: both</span>
+<span class="sd">    copies stay, ``replaced`` is ``False`` and ``error`` says which UIDs</span>
+<span class="sd">    they are.</span>
+
+<span class="sd">    Refused before any write (DraftRefused): an invalid or protected Cc</span>
+<span class="sd">    address, a draft naming a protected address, a draft with bare CR or LF</span>
+<span class="sd">    line ends (it could not be stored again byte for byte), one flagged</span>
+<span class="sd">    ``\\Deleted``, one Send Later sends within ``SEND_SOON_MARGIN``, and a</span>
+<span class="sd">    server on which the original could not be moved to Trash afterwards.</span>
+<span class="sd">    """</span>
+    <span class="n">_require_guard</span><span class="p">(</span><span class="n">client</span><span class="p">)</span>
+    <span class="n">pairs</span> <span class="o">=</span> <span class="n">parse_recipients</span><span class="p">(</span><span class="n">cc</span><span class="p">,</span> <span class="s2">"cc"</span><span class="p">)</span>
+    <span class="n">format_recipients</span><span class="p">(</span><span class="n">pairs</span><span class="p">,</span> <span class="s2">"cc"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="p">{</span><span class="n">address</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">address</span> <span class="ow">in</span> <span class="n">pairs</span><span class="p">}</span> <span class="o">&amp;</span> <span class="n">PROTECTED_RECIPIENTS</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="s2">"cc names a protected address; nothing is changed"</span><span class="p">)</span>
+    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">dt</span><span class="o">.</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">apply</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">log_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="s2">"an applied change needs a log path"</span><span class="p">)</span>
+        <span class="n">log_path</span> <span class="o">=</span> <span class="n">_check_log</span><span class="p">(</span><span class="n">log_path</span><span class="p">)</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="n">resolve_target</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">mailbox</span><span class="p">,</span> <span class="n">send_later_folder</span><span class="p">)</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="n">_examine</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">target</span><span class="o">.</span><span class="n">source_raw</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">uidvalidity</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">found</span> <span class="o">!=</span> <span class="nb">int</span><span class="p">(</span><span class="n">uidvalidity</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"UIDVALIDITY of </span><span class="si">{</span><span class="n">mailbox</span><span class="si">!r}</span><span class="s2"> is </span><span class="si">{</span><span class="n">found</span><span class="si">}</span><span class="s2">, not </span><span class="si">{</span><span class="n">uidvalidity</span><span class="si">}</span><span class="s2">; "</span>
+            <span class="s2">"the UID may name another message"</span>
+        <span class="p">)</span>
+    <span class="n">item</span> <span class="o">=</span> <span class="n">inspect_draft</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">uid</span><span class="p">,</span> <span class="n">mailbox</span><span class="p">)</span>
+    <span class="n">original</span><span class="p">,</span> <span class="n">flags</span><span class="p">,</span> <span class="n">internaldate</span> <span class="o">=</span> <span class="n">_read_original</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">uid</span><span class="p">,</span> <span class="n">mailbox</span><span class="p">)</span>
+    <span class="n">refuse_protected_party</span><span class="p">(</span>
+        <span class="n">email</span><span class="o">.</span><span class="n">message_from_bytes</span><span class="p">(</span><span class="n">original</span><span class="p">,</span> <span class="n">policy</span><span class="o">=</span><span class="n">email</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">default</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">imaplib</span><span class="o">.</span><span class="n">MapCRLF</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="n">imaplib</span><span class="o">.</span><span class="n">CRLF</span><span class="p">,</span> <span class="n">original</span><span class="p">)</span> <span class="o">!=</span> <span class="n">original</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span>
+            <span class="s2">"the draft has bare CR or LF line ends; it cannot be stored again "</span>
+            <span class="s2">"byte for byte, so nothing is changed"</span>
+        <span class="p">)</span>
+    <span class="n">new_raw</span> <span class="o">=</span> <span class="n">splice_cc</span><span class="p">(</span><span class="n">original</span><span class="p">,</span> <span class="n">pairs</span><span class="p">)</span>
+    <span class="n">before</span><span class="p">,</span> <span class="n">after</span> <span class="o">=</span> <span class="n">_view</span><span class="p">(</span><span class="n">original</span><span class="p">),</span> <span class="n">_view</span><span class="p">(</span><span class="n">new_raw</span><span class="p">)</span>
+    <span class="n">note</span> <span class="o">=</span> <span class="n">_send_time_note</span><span class="p">(</span><span class="n">before</span><span class="p">[</span><span class="s2">"send_later"</span><span class="p">],</span> <span class="n">now</span><span class="p">)</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"mailbox"</span><span class="p">:</span> <span class="n">target</span><span class="o">.</span><span class="n">source</span><span class="p">,</span>
+        <span class="s2">"uid"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">uid</span><span class="p">),</span>
+        <span class="s2">"uidvalidity"</span><span class="p">:</span> <span class="n">found</span><span class="p">,</span>
+        <span class="s2">"subject"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">subject</span><span class="p">,</span>
+        <span class="s2">"before"</span><span class="p">:</span> <span class="n">before</span><span class="p">,</span>
+        <span class="s2">"after"</span><span class="p">:</span> <span class="p">{</span><span class="o">**</span><span class="n">after</span><span class="p">,</span> <span class="s2">"cc_as_given"</span><span class="p">:</span> <span class="n">show_recipients</span><span class="p">(</span><span class="n">pairs</span><span class="p">)},</span>
+        <span class="s2">"body_sha256"</span><span class="p">:</span> <span class="n">body_sha256</span><span class="p">(</span><span class="n">original</span><span class="p">),</span>
+        <span class="s2">"flags"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">flags</span><span class="p">),</span>
+        <span class="s2">"internaldate"</span><span class="p">:</span> <span class="n">internaldate</span><span class="p">,</span>
+        <span class="s2">"bytes"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"before"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">original</span><span class="p">),</span> <span class="s2">"after"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">new_raw</span><span class="p">)},</span>
+        <span class="s2">"send_time_note"</span><span class="p">:</span> <span class="n">note</span><span class="p">,</span>
+        <span class="s2">"applied"</span><span class="p">:</span> <span class="n">apply</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">apply</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">result</span>
+    <span class="k">if</span> <span class="n">note</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="sa">f</span><span class="s2">"UID </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">uid</span><span class="p">)</span><span class="si">}</span><span class="s2"> is left alone: </span><span class="si">{</span><span class="n">note</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">new_uid</span> <span class="o">=</span> <span class="n">_append_copy</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="n">new_raw</span><span class="p">,</span> <span class="n">flags</span><span class="p">,</span> <span class="n">internaldate</span><span class="p">,</span> <span class="n">item</span><span class="p">)</span>
+    <span class="n">record</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"at"</span><span class="p">:</span> <span class="n">now</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+        <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"set-cc"</span><span class="p">,</span>
+        <span class="s2">"mailbox"</span><span class="p">:</span> <span class="n">target</span><span class="o">.</span><span class="n">source</span><span class="p">,</span>
+        <span class="s2">"uidvalidity"</span><span class="p">:</span> <span class="n">found</span><span class="p">,</span>
+        <span class="s2">"uid"</span><span class="p">:</span> <span class="nb">int</span><span class="p">(</span><span class="n">uid</span><span class="p">),</span>
+        <span class="s2">"new_uid"</span><span class="p">:</span> <span class="n">new_uid</span><span class="p">,</span>
+        <span class="s2">"message_id_sha256"</span><span class="p">:</span> <span class="n">message_id_hash</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">message_id</span><span class="p">),</span>
+        <span class="s2">"body_sha256"</span><span class="p">:</span> <span class="n">result</span><span class="p">[</span><span class="s2">"body_sha256"</span><span class="p">],</span>
+    <span class="p">}</span>
+    <span class="n">_examine</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">target</span><span class="o">.</span><span class="n">source_raw</span><span class="p">)</span>
+    <span class="n">checks</span> <span class="o">=</span> <span class="n">_check_copy</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">new_uid</span><span class="p">,</span> <span class="n">new_raw</span><span class="p">,</span> <span class="n">original</span><span class="p">,</span> <span class="n">flags</span><span class="p">,</span> <span class="n">pairs</span><span class="p">)</span>
+    <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">new_uid</span><span class="o">=</span><span class="n">new_uid</span><span class="p">,</span> <span class="n">checks</span><span class="o">=</span><span class="n">checks</span><span class="p">,</span> <span class="n">replaced</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">error</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+    <span class="n">both</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"both copies are in </span><span class="si">{</span><span class="n">target</span><span class="o">.</span><span class="n">source</span><span class="si">!r}</span><span class="s2">: the original UID </span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">uid</span><span class="p">)</span><span class="si">}</span><span class="s2"> and "</span>
+        <span class="sa">f</span><span class="s2">"the copy UID </span><span class="si">{</span><span class="n">new_uid</span><span class="si">}</span><span class="s2">; check them before either is sent"</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_passed</span><span class="p">(</span><span class="n">checks</span><span class="p">):</span>
+        <span class="n">result</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"the copy failed its checks; nothing was removed; </span><span class="si">{</span><span class="n">both</span><span class="si">}</span><span class="s2">"</span>
+        <span class="n">append_archive_log</span><span class="p">(</span><span class="n">log_path</span><span class="p">,</span> <span class="p">[{</span><span class="o">**</span><span class="n">record</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"copy-unverified"</span><span class="p">}])</span>
+        <span class="k">return</span> <span class="n">result</span>
+    <span class="n">append_archive_log</span><span class="p">(</span><span class="n">log_path</span><span class="p">,</span> <span class="p">[{</span><span class="o">**</span><span class="n">record</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"copy-verified"</span><span class="p">}])</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">moved</span> <span class="o">=</span> <span class="n">move_verified</span><span class="p">(</span>
+            <span class="n">client</span><span class="p">,</span> <span class="n">target</span><span class="p">,</span> <span class="p">[</span><span class="n">item</span><span class="p">],</span> <span class="n">found</span><span class="p">,</span> <span class="n">log_path</span><span class="p">,</span> <span class="n">action</span><span class="o">=</span><span class="s2">"set-cc-trash-original"</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="n">DraftRefused</span><span class="p">,</span> <span class="ne">PermissionError</span><span class="p">,</span> <span class="n">imaplib</span><span class="o">.</span><span class="n">IMAP4</span><span class="o">.</span><span class="n">error</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="n">result</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"the original was not moved to Trash (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">); </span><span class="si">{</span><span class="n">both</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">result</span>
+    <span class="n">result</span><span class="p">[</span><span class="s2">"original"</span><span class="p">]</span> <span class="o">=</span> <span class="n">moved</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="n">result</span><span class="p">[</span><span class="s2">"trash"</span><span class="p">]</span> <span class="o">=</span> <span class="n">target</span><span class="o">.</span><span class="n">trash</span>
+    <span class="n">result</span><span class="p">[</span><span class="s2">"replaced"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">moved</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"verified"</span><span class="p">])</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">result</span><span class="p">[</span><span class="s2">"replaced"</span><span class="p">]:</span>
+        <span class="n">result</span><span class="p">[</span><span class="s2">"error"</span><span class="p">]</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"the move of the original could not be verified; </span><span class="si">{</span><span class="n">both</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">return</span> <span class="n">result</span></div>
+
+
+
+<span class="c1"># EOF</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

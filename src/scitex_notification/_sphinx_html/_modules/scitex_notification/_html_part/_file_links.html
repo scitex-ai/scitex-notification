@@ -1,0 +1,336 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>scitex_notification._html_part._file_links &mdash; scitex-notification 0.14.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=49218dbd"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            scitex-notification
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../backends.html">Backends</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../calendar_setup.html">Google Calendar Channel Setup</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../env_vars.html">Environment Variables</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/scitex_notification.html">scitex_notification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/backends.html">Backends API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/mcp.html">MCP Server</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">scitex-notification</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+          <li class="breadcrumb-item"><a href="../../scitex_notification.html">scitex_notification</a></li>
+      <li class="breadcrumb-item active">scitex_notification._html_part._file_links</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for scitex_notification._html_part._file_links</h1><div class="highlight"><pre>
+<span></span><span class="ch">#!/usr/bin/env python3</span>
+<span class="c1"># File: src/scitex_notification/_html_part/_file_links.py</span>
+
+<span class="sd">"""Clickable links to local files and folders in the HTML part of a message.</span>
+
+<span class="sd">A reader on Windows opens a folder with one click when the mail names it as a</span>
+<span class="sd">link. Three written forms become links (see ``_linkify``):</span>
+
+<span class="sd">* a Windows path: ``C:\\Users\\x\\Downloads\\dir\\`` or ``U:/home/x/a.pdf``</span>
+<span class="sd">  -&gt; ``scitex-open:///C:/...``, or ``scitex-open:///b64/...`` when the path needs</span>
+<span class="sd">  escaping (or ``file:///C:/...``, see ``local_link_scheme``);</span>
+<span class="sd">* a UNC path: ``\\\\server\\share\\dir`` -&gt; ``file://server/share/dir``;</span>
+<span class="sd">* a ``file://`` URL: ``file:///C:/Users/x/Downloads/dir/`` (kept a ``file:`` link).</span>
+
+<span class="sd">A bare path ends at whitespace, at ``&lt; &gt; " ' ` | * ?``, at a full-width bracket</span>
+<span class="sd">or at ``、。，．；：！？``; trailing ``. , ; : ! ?`` and an unbalanced closing</span>
+<span class="sd">``) ] }`` are left outside the link. A path that contains spaces or any of those</span>
+<span class="sd">characters is written between angle brackets: ``&lt;C:\\My Files\\a b.pdf&gt;``.</span>
+
+<span class="sd">A POSIX path (``/home/x/a.pdf``, ``~/a.pdf``) is linked only when the knob</span>
+<span class="sd">``notification.html.path_map`` maps its prefix to a Windows path</span>
+<span class="sd">(:mod:`._path_map`); the link then points at that Windows path and the text</span>
+<span class="sd">stays as written. An http(s) URL ends like a bare path does, except that</span>
+<span class="sd">``? * |`` belong to it.</span>
+
+<span class="sd">Nothing else is linked: no relative path, no unmapped POSIX path, no other</span>
+<span class="sd">URL scheme, no http(s) URL that carries ``user:password@`` or a</span>
+<span class="sd">credential-like query parameter.</span>
+<span class="sd">Every local ``href`` this module builds is ``file://`` or ``scitex-open:///``</span>
+<span class="sd">followed only by ``A-Z a-z 0-9 _ . ~ - / : %``, so path text cannot break out</span>
+<span class="sd">of the attribute.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">base64</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">html</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_html</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Union</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">urllib.parse</span><span class="w"> </span><span class="kn">import</span> <span class="n">quote</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._local_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">read_config_section</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._path_map</span><span class="w"> </span><span class="kn">import</span> <span class="n">local_path_map</span><span class="p">,</span> <span class="n">map_posix_path</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"LOCAL_LINK_SCHEMES"</span><span class="p">,</span> <span class="s2">"local_link_scheme"</span><span class="p">,</span> <span class="s2">"win_path_link"</span><span class="p">]</span>
+
+<span class="c1">#: Schemes a drive-letter path can be linked with; the first is the default.</span>
+<span class="c1">#: ``scitex-open`` needs a handler registered on the reader's machine;</span>
+<span class="c1">#: ``file`` needs none, but mail clients often refuse to follow it.</span>
+<span class="n">LOCAL_LINK_SCHEMES</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"scitex-open"</span><span class="p">,</span> <span class="s2">"file"</span><span class="p">)</span>
+<span class="n">_SCHEME_ENV</span> <span class="o">=</span> <span class="s2">"SCITEX_NOTIFICATION_LOCAL_LINK_SCHEME"</span>
+
+<span class="n">_HOST</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[A-Za-z0-9][A-Za-z0-9._-]*"</span>
+<span class="n">_DRIVE_PATH</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z]:[</span><span class="se">\\</span><span class="s2">/]"</span><span class="p">)</span>
+<span class="n">_UNC_PATH</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"(?:</span><span class="se">\\\\</span><span class="s2">|//)(</span><span class="si">{</span><span class="n">_HOST</span><span class="si">}</span><span class="s2">)[</span><span class="se">\\</span><span class="s2">/]+([^</span><span class="se">\\</span><span class="s2">/].*)"</span><span class="p">)</span>
+<span class="n">_FILE_URL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">rf</span><span class="s2">"file://(?:</span><span class="si">{</span><span class="n">_HOST</span><span class="si">}</span><span class="s2">)?/"</span><span class="p">)</span>
+<span class="n">_SLASHES</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[</span><span class="se">\\</span><span class="s2">/]+"</span><span class="p">)</span>
+<span class="n">_CONTROL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\x00-\x1f\x7f]"</span><span class="p">)</span>
+
+<span class="c1">#: One character of a bare (undelimited) path or ``file://`` URL.</span>
+<span class="n">_BARE</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"[^\s&lt;&gt;</span><span class="se">\"</span><span class="s2">'`|*?（）「」『』【】〔〕［］｛｝〈〉《》、。，．；：！？]"</span>
+<span class="c1">#: One character of an http(s) URL: as above, but ``? * |`` belong to a URL.</span>
+<span class="n">_WEB</span> <span class="o">=</span> <span class="n">_BARE</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"|*?"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+<span class="c1">#: Userinfo with a password in an http(s) URL; such a URL is never linked.</span>
+<span class="n">_USERINFO</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"https?://[^/?#\s]*:[^/?#\s]*@"</span><span class="p">)</span>
+<span class="c1">#: A credential-like parameter in the query or fragment; never linked either.</span>
+<span class="n">_SECRET_PARAM</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"[?&amp;#;](?:[^=&amp;#;]*[_.-])?(?:access|api|auth|private|secret)?"</span>
+    <span class="sa">r</span><span class="s2">"(?:token|secret|password|passwd|pwd|signature|sig|key|auth|credentials?)"</span>
+    <span class="sa">r</span><span class="s2">"(?:[_.-][^=&amp;#;]*)?="</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">IGNORECASE</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_TOKEN</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="c1"># &lt;...&gt;: the explicit form, for paths with spaces or bracket characters.</span>
+    <span class="sa">r</span><span class="s2">"&lt;(?P&lt;angle&gt;(?:[A-Za-z]:[</span><span class="se">\\</span><span class="s2">/]|</span><span class="se">\\\\</span><span class="s2">|//|file://|~/|/)(?:[^&lt;&gt;]*[^&lt;&gt;\s])?)&gt;"</span>
+    <span class="sa">rf</span><span class="s2">"|(?P&lt;web&gt;https?://</span><span class="si">{</span><span class="n">_WEB</span><span class="si">}</span><span class="s2">+)"</span>
+    <span class="sa">rf</span><span class="s2">"|(?P&lt;file&gt;(?&lt;![A-Za-z0-9])file://</span><span class="si">{</span><span class="n">_BARE</span><span class="si">}</span><span class="s2">+)"</span>
+    <span class="sa">rf</span><span class="s2">"|(?P&lt;path&gt;(?&lt;![A-Za-z0-9])[A-Za-z]:[</span><span class="se">\\</span><span class="s2">/]</span><span class="si">{</span><span class="n">_BARE</span><span class="si">}</span><span class="s2">*"</span>
+    <span class="sa">rf</span><span class="s2">"|(?&lt;![</span><span class="se">\\</span><span class="s2">A-Za-z0-9])</span><span class="se">\\\\</span><span class="si">{</span><span class="n">_HOST</span><span class="si">}</span><span class="se">\\</span><span class="si">{</span><span class="n">_BARE</span><span class="si">}</span><span class="s2">+)"</span>
+    <span class="c1"># A POSIX path; linked only when the path map covers it.</span>
+    <span class="sa">rf</span><span class="s2">"|(?P&lt;posix&gt;(?&lt;![A-Za-z0-9:/.~_</span><span class="se">\\</span><span class="s2">&lt;-])(?:~/|/(?![/\s]))</span><span class="si">{</span><span class="n">_BARE</span><span class="si">}</span><span class="s2">+)"</span>
+<span class="p">)</span>
+<span class="n">_POSIX_START</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:~/|/(?!/))"</span><span class="p">)</span>
+<span class="n">_OPENING</span> <span class="o">=</span> <span class="p">{</span><span class="s2">")"</span><span class="p">:</span> <span class="s2">"("</span><span class="p">,</span> <span class="s2">"]"</span><span class="p">:</span> <span class="s2">"["</span><span class="p">,</span> <span class="s2">"}"</span><span class="p">:</span> <span class="s2">"{"</span><span class="p">}</span>
+
+<span class="c1">#: First path segment of the opaque ``scitex-open:`` form (no drive is named so).</span>
+<span class="n">_B64_MARK</span> <span class="o">=</span> <span class="s2">"b64"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_base64url</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""URL-safe base64 of ``text`` as UTF-8, without ``=`` padding."""</span>
+    <span class="k">return</span> <span class="n">base64</span><span class="o">.</span><span class="n">urlsafe_b64encode</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">))</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="sa">b</span><span class="s2">"="</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"ascii"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">local_link_scheme</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Scheme used for drive-letter paths: ``scitex-open`` unless configured.</span>
+
+<span class="sd">    ``SCITEX_NOTIFICATION_LOCAL_LINK_SCHEME`` wins over ``notification.html.</span>
+<span class="sd">    local_link_scheme`` in config.yaml. ``ValueError`` for an unknown value.</span>
+<span class="sd">    """</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">_SCHEME_ENV</span><span class="p">)</span> <span class="ow">or</span> <span class="n">read_config_section</span><span class="p">(</span><span class="s2">"html"</span><span class="p">)</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+        <span class="s2">"local_link_scheme"</span>
+    <span class="p">)</span>
+    <span class="n">scheme</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="n">LOCAL_LINK_SCHEMES</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">scheme</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">LOCAL_LINK_SCHEMES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"local link scheme </span><span class="si">{</span><span class="n">value</span><span class="si">!r}</span><span class="s2"> must be one of </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">LOCAL_LINK_SCHEMES</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">scheme</span>
+
+
+<div class="viewcode-block" id="win_path_link">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.win_path_link">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">win_path_link</span><span class="p">(</span>
+    <span class="n">path</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="s2">"os.PathLike[str]"</span><span class="p">],</span> <span class="n">scheme</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"file"</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sa">r</span><span class="sd">"""Return the ``file://`` (or ``scitex-open:``) URL of an absolute Windows path.</span>
+
+<span class="sd">    ``C:\Users\x\My Files\報告.pdf`` -&gt; ``file:///C:/Users/x/My%20Files/%E5%A0%B1%E5%91%8A.pdf``</span>
+<span class="sd">    and ``\\server\share\dir`` -&gt; ``file://server/share/dir``. Forward and back</span>
+<span class="sd">    slashes are both accepted and repeated separators collapse to one. Spaces,</span>
+<span class="sd">    non-ASCII characters (as UTF-8) and every reserved character are</span>
+<span class="sd">    percent-encoded; a trailing separator (a folder) is kept.</span>
+
+<span class="sd">    ``scheme="scitex-open"`` gives ``scitex-open:///C:/...``, for a reader whose</span>
+<span class="sd">    machine has a handler for it; that scheme takes drive-letter paths only.</span>
+<span class="sd">    A path that would need a percent-escape there (a space, a non-ASCII</span>
+<span class="sd">    character, a reserved character) is written as</span>
+<span class="sd">    ``scitex-open:///b64/&lt;base64url of the UTF-8 path, no padding&gt;`` instead:</span>
+<span class="sd">    mail clients decode percent-escapes before they start the handler</span>
+<span class="sd">    (Thunderbird turns ``%E5%A0%B1`` back into ``報``), and that form holds</span>
+<span class="sd">    nothing a client can decode.</span>
+
+<span class="sd">    Raises ``ValueError`` for anything that is not a drive-letter path or a UNC</span>
+<span class="sd">    path with a share (relative paths, POSIX paths, URLs, control characters).</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">scheme</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">LOCAL_LINK_SCHEMES</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"scheme must be one of </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">LOCAL_LINK_SCHEMES</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">fspath</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_CONTROL</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"not a Windows path: </span><span class="si">{</span><span class="n">path</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">_DRIVE_PATH</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+        <span class="n">plain</span> <span class="o">=</span> <span class="n">_SLASHES</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="n">text</span><span class="p">[</span><span class="mi">2</span><span class="p">:])</span>
+        <span class="n">rest</span> <span class="o">=</span> <span class="n">quote</span><span class="p">(</span><span class="n">plain</span><span class="p">,</span> <span class="n">safe</span><span class="o">=</span><span class="s2">"/"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">scheme</span> <span class="o">==</span> <span class="s2">"scitex-open"</span> <span class="ow">and</span> <span class="s2">"%"</span> <span class="ow">in</span> <span class="n">rest</span><span class="p">:</span>
+            <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">scheme</span><span class="si">}</span><span class="s2">:///</span><span class="si">{</span><span class="n">_B64_MARK</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">_base64url</span><span class="p">(</span><span class="sa">f</span><span class="s1">'</span><span class="si">{</span><span class="n">text</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s1">:</span><span class="si">{</span><span class="n">plain</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">scheme</span><span class="si">}</span><span class="s2">:///</span><span class="si">{</span><span class="n">text</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">rest</span><span class="si">}</span><span class="s2">"</span>
+    <span class="n">unc</span> <span class="o">=</span> <span class="n">_UNC_PATH</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">unc</span> <span class="ow">and</span> <span class="n">scheme</span> <span class="o">!=</span> <span class="s2">"file"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"a </span><span class="si">{</span><span class="n">scheme</span><span class="si">}</span><span class="s2">: link takes a drive-letter path: </span><span class="si">{</span><span class="n">path</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">unc</span><span class="p">:</span>
+        <span class="n">rest</span> <span class="o">=</span> <span class="n">quote</span><span class="p">(</span><span class="n">_SLASHES</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">"/"</span><span class="p">,</span> <span class="n">unc</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)),</span> <span class="n">safe</span><span class="o">=</span><span class="s2">"/"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"file://</span><span class="si">{</span><span class="n">unc</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">rest</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+        <span class="sa">f</span><span class="s2">"not an absolute Windows path (C:</span><span class="se">\\</span><span class="s2">... or </span><span class="se">\\\\</span><span class="s2">server</span><span class="se">\\</span><span class="s2">share</span><span class="se">\\</span><span class="s2">...): </span><span class="si">{</span><span class="n">path</span><span class="si">!r}</span><span class="s2">"</span>
+    <span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_href</span><span class="p">(</span><span class="n">target</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">scheme</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""href of a path or ``file://`` URL as written in a message.</span>
+
+<span class="sd">    ``scheme`` applies to drive-letter paths; UNC paths and ``file://`` URLs</span>
+<span class="sd">    stay ``file:`` links.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">target</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"file://"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">_FILE_URL</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">target</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_CONTROL</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">target</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"not a file URL: </span><span class="si">{</span><span class="n">target</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="c1"># Keep the author's own %XX escapes; encode everything else.</span>
+        <span class="k">return</span> <span class="s2">"file://"</span> <span class="o">+</span> <span class="n">quote</span><span class="p">(</span><span class="n">target</span><span class="p">[</span><span class="mi">7</span><span class="p">:]</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"/"</span><span class="p">),</span> <span class="n">safe</span><span class="o">=</span><span class="s2">"/:%"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">win_path_link</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="n">scheme</span> <span class="k">if</span> <span class="n">_DRIVE_PATH</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">target</span><span class="p">)</span> <span class="k">else</span> <span class="s2">"file"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_trim</span><span class="p">(</span><span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Drop sentence punctuation and unbalanced closing brackets from the end."""</span>
+    <span class="k">while</span> <span class="n">token</span><span class="p">:</span>
+        <span class="n">last</span> <span class="o">=</span> <span class="n">token</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">last</span> <span class="ow">in</span> <span class="s2">".,;:!?"</span><span class="p">:</span>
+            <span class="n">token</span> <span class="o">=</span> <span class="n">token</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">elif</span> <span class="n">last</span> <span class="ow">in</span> <span class="n">_OPENING</span> <span class="ow">and</span> <span class="n">token</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">last</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">token</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">_OPENING</span><span class="p">[</span><span class="n">last</span><span class="p">]):</span>
+            <span class="n">token</span> <span class="o">=</span> <span class="n">token</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">break</span>
+    <span class="k">return</span> <span class="n">token</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_linkify</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Escape ``text`` for HTML; link http(s) URLs and local file paths."""</span>
+    <span class="n">scheme</span> <span class="o">=</span> <span class="n">local_link_scheme</span><span class="p">()</span>
+    <span class="n">mappings</span> <span class="o">=</span> <span class="n">local_path_map</span><span class="p">(</span><span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">out</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">position</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">match</span> <span class="ow">in</span> <span class="n">_TOKEN</span><span class="o">.</span><span class="n">finditer</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+        <span class="n">kind</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">lastgroup</span>
+        <span class="n">start</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="n">kind</span><span class="p">)</span>
+        <span class="n">shown</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="n">kind</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">kind</span> <span class="o">!=</span> <span class="s2">"angle"</span><span class="p">:</span>
+            <span class="n">shown</span> <span class="o">=</span> <span class="n">_trim</span><span class="p">(</span><span class="n">shown</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"web"</span><span class="p">:</span>
+                <span class="k">if</span> <span class="n">_USERINFO</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">shown</span><span class="p">)</span> <span class="ow">or</span> <span class="n">_SECRET_PARAM</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">shown</span><span class="p">):</span>
+                    <span class="k">continue</span>  <span class="c1"># never a link: it carries a credential</span>
+                <span class="n">href</span> <span class="o">=</span> <span class="n">shown</span>
+            <span class="k">elif</span> <span class="n">_POSIX_START</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">shown</span><span class="p">):</span>
+                <span class="n">mapped</span> <span class="o">=</span> <span class="n">map_posix_path</span><span class="p">(</span><span class="n">shown</span><span class="p">,</span> <span class="n">mappings</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">mapped</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="k">continue</span>  <span class="c1"># no prefix of the path map covers it</span>
+                <span class="n">href</span> <span class="o">=</span> <span class="n">_href</span><span class="p">(</span><span class="n">mapped</span><span class="p">,</span> <span class="n">scheme</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">href</span> <span class="o">=</span> <span class="n">_href</span><span class="p">(</span><span class="n">shown</span><span class="p">,</span> <span class="n">scheme</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="k">continue</span>  <span class="c1"># stays plain text</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">position</span><span class="p">:</span><span class="n">start</span><span class="p">],</span> <span class="n">quote</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s1">'&lt;a href="</span><span class="si">{</span><span class="n">_html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">href</span><span class="p">,</span><span class="w"> </span><span class="n">quote</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="si">}</span><span class="s1">"&gt;'</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">_html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">shown</span><span class="p">,</span><span class="w"> </span><span class="n">quote</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span><span class="si">}</span><span class="s2">&lt;/a&gt;"</span>
+        <span class="p">)</span>
+        <span class="n">position</span> <span class="o">=</span> <span class="n">start</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">shown</span><span class="p">)</span>
+    <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">_html</span><span class="o">.</span><span class="n">escape</span><span class="p">(</span><span class="n">text</span><span class="p">[</span><span class="n">position</span><span class="p">:],</span> <span class="n">quote</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+
+
+<span class="c1"># EOF</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

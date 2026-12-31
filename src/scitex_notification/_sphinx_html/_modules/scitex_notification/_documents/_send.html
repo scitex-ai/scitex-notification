@@ -1,0 +1,355 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>scitex_notification._documents._send &mdash; scitex-notification 0.14.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=49218dbd"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            scitex-notification
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../backends.html">Backends</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../calendar_setup.html">Google Calendar Channel Setup</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../env_vars.html">Environment Variables</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/scitex_notification.html">scitex_notification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/backends.html">Backends API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/mcp.html">MCP Server</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">scitex-notification</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+          <li class="breadcrumb-item"><a href="../../scitex_notification.html">scitex_notification</a></li>
+      <li class="breadcrumb-item active">scitex_notification._documents._send</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for scitex_notification._documents._send</h1><div class="highlight"><pre>
+<span></span><span class="ch">#!/usr/bin/env python3</span>
+<span class="sd">"""Send a document by PDF or FAX and poll its status, through one interface.</span>
+
+<span class="sd">Every job, whatever the transport and backend, goes through the same steps:</span>
+
+<span class="sd">1. the recipient is checked first (FAX: :func:`parse_fax_number`; pdf by</span>
+<span class="sd">   email: one address);</span>
+<span class="sd">2. the exact pages are rendered (cover sheet + text + documents) and kept</span>
+<span class="sd">   in the outbox, so what was sent can always be shown again; FAX pages are</span>
+<span class="sd">   pure black-and-white, PDF pages keep their grey;</span>
+<span class="sd">3. the profile's rate limit (``rate_max`` jobs per ``rate_window_s``) is</span>
+<span class="sd">   checked; a refused job is recorded as ``suppressed`` and nothing is sent;</span>
+<span class="sd">4. the backend submits the PDF; a failure is recorded as ``failed`` and the</span>
+<span class="sd">   error is raised (fail loud);</span>
+<span class="sd">5. the job record is written and one audit line is appended per event.</span>
+
+<span class="sd">``transport="pdf"`` (default) needs no contract; ``transport="fax"`` reaches</span>
+<span class="sd">FAX machines. Switching is configuration only (see :mod:`._config`).</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">ssl</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">Union</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._rate_limit</span><span class="w"> </span><span class="kn">import</span> <span class="n">RateLimiter</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._config</span><span class="w"> </span><span class="kn">import</span> <span class="n">TransportProfile</span><span class="p">,</span> <span class="n">get_transport_profile</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._fax_backends</span><span class="w"> </span><span class="kn">import</span> <span class="n">DryRunBackend</span><span class="p">,</span> <span class="n">EmailGatewayFaxBackend</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._http</span><span class="w"> </span><span class="kn">import</span> <span class="n">HttpFaxBackend</span><span class="p">,</span> <span class="n">get_adapter</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._numbers</span><span class="w"> </span><span class="kn">import</span> <span class="n">parse_fax_number</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._pdf_backends</span><span class="w"> </span><span class="kn">import</span> <span class="n">PdfDropBackend</span><span class="p">,</span> <span class="n">PdfEmailBackend</span><span class="p">,</span> <span class="n">check_email_address</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._render</span><span class="w"> </span><span class="kn">import</span> <span class="n">render_document</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._store</span><span class="w"> </span><span class="kn">import</span> <span class="n">DocumentStore</span><span class="p">,</span> <span class="n">new_job_id</span><span class="p">,</span> <span class="n">utc_now</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._types</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseDocumentBackend</span><span class="p">,</span> <span class="n">CoverSheet</span><span class="p">,</span> <span class="n">DocumentError</span><span class="p">,</span> <span class="n">DocumentJob</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"get_document_status"</span><span class="p">,</span>
+    <span class="s2">"list_document_jobs"</span><span class="p">,</span>
+    <span class="s2">"make_backend"</span><span class="p">,</span>
+    <span class="s2">"send_document"</span><span class="p">,</span>
+    <span class="s2">"send_fax"</span><span class="p">,</span>
+<span class="p">]</span>
+
+<span class="n">_FINAL</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"dry_run"</span><span class="p">,</span> <span class="s2">"completed"</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">,</span> <span class="s2">"suppressed"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">make_backend</span><span class="p">(</span>
+    <span class="n">profile</span><span class="p">:</span> <span class="n">TransportProfile</span><span class="p">,</span>
+    <span class="n">backend</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">ssl_context</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ssl</span><span class="o">.</span><span class="n">SSLContext</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">BaseDocumentBackend</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The backend ``profile`` configures, or ``backend`` to override it."""</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">backend</span> <span class="ow">or</span> <span class="n">profile</span><span class="o">.</span><span class="n">backend</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"dry-run"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">DryRunBackend</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">profile</span><span class="o">.</span><span class="n">transport</span> <span class="o">==</span> <span class="s2">"pdf"</span> <span class="ow">and</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"email"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">PdfEmailBackend</span><span class="p">(</span><span class="n">profile</span><span class="p">,</span> <span class="n">ssl_context</span><span class="o">=</span><span class="n">ssl_context</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">profile</span><span class="o">.</span><span class="n">transport</span> <span class="o">==</span> <span class="s2">"pdf"</span> <span class="ow">and</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"drop"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">PdfDropBackend</span><span class="p">(</span><span class="n">profile</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">profile</span><span class="o">.</span><span class="n">transport</span> <span class="o">==</span> <span class="s2">"fax"</span> <span class="ow">and</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"email-gateway"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">EmailGatewayFaxBackend</span><span class="p">(</span><span class="n">profile</span><span class="p">,</span> <span class="n">ssl_context</span><span class="o">=</span><span class="n">ssl_context</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">profile</span><span class="o">.</span><span class="n">transport</span> <span class="o">==</span> <span class="s2">"fax"</span> <span class="ow">and</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"http"</span><span class="p">:</span>
+        <span class="n">sender</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="n">parse_fax_number</span><span class="p">(</span><span class="n">profile</span><span class="o">.</span><span class="n">sender_number</span><span class="p">)</span><span class="o">.</span><span class="n">e164</span>
+            <span class="k">if</span> <span class="n">profile</span><span class="o">.</span><span class="n">sender_number</span>
+            <span class="k">else</span> <span class="s2">""</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">HttpFaxBackend</span><span class="p">(</span>
+            <span class="n">get_adapter</span><span class="p">(</span><span class="n">profile</span><span class="o">.</span><span class="n">provider_name</span><span class="p">,</span> <span class="n">profile</span><span class="o">.</span><span class="n">provider</span><span class="p">),</span>
+            <span class="n">sender</span><span class="o">=</span><span class="n">sender</span><span class="p">,</span>
+            <span class="n">ssl_context</span><span class="o">=</span><span class="n">ssl_context</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">raise</span> <span class="n">DocumentError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"backend </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is not a </span><span class="si">{</span><span class="n">profile</span><span class="o">.</span><span class="n">transport</span><span class="si">}</span><span class="s2"> backend"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_recipient</span><span class="p">(</span><span class="n">to</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">profile</span><span class="p">:</span> <span class="n">TransportProfile</span><span class="p">,</span> <span class="n">backend</span><span class="p">:</span> <span class="n">BaseDocumentBackend</span><span class="p">):</span>
+    <span class="k">if</span> <span class="n">profile</span><span class="o">.</span><span class="n">transport</span> <span class="o">==</span> <span class="s2">"fax"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">parse_fax_number</span><span class="p">(</span><span class="n">to</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">backend</span><span class="p">,</span> <span class="n">PdfEmailBackend</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">check_email_address</span><span class="p">(</span><span class="n">to</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">to</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">str</span><span class="p">(</span><span class="n">to</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">to</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">DocumentError</span><span class="p">(</span><span class="s2">"recipient must be a non-empty single line"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">to</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+
+
+<div class="viewcode-block" id="send_document">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.send_document">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">send_document</span><span class="p">(</span>
+    <span class="n">to</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">documents</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">text</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">cover</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">dict</span><span class="p">,</span> <span class="n">CoverSheet</span><span class="p">,</span> <span class="nb">bool</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">transport</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">profile</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">TransportProfile</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">backend</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">BaseDocumentBackend</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">store_dir</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">rate_limit_dir</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">font_pt</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">12.0</span><span class="p">,</span>
+    <span class="n">ssl_context</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ssl</span><span class="o">.</span><span class="n">SSLContext</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Send ``documents`` (PDF/TIFF/PNG/JPEG paths) and/or ``text``.</span>
+
+<span class="sd">    ``to``: a FAX number (fax), an email address (pdf by email) or a label</span>
+<span class="sd">    (pdf drop folder); ``None`` uses the profile's ``to``. ``transport``:</span>
+<span class="sd">    ``"pdf"`` or ``"fax"``; omitted, the profile decides. ``profile``: a</span>
+<span class="sd">    configured profile name (default: the configured default for the</span>
+<span class="sd">    transport, else a dry run). ``backend``: overrides the profile's</span>
+<span class="sd">    backend (e.g. ``"dry-run"``) or is a backend instance. ``cover``:</span>
+<span class="sd">    ``None``/``True`` for a cover sheet from the profile, a dict of</span>
+<span class="sd">    :class:`CoverSheet` fields, or ``False`` for none.</span>
+
+<span class="sd">    Returns the job record as a dict. Raises :class:`FaxNumberError` or</span>
+<span class="sd">    :class:`DocumentError` for a bad recipient, and :class:`DocumentError`</span>
+<span class="sd">    when rendering or sending fails (the failed job is still recorded).</span>
+<span class="sd">    """</span>
+    <span class="n">resolved</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">profile</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">profile</span><span class="p">,</span> <span class="n">TransportProfile</span><span class="p">)</span>
+        <span class="k">else</span> <span class="n">get_transport_profile</span><span class="p">(</span><span class="n">profile</span><span class="p">,</span> <span class="n">transport</span><span class="o">=</span><span class="n">transport</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">transport</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">resolved</span><span class="o">.</span><span class="n">transport</span> <span class="o">!=</span> <span class="n">transport</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">DocumentError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"profile </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is not a </span><span class="si">{</span><span class="n">transport</span><span class="si">}</span><span class="s2"> profile"</span><span class="p">)</span>
+    <span class="n">engine</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">backend</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">backend</span><span class="p">,</span> <span class="n">BaseDocumentBackend</span><span class="p">)</span>
+        <span class="k">else</span> <span class="n">make_backend</span><span class="p">(</span><span class="n">resolved</span><span class="p">,</span> <span class="n">backend</span><span class="p">,</span> <span class="n">ssl_context</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">recipient</span> <span class="o">=</span> <span class="n">_recipient</span><span class="p">(</span><span class="n">to</span> <span class="ow">or</span> <span class="n">resolved</span><span class="o">.</span><span class="n">to</span><span class="p">,</span> <span class="n">resolved</span><span class="p">,</span> <span class="n">engine</span><span class="p">)</span>
+    <span class="n">sheet</span> <span class="o">=</span> <span class="n">CoverSheet</span><span class="o">.</span><span class="n">coerce</span><span class="p">(</span><span class="n">cover</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">sheet</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">sheet</span> <span class="o">=</span> <span class="n">CoverSheet</span><span class="p">(</span>
+            <span class="n">to_name</span><span class="o">=</span><span class="n">sheet</span><span class="o">.</span><span class="n">to_name</span><span class="p">,</span>
+            <span class="n">from_name</span><span class="o">=</span><span class="n">sheet</span><span class="o">.</span><span class="n">from_name</span> <span class="ow">or</span> <span class="n">resolved</span><span class="o">.</span><span class="n">sender_name</span><span class="p">,</span>
+            <span class="n">from_number</span><span class="o">=</span><span class="n">sheet</span><span class="o">.</span><span class="n">from_number</span> <span class="ow">or</span> <span class="n">resolved</span><span class="o">.</span><span class="n">sender_number</span><span class="p">,</span>
+            <span class="n">from_email</span><span class="o">=</span><span class="n">sheet</span><span class="o">.</span><span class="n">from_email</span> <span class="ow">or</span> <span class="n">resolved</span><span class="o">.</span><span class="n">sender_email</span><span class="p">,</span>
+            <span class="n">subject</span><span class="o">=</span><span class="n">sheet</span><span class="o">.</span><span class="n">subject</span><span class="p">,</span>
+            <span class="n">message</span><span class="o">=</span><span class="n">sheet</span><span class="o">.</span><span class="n">message</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="n">job_id</span> <span class="o">=</span> <span class="n">new_job_id</span><span class="p">(</span><span class="n">resolved</span><span class="o">.</span><span class="n">transport</span><span class="p">)</span>
+    <span class="n">rendered</span> <span class="o">=</span> <span class="n">render_document</span><span class="p">(</span>
+        <span class="n">recipient</span><span class="p">,</span> <span class="n">documents</span><span class="p">,</span> <span class="n">text</span><span class="o">=</span><span class="n">text</span><span class="p">,</span> <span class="n">cover</span><span class="o">=</span><span class="n">sheet</span><span class="p">,</span> <span class="n">job_id</span><span class="o">=</span><span class="n">job_id</span><span class="p">,</span>
+        <span class="n">font_pt</span><span class="o">=</span><span class="n">font_pt</span><span class="p">,</span> <span class="n">bilevel</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">transport</span> <span class="o">==</span> <span class="s2">"fax"</span><span class="p">,</span>
+    <span class="p">)</span>  <span class="c1"># fmt: skip</span>
+    <span class="n">store</span> <span class="o">=</span> <span class="n">DocumentStore</span><span class="p">(</span><span class="n">store_dir</span><span class="p">)</span>
+    <span class="n">now</span> <span class="o">=</span> <span class="n">utc_now</span><span class="p">()</span>
+    <span class="n">job</span> <span class="o">=</span> <span class="n">DocumentJob</span><span class="p">(</span>
+        <span class="n">job_id</span><span class="o">=</span><span class="n">job_id</span><span class="p">,</span>
+        <span class="n">transport</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">transport</span><span class="p">,</span>
+        <span class="n">backend</span><span class="o">=</span><span class="n">engine</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+        <span class="n">profile</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+        <span class="n">to</span><span class="o">=</span><span class="nb">getattr</span><span class="p">(</span><span class="n">recipient</span><span class="p">,</span> <span class="s2">"e164"</span><span class="p">,</span> <span class="n">recipient</span><span class="p">),</span>
+        <span class="n">status</span><span class="o">=</span><span class="s2">"rendered"</span><span class="p">,</span>
+        <span class="n">pages</span><span class="o">=</span><span class="n">rendered</span><span class="o">.</span><span class="n">pages</span><span class="p">,</span>
+        <span class="n">document_sha256</span><span class="o">=</span><span class="n">rendered</span><span class="o">.</span><span class="n">sha256</span><span class="p">,</span>
+        <span class="n">created</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
+        <span class="n">updated</span><span class="o">=</span><span class="n">now</span><span class="p">,</span>
+        <span class="n">pdf_path</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">store</span><span class="o">.</span><span class="n">save_pdf</span><span class="p">(</span><span class="n">job_id</span><span class="p">,</span> <span class="n">rendered</span><span class="o">.</span><span class="n">pdf</span><span class="p">)),</span>
+    <span class="p">)</span>
+    <span class="n">store</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="s2">"rendered"</span><span class="p">)</span>
+    <span class="n">limiter</span> <span class="o">=</span> <span class="n">RateLimiter</span><span class="p">(</span>
+        <span class="n">resolved</span><span class="o">.</span><span class="n">rate_window_s</span><span class="p">,</span> <span class="n">rate_limit_dir</span><span class="p">,</span> <span class="n">max_events</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">rate_max</span>
+    <span class="p">)</span>
+    <span class="k">with</span> <span class="n">limiter</span><span class="o">.</span><span class="n">hold</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">transport</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="k">as</span> <span class="n">allowed</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">allowed</span><span class="p">:</span>
+            <span class="n">job</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="s2">"suppressed"</span>
+            <span class="n">job</span><span class="o">.</span><span class="n">error</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"rate limit: at most </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">rate_max</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">transport</span><span class="si">}</span><span class="s2"> jobs "</span>
+                <span class="sa">f</span><span class="s2">"per </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">rate_window_s</span><span class="si">:</span><span class="s2">g</span><span class="si">}</span><span class="s2">s for profile </span><span class="si">{</span><span class="n">resolved</span><span class="o">.</span><span class="n">name</span><span class="si">!r}</span><span class="s2">"</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="n">store</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="s2">"suppressed"</span><span class="p">)</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">submission</span> <span class="o">=</span> <span class="n">engine</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span>
+                <span class="n">recipient</span><span class="p">,</span> <span class="n">rendered</span><span class="o">.</span><span class="n">pdf</span><span class="p">,</span> <span class="n">job_id</span><span class="o">=</span><span class="n">job_id</span><span class="p">,</span> <span class="n">pages</span><span class="o">=</span><span class="n">rendered</span><span class="o">.</span><span class="n">pages</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">job</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">job</span><span class="o">.</span><span class="n">error</span> <span class="o">=</span> <span class="s2">"failed"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+            <span class="n">store</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="s2">"failed"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="n">DocumentError</span><span class="p">):</span>
+                <span class="k">raise</span>
+            <span class="k">raise</span> <span class="n">DocumentError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">job_id</span><span class="si">}</span><span class="s2"> was not sent: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">exc</span>
+    <span class="n">job</span><span class="o">.</span><span class="n">status</span> <span class="o">=</span> <span class="n">submission</span><span class="o">.</span><span class="n">status</span>
+    <span class="n">job</span><span class="o">.</span><span class="n">provider_id</span> <span class="o">=</span> <span class="n">submission</span><span class="o">.</span><span class="n">provider_id</span>
+    <span class="n">job</span><span class="o">.</span><span class="n">detail</span> <span class="o">=</span> <span class="n">submission</span><span class="o">.</span><span class="n">detail</span>
+    <span class="n">event</span> <span class="o">=</span> <span class="s2">"dry_run"</span> <span class="k">if</span> <span class="n">job</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="s2">"dry_run"</span> <span class="k">else</span> <span class="s2">"submitted"</span>
+    <span class="k">return</span> <span class="n">store</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="n">event</span><span class="p">)</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span></div>
+
+
+
+<div class="viewcode-block" id="send_fax">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.send_fax">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">send_fax</span><span class="p">(</span>
+    <span class="n">to_number</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">documents</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]]</span> <span class="o">=</span> <span class="p">(),</span> <span class="o">**</span><span class="n">kwargs</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">""":func:`send_document` with ``transport="fax"``."""</span>
+    <span class="k">return</span> <span class="n">send_document</span><span class="p">(</span><span class="n">to_number</span><span class="p">,</span> <span class="n">documents</span><span class="p">,</span> <span class="n">transport</span><span class="o">=</span><span class="s2">"fax"</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="get_document_status">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.get_document_status">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_document_status</span><span class="p">(</span>
+    <span class="n">job_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">refresh</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">store_dir</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">backend</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">BaseDocumentBackend</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The job record; with ``refresh`` an unfinished provider job is polled.</span>
+
+<span class="sd">    Email, gateway and drop jobs stay ``submitted``: they have no delivery</span>
+<span class="sd">    API. A changed state is saved and audited (event ``status``).</span>
+<span class="sd">    """</span>
+    <span class="n">store</span> <span class="o">=</span> <span class="n">DocumentStore</span><span class="p">(</span><span class="n">store_dir</span><span class="p">)</span>
+    <span class="n">job</span> <span class="o">=</span> <span class="n">store</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">job_id</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">refresh</span> <span class="ow">or</span> <span class="n">job</span><span class="o">.</span><span class="n">status</span> <span class="ow">in</span> <span class="n">_FINAL</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">job</span><span class="o">.</span><span class="n">provider_id</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">job</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span>
+    <span class="n">engine</span> <span class="o">=</span> <span class="n">backend</span> <span class="ow">or</span> <span class="n">make_backend</span><span class="p">(</span>
+        <span class="n">get_transport_profile</span><span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">profile</span><span class="p">,</span> <span class="n">transport</span><span class="o">=</span><span class="n">job</span><span class="o">.</span><span class="n">transport</span><span class="p">),</span> <span class="n">job</span><span class="o">.</span><span class="n">backend</span>
+    <span class="p">)</span>
+    <span class="n">update</span> <span class="o">=</span> <span class="n">engine</span><span class="o">.</span><span class="n">poll</span><span class="p">(</span><span class="n">job</span><span class="o">.</span><span class="n">provider_id</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">update</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">update</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">update</span><span class="o">.</span><span class="n">detail</span><span class="p">)</span> <span class="o">!=</span> <span class="p">(</span>
+        <span class="n">job</span><span class="o">.</span><span class="n">status</span><span class="p">,</span>
+        <span class="n">job</span><span class="o">.</span><span class="n">detail</span><span class="p">,</span>
+    <span class="p">):</span>
+        <span class="n">job</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">job</span><span class="o">.</span><span class="n">detail</span> <span class="o">=</span> <span class="n">update</span><span class="o">.</span><span class="n">status</span><span class="p">,</span> <span class="n">update</span><span class="o">.</span><span class="n">detail</span>
+        <span class="n">store</span><span class="o">.</span><span class="n">save</span><span class="p">(</span><span class="n">job</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">job</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span></div>
+
+
+
+<div class="viewcode-block" id="list_document_jobs">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.list_document_jobs">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">list_document_jobs</span><span class="p">(</span>
+    <span class="n">limit</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">20</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">store_dir</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The most recent jobs of both transports, newest first."""</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">job</span><span class="o">.</span><span class="n">to_dict</span><span class="p">()</span> <span class="k">for</span> <span class="n">job</span> <span class="ow">in</span> <span class="n">DocumentStore</span><span class="p">(</span><span class="n">store_dir</span><span class="p">)</span><span class="o">.</span><span class="n">list</span><span class="p">(</span><span class="n">limit</span><span class="p">)]</span></div>
+
+
+
+<span class="c1"># EOF</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

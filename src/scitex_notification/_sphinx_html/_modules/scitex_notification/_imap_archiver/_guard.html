@@ -1,0 +1,501 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>scitex_notification._imap_archiver._guard &mdash; scitex-notification 0.14.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=49218dbd"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            scitex-notification
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../backends.html">Backends</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../calendar_setup.html">Google Calendar Channel Setup</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../env_vars.html">Environment Variables</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/scitex_notification.html">scitex_notification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/backends.html">Backends API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/mcp.html">MCP Server</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">scitex-notification</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+          <li class="breadcrumb-item"><a href="../../scitex_notification.html">scitex_notification</a></li>
+      <li class="breadcrumb-item active">scitex_notification._imap_archiver._guard</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for scitex_notification._imap_archiver._guard</h1><div class="highlight"><pre>
+<span></span><span class="ch">#!/usr/bin/env python3</span>
+<span class="sd">"""IMAP command guard: read-only by default; narrow archive, filing or draft allowances on request."""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">imaplib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">ssl</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span>
+
+<span class="n">_READ_ONLY_VERBS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s2">"CAPABILITY"</span><span class="p">,</span>
+        <span class="s2">"LOGIN"</span><span class="p">,</span>
+        <span class="s2">"LOGOUT"</span><span class="p">,</span>
+        <span class="s2">"NOOP"</span><span class="p">,</span>
+        <span class="s2">"EXAMINE"</span><span class="p">,</span>
+        <span class="s2">"LIST"</span><span class="p">,</span>
+        <span class="s2">"LSUB"</span><span class="p">,</span>
+        <span class="s2">"STATUS"</span><span class="p">,</span>
+        <span class="s2">"NAMESPACE"</span><span class="p">,</span>
+        <span class="s2">"ID"</span><span class="p">,</span>
+        <span class="s2">"SEARCH"</span><span class="p">,</span>
+        <span class="s2">"FETCH"</span><span class="p">,</span>
+        <span class="s2">"UID"</span><span class="p">,</span>
+        <span class="s2">"UNSELECT"</span><span class="p">,</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+<span class="n">_READ_ONLY_UID</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"SEARCH"</span><span class="p">,</span> <span class="s2">"FETCH"</span><span class="p">})</span>
+<span class="n">_ARCHIVE_UID</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"MOVE"</span><span class="p">,</span> <span class="s2">"COPY"</span><span class="p">,</span> <span class="s2">"STORE"</span><span class="p">,</span> <span class="s2">"EXPUNGE"</span><span class="p">})</span>
+<span class="c1"># BODY[...], BINARY[...] and RFC822 / RFC822.TEXT set \Seen; the .PEEK forms,</span>
+<span class="c1"># RFC822.SIZE, RFC822.HEADER and FLAGS do not.</span>
+<span class="n">_SEEN_SETTING_FETCH</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:BODY|BINARY)\[|\bRFC822(\.TEXT)?(?=[\s)]|$)"</span><span class="p">)</span>
+<span class="c1"># An argument is one line of plain text.</span>
+<span class="n">_CONTROL</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[\x00-\x1f\x7f]"</span><span class="p">)</span>
+<span class="n">MAX_RANGE</span> <span class="o">=</span> <span class="mi">10000</span>
+<span class="c1"># Flags a draft may carry on APPEND: \Draft is required, \Seen optional.</span>
+<span class="n">_DRAFT_FLAGS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"</span><span class="se">\\</span><span class="s2">DRAFT"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">SEEN"</span><span class="p">})</span>
+<span class="c1"># System flags a re-appended copy of an existing draft may keep. \Deleted and</span>
+<span class="c1"># \Recent are never among them; keywords are kept only when approved.</span>
+<span class="n">_COPY_SYSTEM_FLAGS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">({</span><span class="s2">"</span><span class="se">\\</span><span class="s2">DRAFT"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">SEEN"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">ANSWERED"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">FLAGGED"</span><span class="p">})</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_text</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="n">value</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">uid_set</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""'3,5:7' -&gt; {3, 5, 6, 7}; '*' or anything open-ended is refused."""</span>
+    <span class="n">uids</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">piece</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">):</span>
+        <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(\d+)(?::(\d+))?"</span><span class="p">,</span> <span class="n">piece</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">match</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"refusing UID set </span><span class="si">{</span><span class="n">text</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">low</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
+        <span class="n">high</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span> <span class="ow">or</span> <span class="n">low</span><span class="p">)</span>
+        <span class="n">low</span><span class="p">,</span> <span class="n">high</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">),</span> <span class="nb">max</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">high</span> <span class="o">-</span> <span class="n">low</span> <span class="o">&gt;</span> <span class="n">MAX_RANGE</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"refusing UID range </span><span class="si">{</span><span class="n">piece</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">uids</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">low</span><span class="p">,</span> <span class="n">high</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">uids</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">unquote</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""'"Deleted Items"' -&gt; 'Deleted Items'; an atom is returned unchanged."""</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">2</span> <span class="ow">and</span> <span class="n">text</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">text</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'"'</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">text</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'</span><span class="se">\\</span><span class="s1">"'</span><span class="p">,</span> <span class="s1">'"'</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\\\\</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">text</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">quote_mailbox</span><span class="p">(</span><span class="n">raw</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="s1">'"'</span> <span class="o">+</span> <span class="n">raw</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">,</span> <span class="s2">"</span><span class="se">\\\\</span><span class="s2">"</span><span class="p">)</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s1">'"'</span><span class="p">,</span> <span class="s1">'</span><span class="se">\\</span><span class="s1">"'</span><span class="p">)</span> <span class="o">+</span> <span class="s1">'"'</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_fetch</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">args</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"FETCH"</span> <span class="ow">or</span> <span class="p">(</span><span class="n">name</span> <span class="o">==</span> <span class="s2">"UID"</span> <span class="ow">and</span> <span class="n">args</span> <span class="ow">and</span> <span class="nb">str</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"FETCH"</span><span class="p">):</span>
+        <span class="n">items</span> <span class="o">=</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">a</span><span class="p">)</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span><span class="p">[</span><span class="mi">2</span> <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"UID"</span> <span class="k">else</span> <span class="mi">1</span> <span class="p">:])</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">_SEEN_SETTING_FETCH</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">items</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="s2">"fetches use BODY.PEEK only"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_archive_uid</span><span class="p">(</span>
+    <span class="n">sub</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">approved_uids</span><span class="p">,</span> <span class="n">destination</span><span class="p">,</span> <span class="n">move_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">move_only</span> <span class="ow">and</span> <span class="n">sub</span> <span class="o">!=</span> <span class="s2">"MOVE"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"refusing UID </span><span class="si">{</span><span class="n">sub</span><span class="si">}</span><span class="s2">: this approval allows UID MOVE only"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">uid_set</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="nb">set</span><span class="p">(</span><span class="n">approved_uids</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"refusing UID </span><span class="si">{</span><span class="n">sub</span><span class="si">}</span><span class="s2"> outside the approved UIDs"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">sub</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"MOVE"</span><span class="p">,</span> <span class="s2">"COPY"</span><span class="p">):</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">3</span> <span class="ow">or</span> <span class="n">unquote</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span> <span class="o">!=</span> <span class="n">destination</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"refusing UID </span><span class="si">{</span><span class="n">sub</span><span class="si">}</span><span class="s2"> to anything but the approved folder"</span>
+            <span class="p">)</span>
+    <span class="k">elif</span> <span class="n">sub</span> <span class="o">==</span> <span class="s2">"STORE"</span><span class="p">:</span>
+        <span class="k">if</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">a</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span><span class="p">[</span><span class="mi">2</span><span class="p">:]]</span> <span class="o">!=</span> <span class="p">[</span><span class="s2">"+FLAGS.SILENT"</span><span class="p">,</span> <span class="s2">"(</span><span class="se">\\</span><span class="s2">DELETED)"</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="s2">"UID STORE may only add </span><span class="se">\\</span><span class="s2">Deleted"</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>  <span class="c1"># EXPUNGE takes exactly one UID set</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="s2">"UID EXPUNGE takes one UID set"</span><span class="p">)</span>
+
+
+<span class="c1"># Keywords of ours (mail tags): lower case, so never a system flag ("\\Seen") and</span>
+<span class="c1"># never a name another program uses ("$Forwarded", "Junk").</span>
+<span class="n">KEYWORD</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[a-z][a-z0-9]*(?:_[a-z0-9]+)+"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_keyword_store</span><span class="p">(</span><span class="n">sub</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">approved_uids</span><span class="p">,</span> <span class="n">keywords</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""UID STORE that adds or removes exactly one approved keyword, nothing else."""</span>
+    <span class="k">if</span> <span class="n">sub</span> <span class="o">!=</span> <span class="s2">"STORE"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"refusing UID </span><span class="si">{</span><span class="n">sub</span><span class="si">}</span><span class="s2">: this approval allows tagging only"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">4</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">uid_set</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="nb">set</span><span class="p">(</span><span class="n">approved_uids</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="s2">"refusing UID STORE outside the approved UIDs"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">str</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"+FLAGS.SILENT"</span><span class="p">,</span> <span class="s2">"-FLAGS.SILENT"</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="s2">"UID STORE may only add or remove a keyword"</span><span class="p">)</span>
+    <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\(([^() ]+)\)"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">3</span><span class="p">]))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">match</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">KEYWORD</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">match</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="ow">or</span> <span class="n">match</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">keywords</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="s2">"UID STORE may name one approved keyword only"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_append</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="n">append_to</span><span class="p">,</span> <span class="n">append_flags</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""APPEND only into ``append_to`` (the Drafts folder), flagged ``\\Draft``.</span>
+
+<span class="sd">    With ``append_flags`` (the copy of an existing draft keeps its flags) the</span>
+<span class="sd">    APPEND must carry exactly those flags, and none of them may be</span>
+<span class="sd">    ``\\Deleted``, ``\\Recent`` or another system flag outside</span>
+<span class="sd">    ``_COPY_SYSTEM_FLAGS``.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">append_to</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="s2">"refusing IMAP APPEND"</span><span class="p">)</span>
+    <span class="n">mailbox</span><span class="p">,</span> <span class="n">flags</span> <span class="o">=</span> <span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">+</span> <span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">])[:</span><span class="mi">2</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">mailbox</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">unquote</span><span class="p">(</span><span class="n">mailbox</span><span class="p">)</span> <span class="o">!=</span> <span class="n">append_to</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="s2">"refusing APPEND to anything but the Drafts folder"</span><span class="p">)</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="p">{</span><span class="n">w</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">flags</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">(</span><span class="s2">"()"</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">()}</span>
+    <span class="k">if</span> <span class="n">append_flags</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">wanted</span> <span class="o">=</span> <span class="p">{</span><span class="nb">str</span><span class="p">(</span><span class="n">f</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">append_flags</span><span class="p">}</span>
+        <span class="n">system</span> <span class="o">=</span> <span class="p">{</span><span class="n">w</span> <span class="k">for</span> <span class="n">w</span> <span class="ow">in</span> <span class="n">wanted</span> <span class="k">if</span> <span class="n">w</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">"</span><span class="p">)}</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">system</span> <span class="o">&lt;=</span> <span class="n">_COPY_SYSTEM_FLAGS</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="s2">"APPEND may not carry </span><span class="se">\\</span><span class="s2">Deleted or </span><span class="se">\\</span><span class="s2">Recent"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">words</span> <span class="o">!=</span> <span class="n">wanted</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="s2">"APPEND must carry exactly the approved flags"</span><span class="p">)</span>
+        <span class="k">return</span>
+    <span class="k">if</span> <span class="s2">"</span><span class="se">\\</span><span class="s2">DRAFT"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">words</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">words</span> <span class="o">&lt;=</span> <span class="n">_DRAFT_FLAGS</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="s2">"APPEND must carry the </span><span class="se">\\</span><span class="s2">Draft flag (and at most </span><span class="se">\\</span><span class="s2">Seen)"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="check_imap_command">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.check_imap_command">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">check_imap_command</span><span class="p">(</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="n">args</span><span class="p">,</span>
+    <span class="n">approved_uids</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">destination</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">append_to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">move_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">append_flags</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">select_only</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">selected</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">keywords</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">create</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Raise PermissionError unless the command is allowed.</span>
+
+<span class="sd">    With no ``destination`` the policy is read-only: STORE, COPY, MOVE,</span>
+<span class="sd">    EXPUNGE, APPEND, SELECT, CLOSE (which expunges) and fetches that set</span>
+<span class="sd">    ``\\Seen`` are refused. With a ``destination`` (an approved archive) it</span>
+<span class="sd">    also allows SELECT and UID MOVE / COPY / STORE / EXPUNGE, for</span>
+<span class="sd">    ``approved_uids`` only, into ``destination`` only, and STORE only as</span>
+<span class="sd">    ``+FLAGS.SILENT (\\Deleted)``. With ``move_only`` (an approved filing</span>
+<span class="sd">    into a folder of the same mailbox) only SELECT and UID MOVE are added:</span>
+<span class="sd">    UID COPY, UID STORE and UID EXPUNGE stay refused, so nothing can be</span>
+<span class="sd">    flagged ``\\Deleted`` or expunged.</span>
+
+<span class="sd">    With ``append_to`` (an approved draft placement) it also allows APPEND,</span>
+<span class="sd">    into that one folder only and flagged ``\\Draft`` (``\\Seen`` optional).</span>
+<span class="sd">    Nothing else is opened by it: no SELECT, STORE, COPY, MOVE or EXPUNGE.</span>
+<span class="sd">    ``append_flags`` (re-appending an existing draft with its own flags)</span>
+<span class="sd">    replaces the flag rule: exactly those flags, never ``\\Deleted``.</span>
+
+<span class="sd">    With ``select_only`` (an approved move of drafts to Trash) the archive</span>
+<span class="sd">    allowance is narrowed to one source folder: SELECT is allowed for that</span>
+<span class="sd">    folder only, and UID MOVE / COPY / STORE / EXPUNGE only while</span>
+<span class="sd">    ``selected`` (the folder the session last opened with SELECT) is that</span>
+<span class="sd">    folder.</span>
+
+<span class="sd">    With ``keywords`` (approved mail tags, always with ``select_only``) it</span>
+<span class="sd">    allows SELECT of that folder and, there, UID STORE that adds or removes</span>
+<span class="sd">    one of these keywords on ``approved_uids``. No system flag can be</span>
+<span class="sd">    touched and nothing can be moved, copied or expunged.</span>
+
+<span class="sd">    With ``create`` (one approved new folder) it allows CREATE and SUBSCRIBE</span>
+<span class="sd">    of exactly that name; DELETE and RENAME stay refused.</span>
+<span class="sd">    """</span>
+    <span class="c1"># Newer imaplib passes arguments as already-quoted bytes; judge them as text.</span>
+    <span class="n">args</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span>
+        <span class="n">a</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">)</span> <span class="k">else</span> <span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">args</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">_CONTROL</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">a</span><span class="p">))</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="s2">"IMAP arguments may not contain control characters"</span><span class="p">)</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+    <span class="n">keywords</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">keywords</span><span class="p">)</span>
+    <span class="n">tagging</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">keywords</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">tagging</span> <span class="ow">and</span> <span class="p">(</span><span class="n">destination</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">select_only</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="s2">"tagging needs one source folder and no destination"</span><span class="p">)</span>
+    <span class="n">archive</span> <span class="o">=</span> <span class="n">destination</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"SELECT"</span> <span class="ow">and</span> <span class="p">(</span><span class="n">archive</span> <span class="ow">or</span> <span class="n">tagging</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">select_only</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span>
+            <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">unquote</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">!=</span> <span class="n">select_only</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="s2">"refusing SELECT of anything but the approved folder"</span><span class="p">)</span>
+        <span class="k">return</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">==</span> <span class="s2">"APPEND"</span><span class="p">:</span>
+        <span class="n">_check_append</span><span class="p">(</span><span class="n">args</span><span class="p">,</span> <span class="n">append_to</span><span class="p">,</span> <span class="n">append_flags</span><span class="p">)</span>
+        <span class="k">return</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"CREATE"</span><span class="p">,</span> <span class="s2">"SUBSCRIBE"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">create</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">args</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">unquote</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">!=</span> <span class="n">create</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"refusing </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> of anything but the approved folder"</span><span class="p">)</span>
+        <span class="k">return</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_READ_ONLY_VERBS</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"refusing IMAP </span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">_check_fetch</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">args</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="s2">"UID"</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="n">sub</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="k">if</span> <span class="n">args</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">sub</span> <span class="ow">in</span> <span class="n">_READ_ONLY_UID</span><span class="p">:</span>
+        <span class="k">return</span>
+    <span class="k">if</span> <span class="n">tagging</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">selected</span> <span class="o">!=</span> <span class="n">select_only</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"refusing UID </span><span class="si">{</span><span class="n">sub</span><span class="si">}</span><span class="s2"> outside the approved folder"</span><span class="p">)</span>
+        <span class="n">_check_keyword_store</span><span class="p">(</span><span class="n">sub</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">approved_uids</span><span class="p">,</span> <span class="n">keywords</span><span class="p">)</span>
+        <span class="k">return</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">archive</span> <span class="ow">or</span> <span class="n">sub</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_ARCHIVE_UID</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"refusing UID </span><span class="si">{</span><span class="n">sub</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'(none)'</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">select_only</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">selected</span> <span class="o">!=</span> <span class="n">select_only</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"refusing UID </span><span class="si">{</span><span class="n">sub</span><span class="si">}</span><span class="s2"> outside the approved source folder"</span><span class="p">)</span>
+    <span class="n">_check_archive_uid</span><span class="p">(</span><span class="n">sub</span><span class="p">,</span> <span class="n">args</span><span class="p">,</span> <span class="n">approved_uids</span><span class="p">,</span> <span class="n">destination</span><span class="p">,</span> <span class="n">move_only</span><span class="p">)</span></div>
+
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">_GuardMixin</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Route every IMAP command through :func:`check_imap_command`.</span>
+
+<span class="sd">    Read-only until :meth:`approve_archive` names the UIDs and the Trash</span>
+<span class="sd">    folder of an applied archive; :meth:`revoke_archive` closes it again.</span>
+<span class="sd">    :meth:`approve_move` is the narrower filing allowance: UID MOVE only,</span>
+<span class="sd">    for the named UIDs, into the named folder (no COPY, STORE or EXPUNGE).</span>
+<span class="sd">    :meth:`approve_draft_append` opens exactly one APPEND into the Drafts</span>
+<span class="sd">    folder; that APPEND spends the allowance, whatever its outcome.</span>
+<span class="sd">    :meth:`approve_draft_trash` is the archive allowance bound to one source</span>
+<span class="sd">    folder: SELECT of that folder only, and the UID move commands only while</span>
+<span class="sd">    it is the folder the session opened with SELECT.</span>
+<span class="sd">    """</span>
+
+    <span class="n">_approved_uids</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+    <span class="n">_destination</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">_append_to</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">_append_flags</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">_move_only</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">_select_only</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">_selected</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">_keywords</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+    <span class="n">_create</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">approve_create</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Allow CREATE and SUBSCRIBE of ``folder`` until :meth:`revoke_create`."""</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="n">unquote</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span> <span class="ow">or</span> <span class="n">name</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="o">==</span> <span class="s2">"INBOX"</span> <span class="ow">or</span> <span class="n">_CONTROL</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="s2">"not a folder name that may be created"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_create</span> <span class="o">=</span> <span class="n">name</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">revoke_create</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_create</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">approve_keywords</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">uids</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">keywords</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Allow adding or removing ``keywords`` on ``uids`` in ``folder`` only."""</span>
+        <span class="n">wanted</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">keywords</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">wanted</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="n">KEYWORD</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">word</span><span class="p">)</span> <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">wanted</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">PermissionError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"not a keyword of ours: </span><span class="si">{</span><span class="nb">sorted</span><span class="p">(</span><span class="n">wanted</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">revoke_archive</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">revoke_draft_append</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_approved_uids</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">u</span><span class="p">)</span> <span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">uids</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_select_only</span> <span class="o">=</span> <span class="n">folder</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_keywords</span> <span class="o">=</span> <span class="n">wanted</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">approve_draft_append</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">drafts_mailbox</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">flags</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""One APPEND into ``drafts_mailbox``; ``flags``: exactly these flags."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_append_to</span> <span class="o">=</span> <span class="n">unquote</span><span class="p">(</span><span class="n">drafts_mailbox</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_append_flags</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">flags</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">flags</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">revoke_draft_append</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_append_to</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_append_flags</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">approve_draft_trash</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">uids</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">trash</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Allow moving ``uids`` from ``source`` (SELECTed) into ``trash`` only."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">approve_archive</span><span class="p">(</span><span class="n">uids</span><span class="p">,</span> <span class="n">trash</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_select_only</span> <span class="o">=</span> <span class="n">source</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">approve_archive</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">uids</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">destination</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_approved_uids</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">u</span><span class="p">)</span> <span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">uids</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_destination</span> <span class="o">=</span> <span class="n">destination</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_move_only</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_select_only</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_keywords</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">approve_move</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">uids</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">destination</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">source</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Allow SELECT and ``UID MOVE`` of ``uids`` into ``destination`` only.</span>
+
+<span class="sd">        With ``source`` only that folder can be SELECTed and moved from.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_approved_uids</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">u</span><span class="p">)</span> <span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">uids</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_destination</span> <span class="o">=</span> <span class="n">destination</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_move_only</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_select_only</span> <span class="o">=</span> <span class="n">source</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_keywords</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">revoke_archive</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_approved_uids</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_destination</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_move_only</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_select_only</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_keywords</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>
+
+    <span class="n">revoke_move</span> <span class="o">=</span> <span class="n">revoke_keywords</span> <span class="o">=</span> <span class="n">revoke_archive</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">archive_approved</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_destination</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_simple_command</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">):</span>
+        <span class="n">verb</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">name</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+        <span class="n">append_to</span><span class="p">,</span> <span class="n">append_flags</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_append_to</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_append_flags</span>
+        <span class="k">if</span> <span class="n">verb</span> <span class="o">==</span> <span class="s2">"APPEND"</span><span class="p">:</span>  <span class="c1"># one APPEND per approval</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_append_to</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_append_flags</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">selected</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_selected</span>
+        <span class="k">if</span> <span class="n">verb</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"SELECT"</span><span class="p">,</span> <span class="s2">"EXAMINE"</span><span class="p">,</span> <span class="s2">"UNSELECT"</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_selected</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># known again only after a SELECT that succeeds</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">check_imap_command</span><span class="p">(</span>
+                <span class="n">name</span><span class="p">,</span>
+                <span class="o">*</span><span class="n">args</span><span class="p">,</span>
+                <span class="n">approved_uids</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_approved_uids</span><span class="p">,</span>
+                <span class="n">destination</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_destination</span><span class="p">,</span>
+                <span class="n">append_to</span><span class="o">=</span><span class="n">append_to</span><span class="p">,</span>
+                <span class="n">move_only</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_move_only</span><span class="p">,</span>
+                <span class="n">append_flags</span><span class="o">=</span><span class="n">append_flags</span><span class="p">,</span>
+                <span class="n">select_only</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_select_only</span><span class="p">,</span>
+                <span class="n">selected</span><span class="o">=</span><span class="n">selected</span><span class="p">,</span>
+                <span class="n">keywords</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_keywords</span><span class="p">,</span>
+                <span class="n">create</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_create</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="ne">PermissionError</span><span class="p">:</span>
+            <span class="c1"># imaplib.append() stores the message in self.literal before it</span>
+            <span class="c1"># gets here; drop it, or the next command would carry it.</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">literal</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="k">raise</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">_simple_command</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">verb</span> <span class="o">==</span> <span class="s2">"SELECT"</span> <span class="ow">and</span> <span class="n">result</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"OK"</span> <span class="ow">and</span> <span class="n">args</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_selected</span> <span class="o">=</span> <span class="n">unquote</span><span class="p">(</span><span class="n">_text</span><span class="p">(</span><span class="n">args</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+        <span class="k">return</span> <span class="n">result</span>
+
+
+<div class="viewcode-block" id="GuardedIMAP4_SSL">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.GuardedIMAP4_SSL">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">GuardedIMAP4_SSL</span><span class="p">(</span><span class="n">_GuardMixin</span><span class="p">,</span> <span class="n">imaplib</span><span class="o">.</span><span class="n">IMAP4_SSL</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""IMAP4_SSL that refuses mailbox-changing commands unless approved.</span>
+
+<span class="sd">    The server certificate and host name are verified unless the caller gives</span>
+<span class="sd">    an ``ssl_context``; imaplib alone would verify nothing.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">ssl_context</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+        <span class="n">context</span> <span class="o">=</span> <span class="n">ssl_context</span> <span class="ow">or</span> <span class="n">ssl</span><span class="o">.</span><span class="n">create_default_context</span><span class="p">()</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">,</span> <span class="n">ssl_context</span><span class="o">=</span><span class="n">context</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span></div>
+
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">GuardedIMAP4</span><span class="p">(</span><span class="n">_GuardMixin</span><span class="p">,</span> <span class="n">imaplib</span><span class="o">.</span><span class="n">IMAP4</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Plain, unencrypted IMAP4 for loopback tests; the guard refuses STARTTLS."""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">is_guarded</span><span class="p">(</span><span class="n">client</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">_GuardMixin</span><span class="p">)</span>
+
+
+<span class="c1"># EOF</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

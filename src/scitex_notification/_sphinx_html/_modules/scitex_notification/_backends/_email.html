@@ -5,14 +5,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_notification._backends._email &mdash; scitex-notification 0.2.8 documentation</title>
+  <title>scitex_notification._backends._email &mdash; scitex-notification 0.14.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=b01fafc3"></script>
+      <script src="../../../_static/documentation_options.js?v=49218dbd"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/js/theme.js"></script>
@@ -44,6 +44,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../backends.html">Backends</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../calendar_setup.html">Google Calendar Channel Setup</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../env_vars.html">Environment Variables</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -81,30 +82,184 @@
              
   <h1>Source code for scitex_notification._backends._email</h1><div class="highlight"><pre>
 <span></span><span class="ch">#!/usr/bin/env python3</span>
-<span class="c1"># Timestamp: &quot;2026-01-13 (ywatanabe)&quot;</span>
+<span class="c1"># Timestamp: "2026-01-13 (ywatanabe)"</span>
 <span class="c1"># File: src/scitex_notification/_backends/_email.py</span>
 
-<span class="sd">&quot;&quot;&quot;Email notification backend.&quot;&quot;&quot;</span>
+<span class="sd">"""Email notification backend."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">asyncio</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">smtplib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">ssl</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">email.mime.application</span><span class="w"> </span><span class="kn">import</span> <span class="n">MIMEApplication</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">email.mime.image</span><span class="w"> </span><span class="kn">import</span> <span class="n">MIMEImage</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">email.mime.multipart</span><span class="w"> </span><span class="kn">import</span> <span class="n">MIMEMultipart</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">email.mime.text</span><span class="w"> </span><span class="kn">import</span> <span class="n">MIMEText</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">email.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">formataddr</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">Union</span>
 
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._attachments</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_attachments</span><span class="p">,</span> <span class="n">embed_images</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._reply_threading</span><span class="w"> </span><span class="kn">import</span> <span class="n">reply_headers</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._smtp</span><span class="w"> </span><span class="kn">import</span> <span class="n">_deliver</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">._types</span><span class="w"> </span><span class="kn">import</span> <span class="n">BaseNotifyBackend</span><span class="p">,</span> <span class="n">NotifyLevel</span><span class="p">,</span> <span class="n">NotifyResult</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_getenv_email</span><span class="p">(</span><span class="o">*</span><span class="n">names</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return the first non-empty value found among the given env var names.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return the first non-empty value found among the given env var names."""</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
         <span class="n">val</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">val</span><span class="p">:</span>
             <span class="k">return</span> <span class="n">val</span>
     <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="n">_MESSAGE_ID</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^&lt;[^&lt;&gt;\s@]+@[^&lt;&gt;\s@]+&gt;$"</span><span class="p">)</span>
+
+
+<span class="n">_HEADER_FROM</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"([A-Za-z0-9._-]+)\+[A-Za-z0-9._-]+@([A-Za-z0-9.-]+)"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_header_from</span><span class="p">(</span><span class="n">header_from</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">from_addr</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``header_from`` may only be a ``+tag`` variant of the sending mailbox."""</span>
+    <span class="n">match</span> <span class="o">=</span> <span class="n">_HEADER_FROM</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">header_from</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">match</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">match</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">match</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="n">from_addr</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="s2">"header_from must be a '+tag' variant of from_addr, "</span>
+            <span class="s2">"e.g. agent+worker-1@example.org for agent@example.org"</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_build_message</span><span class="p">(</span>
+    <span class="n">to</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">subject</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">from_addr</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">message_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">from_name</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">html_body</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">attachments</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">in_reply_to</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">references</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">header_from</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Build the plain-text message, optionally with a caller-chosen Message-ID.</span>
+
+<span class="sd">    ``in_reply_to`` (the parent's ``&lt;local@domain&gt;`` Message-ID) and</span>
+<span class="sd">    ``references`` (the parent's chain) make the message a reply, so mail</span>
+<span class="sd">    clients show it in the same conversation; see</span>
+<span class="sd">    :func:`~scitex_notification.reply_headers`. Pair it with</span>
+<span class="sd">    :func:`~scitex_notification.reply_subject` for the subject.</span>
+
+<span class="sd">    A caller-chosen Message-ID lets the sender later match replies by their</span>
+<span class="sd">    ``In-Reply-To`` / ``References`` headers. Without one the submission</span>
+<span class="sd">    server assigns an ID the caller never learns.</span>
+
+<span class="sd">    ``from_name`` sets the display name of the ``From`` header</span>
+<span class="sd">    (``"Name" &lt;addr&gt;``; non-ASCII names are RFC 2047 encoded). It never</span>
+<span class="sd">    changes the address itself, which stays ``from_addr``.</span>
+
+<span class="sd">    ``html_body`` adds an HTML rendering of the same content: the message</span>
+<span class="sd">    becomes ``multipart/alternative`` with the plain text first, so clients</span>
+<span class="sd">    that prefer plain text (and every reply quote) still use ``body``.</span>
+
+<span class="sd">    ``attachments`` (paths or :class:`~scitex_notification.Attachment`) are</span>
+<span class="sd">    checked by :func:`~scitex_notification.check_attachments` first. Images</span>
+<span class="sd">    are embedded in the HTML part by ``Content-ID`` (``multipart/related``),</span>
+<span class="sd">    so mail apps such as iPhone Mail show them in the message; without an</span>
+<span class="sd">    HTML part they are sent as inline image parts. PDFs are ordinary</span>
+<span class="sd">    attachments (``multipart/mixed``). The plain-text part is never changed.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">message_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_MESSAGE_ID</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">message_id</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"message_id must look like &lt;local@domain&gt;"</span><span class="p">)</span>
+    <span class="n">threading</span> <span class="o">=</span> <span class="n">reply_headers</span><span class="p">(</span><span class="n">in_reply_to</span><span class="p">,</span> <span class="n">references</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">header_from</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_check_header_from</span><span class="p">(</span><span class="n">header_from</span><span class="p">,</span> <span class="n">from_addr</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">from_name</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span> <span class="ow">in</span> <span class="n">from_name</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"from_name must be a single line (no CR/LF)"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">html_body</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">html_body</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"html_body is empty; omit it for a plain-text message"</span><span class="p">)</span>
+    <span class="n">checked</span> <span class="o">=</span> <span class="n">check_attachments</span><span class="p">(</span><span class="n">attachments</span><span class="p">)</span> <span class="k">if</span> <span class="n">attachments</span> <span class="k">else</span> <span class="p">[]</span>
+    <span class="n">images</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">checked</span> <span class="k">if</span> <span class="n">a</span><span class="o">.</span><span class="n">inline</span><span class="p">]</span>
+    <span class="n">files</span> <span class="o">=</span> <span class="p">[</span><span class="n">a</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">checked</span> <span class="k">if</span> <span class="ow">not</span> <span class="n">a</span><span class="o">.</span><span class="n">inline</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">html_body</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">images</span><span class="p">:</span>
+        <span class="n">html_body</span> <span class="o">=</span> <span class="n">embed_images</span><span class="p">(</span><span class="n">html_body</span><span class="p">,</span> <span class="n">images</span><span class="p">)</span>
+    <span class="c1"># Canonical nesting, which every client renders (Thunderbird included):</span>
+    <span class="c1">#   multipart/mixed</span>
+    <span class="c1">#     multipart/alternative</span>
+    <span class="c1">#       text/plain</span>
+    <span class="c1">#       multipart/related      (only with inline images)</span>
+    <span class="c1">#         text/html</span>
+    <span class="c1">#         image/* (inline, by Content-ID)</span>
+    <span class="c1">#     application/pdf          (Content-Disposition: attachment; filename)</span>
+    <span class="c1"># Files are never put inside alternative or related, where some clients</span>
+    <span class="c1"># (Thunderbird among them) do not list them as attachments.</span>
+    <span class="k">if</span> <span class="n">html_body</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">msg</span> <span class="o">=</span> <span class="n">MIMEText</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">html_part</span> <span class="o">=</span> <span class="n">MIMEText</span><span class="p">(</span><span class="n">html_body</span><span class="p">,</span> <span class="s2">"html"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">images</span><span class="p">:</span>
+            <span class="n">related</span> <span class="o">=</span> <span class="n">MIMEMultipart</span><span class="p">(</span><span class="s2">"related"</span><span class="p">,</span> <span class="nb">type</span><span class="o">=</span><span class="s2">"text/html"</span><span class="p">)</span>
+            <span class="n">related</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">html_part</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">image</span> <span class="ow">in</span> <span class="n">images</span><span class="p">:</span>
+                <span class="n">related</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">_image_part</span><span class="p">(</span><span class="n">image</span><span class="p">))</span>
+            <span class="n">html_part</span> <span class="o">=</span> <span class="n">related</span>
+            <span class="n">images</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">msg</span> <span class="o">=</span> <span class="n">MIMEMultipart</span><span class="p">(</span><span class="s2">"alternative"</span><span class="p">)</span>
+        <span class="n">msg</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">MIMEText</span><span class="p">(</span><span class="n">body</span><span class="p">))</span>
+        <span class="n">msg</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">html_part</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">images</span> <span class="ow">or</span> <span class="n">files</span><span class="p">:</span>
+        <span class="n">mixed</span> <span class="o">=</span> <span class="n">MIMEMultipart</span><span class="p">(</span><span class="s2">"mixed"</span><span class="p">)</span>
+        <span class="n">mixed</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">image</span> <span class="ow">in</span> <span class="n">images</span><span class="p">:</span>
+            <span class="n">mixed</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">_image_part</span><span class="p">(</span><span class="n">image</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">attachment</span> <span class="ow">in</span> <span class="n">files</span><span class="p">:</span>
+            <span class="n">mixed</span><span class="o">.</span><span class="n">attach</span><span class="p">(</span><span class="n">_file_part</span><span class="p">(</span><span class="n">attachment</span><span class="p">))</span>
+        <span class="n">msg</span> <span class="o">=</span> <span class="n">mixed</span>
+    <span class="n">msg</span><span class="p">[</span><span class="s2">"Subject"</span><span class="p">]</span> <span class="o">=</span> <span class="n">subject</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="n">header_from</span> <span class="ow">or</span> <span class="n">from_addr</span>
+    <span class="n">msg</span><span class="p">[</span><span class="s2">"From"</span><span class="p">]</span> <span class="o">=</span> <span class="n">formataddr</span><span class="p">((</span><span class="n">from_name</span><span class="p">,</span> <span class="n">shown</span><span class="p">))</span> <span class="k">if</span> <span class="n">from_name</span> <span class="k">else</span> <span class="n">shown</span>
+    <span class="k">if</span> <span class="n">header_from</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">msg</span><span class="p">[</span><span class="s2">"Reply-To"</span><span class="p">]</span> <span class="o">=</span> <span class="n">formataddr</span><span class="p">((</span><span class="n">from_name</span><span class="p">,</span> <span class="n">from_addr</span><span class="p">))</span> <span class="k">if</span> <span class="n">from_name</span> <span class="k">else</span> <span class="n">from_addr</span>
+    <span class="n">msg</span><span class="p">[</span><span class="s2">"To"</span><span class="p">]</span> <span class="o">=</span> <span class="n">to</span>
+    <span class="k">if</span> <span class="n">message_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">msg</span><span class="p">[</span><span class="s2">"Message-ID"</span><span class="p">]</span> <span class="o">=</span> <span class="n">message_id</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">threading</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">msg</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">value</span>
+    <span class="k">return</span> <span class="n">msg</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_name_param</span><span class="p">(</span><span class="n">filename</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A header parameter value; non-ASCII names use RFC 2231 (``filename*=``)."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">filename</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"ascii"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">UnicodeEncodeError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">filename</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">filename</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_named</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="n">disposition</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Set Content-Disposition and the Content-Type ``name`` (older clients read it)."""</span>
+    <span class="n">part</span><span class="o">.</span><span class="n">add_header</span><span class="p">(</span><span class="s2">"Content-Disposition"</span><span class="p">,</span> <span class="n">disposition</span><span class="p">,</span> <span class="n">filename</span><span class="o">=</span><span class="n">_name_param</span><span class="p">(</span><span class="n">filename</span><span class="p">))</span>
+    <span class="n">part</span><span class="o">.</span><span class="n">set_param</span><span class="p">(</span><span class="s2">"name"</span><span class="p">,</span> <span class="n">_name_param</span><span class="p">(</span><span class="n">filename</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">part</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_image_part</span><span class="p">(</span><span class="n">attachment</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Inline image part, referenced from the HTML as ``cid:&lt;content_id&gt;``."""</span>
+    <span class="n">part</span> <span class="o">=</span> <span class="n">MIMEImage</span><span class="p">(</span><span class="n">attachment</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">_subtype</span><span class="o">=</span><span class="n">attachment</span><span class="o">.</span><span class="n">content_type</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="mi">1</span><span class="p">])</span>
+    <span class="n">part</span><span class="o">.</span><span class="n">add_header</span><span class="p">(</span><span class="s2">"Content-ID"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"&lt;</span><span class="si">{</span><span class="n">attachment</span><span class="o">.</span><span class="n">content_id</span><span class="si">}</span><span class="s2">&gt;"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_named</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="s2">"inline"</span><span class="p">,</span> <span class="n">attachment</span><span class="o">.</span><span class="n">filename</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_file_part</span><span class="p">(</span><span class="n">attachment</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Ordinary attachment part (PDF), always ``Content-Disposition: attachment``."""</span>
+    <span class="n">part</span> <span class="o">=</span> <span class="n">MIMEApplication</span><span class="p">(</span>
+        <span class="n">attachment</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">_subtype</span><span class="o">=</span><span class="n">attachment</span><span class="o">.</span><span class="n">content_type</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"/"</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">_named</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="s2">"attachment"</span><span class="p">,</span> <span class="n">attachment</span><span class="o">.</span><span class="n">filename</span><span class="p">)</span>
 
 
 <span class="k">def</span><span class="w"> </span><span class="nf">_send_email</span><span class="p">(</span>
@@ -115,8 +270,17 @@
     <span class="n">password</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">smtp_host</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">smtp_port</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">message_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">from_name</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">env_fallback</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">ssl_context</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ssl</span><span class="o">.</span><span class="n">SSLContext</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">html_body</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">attachments</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">in_reply_to</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">references</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">header_from</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Send an email via SMTP using stdlib only.</span>
+<span class="w">    </span><span class="sd">"""Send an email via SMTP using stdlib only.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -138,61 +302,196 @@
 <span class="sd">    smtp_port : int, optional</span>
 <span class="sd">        SMTP port. Falls back to SCITEX_NOTIFICATION_EMAIL_SMTP_PORT</span>
 <span class="sd">        (default: 587).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    message_id : str, optional</span>
+<span class="sd">        Explicit ``Message-ID`` header (``&lt;local@domain&gt;``), so replies can be</span>
+<span class="sd">        threaded back to this message. Omitted: the server assigns one.</span>
+<span class="sd">    from_name : str, optional</span>
+<span class="sd">        Display name for the ``From`` header (``"Name" &lt;from_addr&gt;``). The</span>
+<span class="sd">        SMTP login and the envelope sender stay the bare address. CR/LF is</span>
+<span class="sd">        rejected with ``ValueError``.</span>
+<span class="sd">    html_body : str, optional</span>
+<span class="sd">        HTML rendering of ``body``; sent as a ``multipart/alternative`` part</span>
+<span class="sd">        after the plain text. Omitted: a single text/plain message.</span>
+<span class="sd">    attachments : sequence, optional</span>
+<span class="sd">        Paths or :class:`~scitex_notification.Attachment` objects: PNG, JPEG</span>
+<span class="sd">        and WebP images (shown inline in the HTML part via ``Content-ID``)</span>
+<span class="sd">        and PDFs (attached). Checked before any SMTP traffic: at most 8</span>
+<span class="sd">        files, 10 MiB each, 20 MiB in total, type sniffed from the bytes</span>
+<span class="sd">        and matching the extension, filenames sanitised. A violation raises</span>
+<span class="sd">        :class:`~scitex_notification.AttachmentError`.</span>
+<span class="sd">    in_reply_to, references : optional</span>
+<span class="sd">        Make the message a reply: ``In-Reply-To`` is the parent Message-ID,</span>
+<span class="sd">        ``References`` the parent's chain followed by the parent. Invalid</span>
+<span class="sd">        IDs raise ``ValueError`` before any SMTP traffic.</span>
+<span class="sd">    env_fallback : bool</span>
+<span class="sd">        ``False`` uses exactly the given values and never consults the env</span>
+<span class="sd">        chains below (a profile must not borrow another identity's password);</span>
+<span class="sd">        ``from_addr`` and ``smtp_host`` are then required, and no password</span>
+<span class="sd">        means no SMTP login.</span>
+<span class="sd">    ssl_context : ssl.SSLContext, optional</span>
+<span class="sd">        Context for STARTTLS. Default: ``ssl.create_default_context()``, which</span>
+<span class="sd">        verifies the server certificate and host name against the system CA</span>
+<span class="sd">        store, so the password is never sent to an unverified server. Pass a</span>
+<span class="sd">        context with your own CA for a private relay.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">env_fallback</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">from_addr</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">smtp_host</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"from_addr and smtp_host are required without env fallback"</span>
+            <span class="p">)</span>
+        <span class="n">msg</span> <span class="o">=</span> <span class="n">_build_message</span><span class="p">(</span>
+            <span class="n">to</span><span class="p">,</span>
+            <span class="n">subject</span><span class="p">,</span>
+            <span class="n">body</span><span class="p">,</span>
+            <span class="n">from_addr</span><span class="p">,</span>
+            <span class="n">message_id</span><span class="p">,</span>
+            <span class="n">from_name</span><span class="p">,</span>
+            <span class="n">html_body</span><span class="p">,</span>
+            <span class="n">attachments</span><span class="p">,</span>
+            <span class="n">in_reply_to</span><span class="o">=</span><span class="n">in_reply_to</span><span class="p">,</span>
+            <span class="n">references</span><span class="o">=</span><span class="n">references</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">_deliver</span><span class="p">(</span><span class="n">msg</span><span class="p">,</span> <span class="n">to</span><span class="p">,</span> <span class="n">from_addr</span><span class="p">,</span> <span class="n">password</span><span class="p">,</span> <span class="n">smtp_host</span><span class="p">,</span> <span class="n">smtp_port</span> <span class="ow">or</span> <span class="mi">587</span><span class="p">,</span> <span class="n">ssl_context</span><span class="p">)</span>
+        <span class="k">return</span>
+
     <span class="n">resolved_from</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">from_addr</span>
         <span class="ow">or</span> <span class="n">_getenv_email</span><span class="p">(</span>
-            <span class="s2">&quot;SCITEX_NOTIFICATION_EMAIL_FROM&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;SCITEX_SCHOLAR_EMAIL_NOREPLY&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;SCITEX_SCHOLAR_FROM_EMAIL_ADDRESS&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;SCITEX_EMAIL_NOREPLY&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;SCITEX_EMAIL_AGENT&quot;</span><span class="p">,</span>
+            <span class="s2">"SCITEX_NOTIFICATION_EMAIL_FROM"</span><span class="p">,</span>
+            <span class="s2">"SCITEX_SCHOLAR_EMAIL_NOREPLY"</span><span class="p">,</span>
+            <span class="s2">"SCITEX_SCHOLAR_FROM_EMAIL_ADDRESS"</span><span class="p">,</span>
+            <span class="s2">"SCITEX_EMAIL_NOREPLY"</span><span class="p">,</span>
+            <span class="s2">"SCITEX_EMAIL_AGENT"</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="ow">or</span> <span class="s2">&quot;no-reply@scitex.ai&quot;</span>
+        <span class="ow">or</span> <span class="s2">"no-reply@scitex.ai"</span>
     <span class="p">)</span>
 
     <span class="n">resolved_password</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">password</span>
         <span class="ow">or</span> <span class="n">_getenv_email</span><span class="p">(</span>
-            <span class="s2">&quot;SCITEX_NOTIFICATION_EMAIL_PASSWORD&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;SCITEX_SCHOLAR_EMAIL_PASSWORD&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;SCITEX_SCHOLAR_FROM_EMAIL_PASSWORD&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;SCITEX_EMAIL_PASSWORD&quot;</span><span class="p">,</span>
+            <span class="s2">"SCITEX_NOTIFICATION_EMAIL_PASSWORD"</span><span class="p">,</span>
+            <span class="s2">"SCITEX_SCHOLAR_EMAIL_PASSWORD"</span><span class="p">,</span>
+            <span class="s2">"SCITEX_SCHOLAR_FROM_EMAIL_PASSWORD"</span><span class="p">,</span>
+            <span class="s2">"SCITEX_EMAIL_PASSWORD"</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="ow">or</span> <span class="s2">&quot;&quot;</span>
+        <span class="ow">or</span> <span class="s2">""</span>
     <span class="p">)</span>
 
     <span class="n">resolved_host</span> <span class="o">=</span> <span class="p">(</span>
         <span class="n">smtp_host</span>
         <span class="ow">or</span> <span class="n">_getenv_email</span><span class="p">(</span>
-            <span class="s2">&quot;SCITEX_NOTIFICATION_EMAIL_SMTP_HOST&quot;</span><span class="p">,</span>
+            <span class="s2">"SCITEX_NOTIFICATION_EMAIL_SMTP_HOST"</span><span class="p">,</span>
         <span class="p">)</span>
-        <span class="ow">or</span> <span class="s2">&quot;smtp.gmail.com&quot;</span>
+        <span class="ow">or</span> <span class="s2">"smtp.gmail.com"</span>
     <span class="p">)</span>
 
     <span class="n">resolved_port</span> <span class="o">=</span> <span class="n">smtp_port</span>
     <span class="k">if</span> <span class="n">resolved_port</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-        <span class="n">port_str</span> <span class="o">=</span> <span class="n">_getenv_email</span><span class="p">(</span><span class="s2">&quot;SCITEX_NOTIFICATION_EMAIL_SMTP_PORT&quot;</span><span class="p">)</span>
+        <span class="n">port_str</span> <span class="o">=</span> <span class="n">_getenv_email</span><span class="p">(</span><span class="s2">"SCITEX_NOTIFICATION_EMAIL_SMTP_PORT"</span><span class="p">)</span>
         <span class="n">resolved_port</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">port_str</span><span class="p">)</span> <span class="k">if</span> <span class="n">port_str</span> <span class="k">else</span> <span class="mi">587</span>
 
-    <span class="n">msg</span> <span class="o">=</span> <span class="n">MIMEText</span><span class="p">(</span><span class="n">body</span><span class="p">)</span>
-    <span class="n">msg</span><span class="p">[</span><span class="s2">&quot;Subject&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">subject</span>
-    <span class="n">msg</span><span class="p">[</span><span class="s2">&quot;From&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">resolved_from</span>
-    <span class="n">msg</span><span class="p">[</span><span class="s2">&quot;To&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">to</span>
+    <span class="n">msg</span> <span class="o">=</span> <span class="n">_build_message</span><span class="p">(</span>
+        <span class="n">to</span><span class="p">,</span>
+        <span class="n">subject</span><span class="p">,</span>
+        <span class="n">body</span><span class="p">,</span>
+        <span class="n">resolved_from</span><span class="p">,</span>
+        <span class="n">message_id</span><span class="p">,</span>
+        <span class="n">from_name</span><span class="p">,</span>
+        <span class="n">html_body</span><span class="p">,</span>
+        <span class="n">attachments</span><span class="p">,</span>
+        <span class="n">in_reply_to</span><span class="o">=</span><span class="n">in_reply_to</span><span class="p">,</span>
+        <span class="n">references</span><span class="o">=</span><span class="n">references</span><span class="p">,</span>
+        <span class="n">header_from</span><span class="o">=</span><span class="n">header_from</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">_deliver</span><span class="p">(</span>
+        <span class="n">msg</span><span class="p">,</span>
+        <span class="n">to</span><span class="p">,</span>
+        <span class="n">resolved_from</span><span class="p">,</span>
+        <span class="n">resolved_password</span><span class="p">,</span>
+        <span class="n">resolved_host</span><span class="p">,</span>
+        <span class="n">resolved_port</span><span class="p">,</span>
+        <span class="n">ssl_context</span><span class="p">,</span>
+    <span class="p">)</span>
 
-    <span class="k">with</span> <span class="n">smtplib</span><span class="o">.</span><span class="n">SMTP</span><span class="p">(</span><span class="n">resolved_host</span><span class="p">,</span> <span class="n">resolved_port</span><span class="p">)</span> <span class="k">as</span> <span class="n">server</span><span class="p">:</span>
-        <span class="n">server</span><span class="o">.</span><span class="n">starttls</span><span class="p">()</span>
-        <span class="k">if</span> <span class="n">resolved_password</span><span class="p">:</span>
-            <span class="n">server</span><span class="o">.</span><span class="n">login</span><span class="p">(</span><span class="n">resolved_from</span><span class="p">,</span> <span class="n">resolved_password</span><span class="p">)</span>
-        <span class="n">server</span><span class="o">.</span><span class="n">send_message</span><span class="p">(</span><span class="n">msg</span><span class="p">)</span>
+
+<div class="viewcode-block" id="send_email">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification._backends.send_email">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">send_email</span><span class="p">(</span>
+    <span class="n">to</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">subject</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">from_addr</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">password</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">smtp_host</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">smtp_port</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">message_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">from_name</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">ssl_context</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ssl</span><span class="o">.</span><span class="n">SSLContext</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">html_body</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">attachments</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">in_reply_to</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">references</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">header_from</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Send a plain-text email synchronously with explicit credentials.</span>
+
+<span class="sd">    Public, side-channel-free wrapper over :func:`_send_email`. Unlike the</span>
+<span class="sd">    env-driven :class:`EmailBackend` (which resolves ``from``/``password``</span>
+<span class="sd">    from *independent* fallback chains and so can pair a sender from one</span>
+<span class="sd">    identity with a password from another), every field here is passed in</span>
+<span class="sd">    by the caller — the caller owns the coherent identity. Each argument</span>
+<span class="sd">    left ``None`` still falls back to the ``SCITEX_NOTIFICATION_EMAIL_*``</span>
+<span class="sd">    env chain documented on :func:`_send_email`.</span>
+
+<span class="sd">    Pass ``message_id`` (``&lt;local@domain&gt;``) to fix the ``Message-ID``</span>
+<span class="sd">    header, so replies can later be matched via ``In-Reply-To``.</span>
+<span class="sd">    Pass ``in_reply_to`` (the parent Message-ID) and optionally</span>
+<span class="sd">    ``references`` (the parent's chain) to send a reply that mail clients</span>
+<span class="sd">    keep in the same conversation; use :func:`reply_subject` for the subject.</span>
+<span class="sd">    Pass ``from_name`` to show a display name (``"Name" &lt;from_addr&gt;``) in the</span>
+<span class="sd">    ``From`` header; the SMTP login and envelope sender stay ``from_addr``.</span>
+<span class="sd">    Pass ``header_from`` (a ``+tag`` variant of ``from_addr``, for example</span>
+<span class="sd">    ``agent+worker-1@example.org``) to show that address in ``From``. Mail apps</span>
+<span class="sd">    that replace the display name with their address-book name, such as</span>
+<span class="sd">    Thunderbird, then still tell several senders of one mailbox apart. Login and</span>
+<span class="sd">    envelope sender stay ``from_addr``, and ``Reply-To`` brings replies there.</span>
+<span class="sd">    STARTTLS verifies the server certificate (``ssl.create_default_context()``</span>
+<span class="sd">    unless ``ssl_context`` is given). Pass ``html_body`` to add an HTML</span>
+<span class="sd">    alternative of the same content (``multipart/alternative``, plain first);</span>
+<span class="sd">    for a template, :func:`~scitex_notification.render_message_html` builds it.</span>
+<span class="sd">    Pass ``attachments`` (paths or :class:`~scitex_notification.Attachment`)</span>
+<span class="sd">    to embed images inline in the HTML part and attach PDFs; they are checked</span>
+<span class="sd">    before connecting (see :func:`~scitex_notification.check_attachments`).</span>
+
+<span class="sd">    Raises any ``smtplib`` error on failure (fail-loud — no silent ``False``).</span>
+<span class="sd">    """</span>
+    <span class="n">_send_email</span><span class="p">(</span>
+        <span class="n">to</span><span class="o">=</span><span class="n">to</span><span class="p">,</span>
+        <span class="n">subject</span><span class="o">=</span><span class="n">subject</span><span class="p">,</span>
+        <span class="n">body</span><span class="o">=</span><span class="n">body</span><span class="p">,</span>
+        <span class="n">from_addr</span><span class="o">=</span><span class="n">from_addr</span><span class="p">,</span>
+        <span class="n">password</span><span class="o">=</span><span class="n">password</span><span class="p">,</span>
+        <span class="n">smtp_host</span><span class="o">=</span><span class="n">smtp_host</span><span class="p">,</span>
+        <span class="n">smtp_port</span><span class="o">=</span><span class="n">smtp_port</span><span class="p">,</span>
+        <span class="n">message_id</span><span class="o">=</span><span class="n">message_id</span><span class="p">,</span>
+        <span class="n">from_name</span><span class="o">=</span><span class="n">from_name</span><span class="p">,</span>
+        <span class="n">ssl_context</span><span class="o">=</span><span class="n">ssl_context</span><span class="p">,</span>
+        <span class="n">html_body</span><span class="o">=</span><span class="n">html_body</span><span class="p">,</span>
+        <span class="n">attachments</span><span class="o">=</span><span class="n">attachments</span><span class="p">,</span>
+        <span class="n">in_reply_to</span><span class="o">=</span><span class="n">in_reply_to</span><span class="p">,</span>
+        <span class="n">references</span><span class="o">=</span><span class="n">references</span><span class="p">,</span>
+        <span class="n">header_from</span><span class="o">=</span><span class="n">header_from</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
 
 
 <div class="viewcode-block" id="EmailBackend">
 <a class="viewcode-back" href="../../../api/backends.html#scitex_notification._backends.EmailBackend">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">EmailBackend</span><span class="p">(</span><span class="n">BaseNotifyBackend</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Email notification via SMTP (stdlib smtplib).&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Email notification via SMTP (stdlib smtplib)."""</span>
 
-    <span class="n">name</span> <span class="o">=</span> <span class="s2">&quot;email&quot;</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="s2">"email"</span>
 
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -200,14 +499,14 @@
         <span class="n">sender</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">):</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">recipient</span> <span class="o">=</span> <span class="n">recipient</span> <span class="ow">or</span> <span class="n">_getenv_email</span><span class="p">(</span>
-            <span class="s2">&quot;SCITEX_NOTIFICATION_EMAIL_TO&quot;</span><span class="p">,</span>
+            <span class="s2">"SCITEX_NOTIFICATION_EMAIL_TO"</span><span class="p">,</span>
         <span class="p">)</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">sender</span> <span class="o">=</span> <span class="n">sender</span> <span class="ow">or</span> <span class="n">_getenv_email</span><span class="p">(</span>
-            <span class="s2">&quot;SCITEX_NOTIFICATION_EMAIL_FROM&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;SCITEX_SCHOLAR_EMAIL_NOREPLY&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;SCITEX_SCHOLAR_FROM_EMAIL_ADDRESS&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;SCITEX_EMAIL_NOREPLY&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;SCITEX_EMAIL_AGENT&quot;</span><span class="p">,</span>
+            <span class="s2">"SCITEX_NOTIFICATION_EMAIL_FROM"</span><span class="p">,</span>
+            <span class="s2">"SCITEX_SCHOLAR_EMAIL_NOREPLY"</span><span class="p">,</span>
+            <span class="s2">"SCITEX_SCHOLAR_FROM_EMAIL_ADDRESS"</span><span class="p">,</span>
+            <span class="s2">"SCITEX_EMAIL_NOREPLY"</span><span class="p">,</span>
+            <span class="s2">"SCITEX_EMAIL_AGENT"</span><span class="p">,</span>
         <span class="p">)</span>
 
 <div class="viewcode-block" id="EmailBackend.is_available">
@@ -215,19 +514,19 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">is_available</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
         <span class="n">has_from</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span>
             <span class="n">_getenv_email</span><span class="p">(</span>
-                <span class="s2">&quot;SCITEX_NOTIFICATION_EMAIL_FROM&quot;</span><span class="p">,</span>
-                <span class="s2">&quot;SCITEX_SCHOLAR_EMAIL_NOREPLY&quot;</span><span class="p">,</span>
-                <span class="s2">&quot;SCITEX_SCHOLAR_FROM_EMAIL_ADDRESS&quot;</span><span class="p">,</span>
-                <span class="s2">&quot;SCITEX_EMAIL_NOREPLY&quot;</span><span class="p">,</span>
-                <span class="s2">&quot;SCITEX_EMAIL_AGENT&quot;</span><span class="p">,</span>
+                <span class="s2">"SCITEX_NOTIFICATION_EMAIL_FROM"</span><span class="p">,</span>
+                <span class="s2">"SCITEX_SCHOLAR_EMAIL_NOREPLY"</span><span class="p">,</span>
+                <span class="s2">"SCITEX_SCHOLAR_FROM_EMAIL_ADDRESS"</span><span class="p">,</span>
+                <span class="s2">"SCITEX_EMAIL_NOREPLY"</span><span class="p">,</span>
+                <span class="s2">"SCITEX_EMAIL_AGENT"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="p">)</span>
         <span class="n">has_password</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span>
             <span class="n">_getenv_email</span><span class="p">(</span>
-                <span class="s2">&quot;SCITEX_NOTIFICATION_EMAIL_PASSWORD&quot;</span><span class="p">,</span>
-                <span class="s2">&quot;SCITEX_SCHOLAR_EMAIL_PASSWORD&quot;</span><span class="p">,</span>
-                <span class="s2">&quot;SCITEX_SCHOLAR_FROM_EMAIL_PASSWORD&quot;</span><span class="p">,</span>
-                <span class="s2">&quot;SCITEX_EMAIL_PASSWORD&quot;</span><span class="p">,</span>
+                <span class="s2">"SCITEX_NOTIFICATION_EMAIL_PASSWORD"</span><span class="p">,</span>
+                <span class="s2">"SCITEX_SCHOLAR_EMAIL_PASSWORD"</span><span class="p">,</span>
+                <span class="s2">"SCITEX_SCHOLAR_FROM_EMAIL_PASSWORD"</span><span class="p">,</span>
+                <span class="s2">"SCITEX_EMAIL_PASSWORD"</span><span class="p">,</span>
             <span class="p">)</span>
         <span class="p">)</span>
         <span class="k">return</span> <span class="n">has_from</span> <span class="ow">and</span> <span class="n">has_password</span></div>
@@ -243,14 +542,14 @@
         <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NotifyResult</span><span class="p">:</span>
         <span class="k">try</span><span class="p">:</span>
-            <span class="n">recipient</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;recipient&quot;</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">recipient</span><span class="p">)</span>
+            <span class="n">recipient</span> <span class="o">=</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"recipient"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">recipient</span><span class="p">)</span>
             <span class="k">if</span> <span class="ow">not</span> <span class="n">recipient</span><span class="p">:</span>
                 <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="s2">&quot;No recipient configured. Set SCITEX_NOTIFICATION_EMAIL_TO &quot;</span>
-                    <span class="s2">&quot;or pass recipient= to EmailBackend().&quot;</span>
+                    <span class="s2">"No recipient configured. Set SCITEX_NOTIFICATION_EMAIL_TO "</span>
+                    <span class="s2">"or pass recipient= to EmailBackend()."</span>
                 <span class="p">)</span>
 
-            <span class="n">subject</span> <span class="o">=</span> <span class="n">title</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">&quot;[SciTeX] </span><span class="si">{</span><span class="n">level</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s2">&quot;</span>
+            <span class="n">subject</span> <span class="o">=</span> <span class="n">title</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"[SciTeX] </span><span class="si">{</span><span class="n">level</span><span class="o">.</span><span class="n">value</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span>
 
             <span class="n">loop</span> <span class="o">=</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">get_event_loop</span><span class="p">()</span>
             <span class="k">await</span> <span class="n">loop</span><span class="o">.</span><span class="n">run_in_executor</span><span class="p">(</span>

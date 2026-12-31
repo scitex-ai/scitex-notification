@@ -5,14 +5,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Index &mdash; scitex-notification 0.2.8 documentation</title>
+  <title>Index &mdash; scitex-notification 0.14.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
 
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=b01fafc3"></script>
+      <script src="_static/documentation_options.js?v=49218dbd"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/js/theme.js"></script>
@@ -44,6 +44,7 @@
 <li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
 <li class="toctree-l1"><a class="reference internal" href="backends.html">Backends</a></li>
 <li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="calendar_setup.html">Google Calendar Channel Setup</a></li>
 <li class="toctree-l1"><a class="reference internal" href="env_vars.html">Environment Variables</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -87,14 +88,21 @@
  | <a href="#C"><strong>C</strong></a>
  | <a href="#D"><strong>D</strong></a>
  | <a href="#E"><strong>E</strong></a>
+ | <a href="#F"><strong>F</strong></a>
  | <a href="#G"><strong>G</strong></a>
+ | <a href="#H"><strong>H</strong></a>
  | <a href="#I"><strong>I</strong></a>
+ | <a href="#K"><strong>K</strong></a>
  | <a href="#L"><strong>L</strong></a>
  | <a href="#M"><strong>M</strong></a>
  | <a href="#N"><strong>N</strong></a>
+ | <a href="#O"><strong>O</strong></a>
  | <a href="#P"><strong>P</strong></a>
+ | <a href="#R"><strong>R</strong></a>
  | <a href="#S"><strong>S</strong></a>
  | <a href="#T"><strong>T</strong></a>
+ | <a href="#U"><strong>U</strong></a>
+ | <a href="#V"><strong>V</strong></a>
  | <a href="#W"><strong>W</strong></a>
  
 </div>
@@ -102,21 +110,73 @@
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/backends.html#scitex_notification._backends.EmacsBackend.__init__">__init__() (scitex_notification._backends.EmacsBackend method)</a>
+
+      <ul>
+        <li><a href="api/backends.html#scitex_notification._backends.MatplotlibBackend.__init__">(scitex_notification._backends.MatplotlibBackend method)</a>
 </li>
+        <li><a href="api/backends.html#scitex_notification._backends.PlaywrightBackend.__init__">(scitex_notification._backends.PlaywrightBackend method)</a>
+</li>
+      </ul></li>
   </ul></td>
 </tr></table>
 
 <h2 id="A">A</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.add_milestone">add_milestone() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.AgentInboxWatchConfig.agent">agent (scitex_notification.AgentInboxWatchConfig attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.AgentUpdateConfig.agent">(scitex_notification.AgentUpdateConfig attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api/scitex_notification.html#scitex_notification.agent_inbox_cron_line">agent_inbox_cron_line() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.AgentInboxWatchConfig">AgentInboxWatchConfig (class in scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingConfig.agents">agents (scitex_notification.FilingConfig attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.AgentUpdateConfig">AgentUpdateConfig (class in scitex_notification)</a>
+</li>
       <li><a href="api/scitex_notification.html#scitex_notification.alert">alert() (in module scitex_notification)</a>
 </li>
       <li><a href="api/scitex_notification.html#scitex_notification.alert_async">alert_async() (in module scitex_notification)</a>
 </li>
-      <li><a href="api/backends.html#scitex_notification._backends.AudioBackend">AudioBackend (class in scitex_notification._backends)</a>
+      <li><a href="api/scitex_notification.html#scitex_notification.RateLimiter.allow">allow() (scitex_notification.RateLimiter method)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.ArchivePlan.applied">applied (scitex_notification.ArchivePlan attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.FilingPlan.applied">(scitex_notification.FilingPlan attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api/scitex_notification.html#scitex_notification.archive_processed">archive_processed() (in module scitex_notification)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.ArchivePlan">ArchivePlan (class in scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.ArchiveRefused">ArchiveRefused</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingConfig.as_dict">as_dict() (scitex_notification.FilingConfig method)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.FilingPlan.as_dict">(scitex_notification.FilingPlan method)</a>
+</li>
+        <li><a href="api/scitex_notification.html#scitex_notification.PlacedDraft.as_dict">(scitex_notification.PlacedDraft method)</a>
+</li>
+      </ul></li>
+      <li><a href="api/scitex_notification.html#scitex_notification.PlacedDraft.at">at (scitex_notification.PlacedDraft attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Attachment">Attachment (class in scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.AttachmentError">AttachmentError</a>
+</li>
+      <li><a href="api/backends.html#scitex_notification._backends.AudioBackend">AudioBackend (class in scitex_notification._backends)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.authorize_calendar">authorize_calendar() (in module scitex_notification)</a>
+</li>
       <li><a href="api/scitex_notification.html#scitex_notification.available_backends">available_backends() (in module scitex_notification)</a>
 
       <ul>
@@ -133,9 +193,19 @@
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/backends.html#scitex_notification._backends.NotifyResult.backend">backend (scitex_notification._backends.NotifyResult attribute)</a>
 </li>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingConfig.backlog_days">backlog_days (scitex_notification.FilingConfig attribute)</a>
+</li>
+      <li><a href="api/backends.html#scitex_notification._backends.BaseNotifyBackend">BaseNotifyBackend (class in scitex_notification._backends)</a>
+</li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="api/backends.html#scitex_notification._backends.BaseNotifyBackend">BaseNotifyBackend (class in scitex_notification._backends)</a>
+      <li><a href="api/scitex_notification.html#scitex_notification.ArchivePlan.bound_uid">bound_uid (scitex_notification.ArchivePlan attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.build_agent_notice">build_agent_notice() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.build_draft">build_draft() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.build_milestone_event">build_milestone_event() (in module scitex_notification)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -143,11 +213,39 @@
 <h2 id="C">C</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.CalendarError">CalendarError</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.CalendarInputError">CalendarInputError</a>
+</li>
       <li><a href="api/scitex_notification.html#scitex_notification.call">call() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.call_async">call_async() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Draft.cc">cc (scitex_notification.Draft attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.check_agent_inbox">check_agent_inbox() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.check_attachments">check_attachments() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.check_imap_command">check_imap_command() (in module scitex_notification)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="api/scitex_notification.html#scitex_notification.call_async">call_async() (in module scitex_notification)</a>
+      <li><a href="api/scitex_notification.html#scitex_notification.CoverSheet.coerce">coerce() (scitex_notification.CoverSheet class method)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.connect_drafts_imap">connect_drafts_imap() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Attachment.content_id">content_id (scitex_notification.Attachment attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Attachment.content_type">content_type (scitex_notification.Attachment attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.MessageImage.content_type">(scitex_notification.MessageImage attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api/scitex_notification.html#scitex_notification.MessageImage.converted_from">converted_from (scitex_notification.MessageImage attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.CoverSheet">CoverSheet (class in scitex_notification)</a>
 </li>
       <li><a href="api/backends.html#scitex_notification._backends.NotifyLevel.CRITICAL">CRITICAL (scitex_notification._backends.NotifyLevel attribute)</a>
 </li>
@@ -157,11 +255,41 @@
 <h2 id="D">D</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
-      <li><a href="api/backends.html#scitex_notification._backends.DesktopBackend">DesktopBackend (class in scitex_notification._backends)</a>
+      <li><a href="api/scitex_notification.html#scitex_notification.Attachment.data">data (scitex_notification.Attachment attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.MessageImage.data">(scitex_notification.MessageImage attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingConfig.default_folder">default_folder (scitex_notification.FilingConfig attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.deliver_agent_notice">deliver_agent_notice() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/backends.html#scitex_notification._backends.NotifyResult.delivery_id">delivery_id (scitex_notification._backends.NotifyResult attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Profile.describe">describe() (scitex_notification.Profile method)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.describe_plan">describe_plan() (in module scitex_notification)</a>
 </li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/backends.html#scitex_notification._backends.DesktopBackend">DesktopBackend (class in scitex_notification._backends)</a>
+</li>
       <li><a href="api/backends.html#scitex_notification._backends.NotifyResult.details">details (scitex_notification._backends.NotifyResult attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.DocumentError">DocumentError</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Draft">Draft (class in scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Draft.draft_id">draft_id (scitex_notification.Draft attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.PlacedDraft.draft_id">(scitex_notification.PlacedDraft attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api/scitex_notification.html#scitex_notification.DraftRefused">DraftRefused</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.AgentUpdateConfig.dry_run">dry_run (scitex_notification.AgentUpdateConfig attribute)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -169,15 +297,77 @@
 <h2 id="E">E</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.edit_milestone">edit_milestone() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.ArchivePlan.eligible">eligible (scitex_notification.ArchivePlan attribute)</a>
+</li>
       <li><a href="api/backends.html#scitex_notification._backends.EmacsBackend">EmacsBackend (class in scitex_notification._backends)</a>
 </li>
       <li><a href="api/backends.html#scitex_notification._backends.EmailBackend">EmailBackend (class in scitex_notification._backends)</a>
 </li>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingConfig.enabled">enabled (scitex_notification.FilingConfig attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.FilingPlan.enabled">(scitex_notification.FilingPlan attribute)</a>
+</li>
+      </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/backends.html#scitex_notification._backends.NotifyLevel.ERROR">ERROR (scitex_notification._backends.NotifyLevel attribute)</a>
 </li>
       <li><a href="api/backends.html#scitex_notification._backends.NotifyResult.error">error (scitex_notification._backends.NotifyResult attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.FilingPlan.error">(scitex_notification.FilingPlan attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api/backends.html#scitex_notification._backends.NotifyResult.error_code">error_code (scitex_notification._backends.NotifyResult attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.AgentUpdateConfig.event_prefix">event_prefix (scitex_notification.AgentUpdateConfig attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.extract_message_images">extract_message_images() (in module scitex_notification)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="F">F</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.FaxNumberError">FaxNumberError</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.fetch_remote_image">fetch_remote_image() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.file_notices">file_notices() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Attachment.filename">filename (scitex_notification.Attachment attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.MessageImage.filename">(scitex_notification.MessageImage attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingConfig">FilingConfig (class in scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingConfigError">FilingConfigError</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingPlan">FilingPlan (class in scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingRefused">FilingRefused</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingPlan.folders">folders (scitex_notification.FilingPlan attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Profile.from_addr">from_addr (scitex_notification.Profile attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.CoverSheet.from_email">from_email (scitex_notification.CoverSheet attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.CoverSheet.from_name">from_name (scitex_notification.CoverSheet attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.Profile.from_name">(scitex_notification.Profile attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api/scitex_notification.html#scitex_notification.CoverSheet.from_number">from_number (scitex_notification.CoverSheet attribute)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -187,11 +377,31 @@
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/backends.html#scitex_notification._backends.get_backend">get_backend() (in module scitex_notification._backends)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/mcp.html#scitex_notification._mcp.get_config_handler">get_config_handler() (in module scitex_notification._mcp)</a>
 </li>
+      <li><a href="api/scitex_notification.html#scitex_notification.get_document_status">get_document_status() (in module scitex_notification)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.get_profile">get_profile() (in module scitex_notification)</a>
+</li>
       <li><a href="api/mcp.html#scitex_notification._mcp.get_tool_schemas">get_tool_schemas() (in module scitex_notification._mcp)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.GuardedIMAP4_SSL">GuardedIMAP4_SSL (class in scitex_notification)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="H">H</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.RateLimiter.hold">hold() (scitex_notification.RateLimiter method)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.AgentUpdateConfig.host">host (scitex_notification.AgentUpdateConfig attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.PlacedDraft.how">how (scitex_notification.PlacedDraft attribute)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -199,7 +409,13 @@
 <h2 id="I">I</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/backends.html#scitex_notification._backends.NotifyResult.idempotency_key">idempotency_key (scitex_notification._backends.NotifyResult attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.AgentInboxWatchConfig.inbox_script">inbox_script (scitex_notification.AgentInboxWatchConfig attribute)</a>
+</li>
       <li><a href="api/backends.html#scitex_notification._backends.NotifyLevel.INFO">INFO (scitex_notification._backends.NotifyLevel attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Attachment.inline">inline (scitex_notification.Attachment property)</a>
 </li>
       <li><a href="api/backends.html#scitex_notification._backends.AudioBackend.is_available">is_available() (scitex_notification._backends.AudioBackend method)</a>
 
@@ -226,22 +442,96 @@
   </ul></td>
 </tr></table>
 
+<h2 id="K">K</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingConfig.keep_open_questions">keep_open_questions (scitex_notification.FilingConfig attribute)</a>
+</li>
+  </ul></td>
+</tr></table>
+
 <h2 id="L">L</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/mcp.html#scitex_notification._mcp.list_backends_handler">list_backends_handler() (in module scitex_notification._mcp)</a>
 </li>
+      <li><a href="api/scitex_notification.html#scitex_notification.list_calendars">list_calendars() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.list_document_jobs">list_document_jobs() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.list_drafts">list_drafts() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.list_events">list_events() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.list_filing_folders">list_filing_folders() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.list_templates">list_templates() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.load_agent_inbox_watch_config">load_agent_inbox_watch_config() (in module scitex_notification)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.load_agent_update_config">load_agent_update_config() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.load_attachment">load_attachment() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.load_credentials">load_credentials() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.load_filing_config">load_filing_config() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.load_message_data">load_message_data() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.local_path_map">local_path_map() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.ArchivePlan.log_path">log_path (scitex_notification.ArchivePlan attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.FilingPlan.log_path">(scitex_notification.FilingPlan attribute)</a>
+</li>
+      </ul></li>
   </ul></td>
 </tr></table>
 
 <h2 id="M">M</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.ArchivePlan.mailbox">mailbox (scitex_notification.ArchivePlan attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.PlacedDraft.mailbox">(scitex_notification.PlacedDraft attribute)</a>
+</li>
+      </ul></li>
       <li><a href="api/mcp.html#scitex_notification.mcp_server.main">main() (in module scitex_notification.mcp_server)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.make_attachment">make_attachment() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.map_posix_path">map_posix_path() (in module scitex_notification)</a>
 </li>
       <li><a href="api/backends.html#scitex_notification._backends.MatplotlibBackend">MatplotlibBackend (class in scitex_notification._backends)</a>
 </li>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingConfig.max_messages">max_messages (scitex_notification.FilingConfig attribute)</a>
+</li>
       <li><a href="api/backends.html#scitex_notification._backends.NotifyResult.message">message (scitex_notification._backends.NotifyResult attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.CoverSheet.message">(scitex_notification.CoverSheet attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Draft.message_id">message_id (scitex_notification.Draft attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.PlacedDraft.message_id_sha256">message_id_sha256 (scitex_notification.PlacedDraft attribute)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.MessageFormatError">MessageFormatError</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.MessageImage">MessageImage (class in scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.ArchivePlan.method">method (scitex_notification.ArchivePlan attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingConfig.min_age_hours">min_age_hours (scitex_notification.FilingConfig attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.AgentInboxWatchConfig.minutes">minutes (scitex_notification.AgentInboxWatchConfig attribute)</a>
 </li>
       <li>
     module
@@ -254,6 +544,12 @@
         <li><a href="api/mcp.html#module-scitex_notification._mcp">scitex_notification._mcp</a>
 </li>
         <li><a href="api/mcp.html#module-scitex_notification.mcp_server">scitex_notification.mcp_server</a>
+</li>
+      </ul></li>
+      <li><a href="api/scitex_notification.html#scitex_notification.ArchivePlan.moved">moved (scitex_notification.ArchivePlan attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.FilingPlan.moved">(scitex_notification.FilingPlan attribute)</a>
 </li>
       </ul></li>
   </ul></td>
@@ -283,9 +579,17 @@
 </li>
         <li><a href="api/backends.html#scitex_notification._backends.WebhookBackend.name">(scitex_notification._backends.WebhookBackend attribute)</a>
 </li>
+        <li><a href="api/scitex_notification.html#scitex_notification.Profile.name">(scitex_notification.Profile attribute)</a>
+</li>
       </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingConfig.new_mail_only">new_mail_only (scitex_notification.FilingConfig attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.notice_warnings">notice_warnings() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.NoticeWarning">NoticeWarning</a>
+</li>
       <li><a href="api/scitex_notification.html#scitex_notification.notify">notify() (in module scitex_notification)</a>
 </li>
       <li><a href="api/mcp.html#scitex_notification._mcp.notify_handler">notify_handler() (in module scitex_notification._mcp)</a>
@@ -299,10 +603,74 @@
   </ul></td>
 </tr></table>
 
+<h2 id="O">O</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingConfig.only_seen">only_seen (scitex_notification.FilingConfig attribute)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.MessageImage.origin">origin (scitex_notification.MessageImage attribute)</a>
+</li>
+  </ul></td>
+</tr></table>
+
 <h2 id="P">P</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingPlan.parent">parent (scitex_notification.FilingPlan attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.parse_fax_number">parse_fax_number() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Profile.password">password (scitex_notification.Profile attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.RateLimiter.peek">peek() (scitex_notification.RateLimiter method)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.PlacedDraft">PlacedDraft (class in scitex_notification)</a>
+</li>
       <li><a href="api/backends.html#scitex_notification._backends.PlaywrightBackend">PlaywrightBackend (class in scitex_notification._backends)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Profile">Profile (class in scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.ProfileError">ProfileError</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.put_draft">put_draft() (in module scitex_notification)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="R">R</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.RateLimiter">RateLimiter (class in scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Draft.raw">raw (scitex_notification.Draft attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.receive_documents">receive_documents() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.AgentUpdateConfig.refs">refs (scitex_notification.AgentUpdateConfig attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.register_template">register_template() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.RemoteImageRefused">RemoteImageRefused</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.remove_milestone">remove_milestone() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.render_message_html">render_message_html() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.render_template">render_template() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.reply_headers">reply_headers() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.reply_subject">reply_subject() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.resolve_folder">resolve_folder() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingConfig.rules">rules (scitex_notification.FilingConfig attribute)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -310,6 +678,8 @@
 <h2 id="S">S</h2>
 <table style="width: 100%" class="indextable genindextable"><tr>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.scan_drafts">scan_drafts() (in module scitex_notification)</a>
+</li>
       <li>
     scitex_notification
 
@@ -338,6 +708,8 @@
         <li><a href="api/mcp.html#module-scitex_notification.mcp_server">module</a>
 </li>
       </ul></li>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingPlan.seen">seen (scitex_notification.FilingPlan attribute)</a>
+</li>
       <li><a href="api/backends.html#scitex_notification._backends.AudioBackend.send">send() (scitex_notification._backends.AudioBackend method)</a>
 
       <ul>
@@ -360,17 +732,63 @@
         <li><a href="api/backends.html#scitex_notification._backends.WebhookBackend.send">(scitex_notification._backends.WebhookBackend method)</a>
 </li>
       </ul></li>
+      <li><a href="api/scitex_notification.html#scitex_notification.send_document">send_document() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.send_email">send_email() (in module scitex_notification)</a>
+
+      <ul>
+        <li><a href="api/backends.html#scitex_notification._backends.send_email">(in module scitex_notification._backends)</a>
+</li>
+      </ul></li>
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.send_fax">send_fax() (in module scitex_notification)</a>
+</li>
       <li><a href="api/scitex_notification.html#scitex_notification.send_gmail">send_gmail() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.AgentUpdateConfig.send_script">send_script (scitex_notification.AgentUpdateConfig attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.send_with_profile">send_with_profile() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.set_draft_cc">set_draft_cc() (in module scitex_notification)</a>
 </li>
       <li><a href="api/mcp.html#scitex_notification.mcp_server.NotifyServer.setup_handlers">setup_handlers() (scitex_notification.mcp_server.NotifyServer method)</a>
 </li>
+      <li><a href="api/scitex_notification.html#scitex_notification.show_draft">show_draft() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.AgentInboxWatchConfig.since">since (scitex_notification.AgentInboxWatchConfig attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Attachment.size">size (scitex_notification.Attachment property)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.ArchivePlan.skipped">skipped (scitex_notification.ArchivePlan attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.FilingPlan.skipped">(scitex_notification.FilingPlan attribute)</a>
+</li>
+      </ul></li>
       <li><a href="api/scitex_notification.html#scitex_notification.sms">sms() (in module scitex_notification)</a>
 </li>
       <li><a href="api/scitex_notification.html#scitex_notification.sms_async">sms_async() (in module scitex_notification)</a>
 </li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Profile.smtp_host">smtp_host (scitex_notification.Profile attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Profile.smtp_port">smtp_port (scitex_notification.Profile attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.AgentUpdateConfig.smtp_profile">smtp_profile (scitex_notification.AgentUpdateConfig attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.MessageImage.source">source (scitex_notification.MessageImage attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.strip_reply_prefix">strip_reply_prefix() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.CoverSheet.subject">subject (scitex_notification.CoverSheet attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.Draft.subject">(scitex_notification.Draft attribute)</a>
+</li>
+      </ul></li>
       <li><a href="api/backends.html#scitex_notification._backends.NotifyResult.success">success (scitex_notification._backends.NotifyResult attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.RateLimiter.suppressed_count">suppressed_count() (scitex_notification.RateLimiter method)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -380,11 +798,55 @@
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/backends.html#scitex_notification._backends.TelegramBackend">TelegramBackend (class in scitex_notification._backends)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.thread_references">thread_references() (in module scitex_notification)</a>
+</li>
       <li><a href="api/backends.html#scitex_notification._backends.NotifyResult.timestamp">timestamp (scitex_notification._backends.NotifyResult attribute)</a>
 </li>
+      <li><a href="api/scitex_notification.html#scitex_notification.Draft.to">to (scitex_notification.Draft attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.Profile.to">(scitex_notification.Profile attribute)</a>
+</li>
+      </ul></li>
+      <li><a href="api/scitex_notification.html#scitex_notification.FilingPlan.to_move">to_move (scitex_notification.FilingPlan attribute)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.CoverSheet.to_name">to_name (scitex_notification.CoverSheet attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.ArchivePlan.trash">trash (scitex_notification.ArchivePlan attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.ArchivePlan.trash_display">trash_display (scitex_notification.ArchivePlan property)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.trash_drafts">trash_drafts() (in module scitex_notification)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.ArchivePlan.trash_found_by">trash_found_by (scitex_notification.ArchivePlan attribute)</a>
+</li>
       <li><a href="api/backends.html#scitex_notification._backends.TwilioBackend">TwilioBackend (class in scitex_notification._backends)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="U">U</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.PlacedDraft.uid">uid (scitex_notification.PlacedDraft attribute)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.ArchivePlan.uidvalidity">uidvalidity (scitex_notification.ArchivePlan attribute)</a>
+
+      <ul>
+        <li><a href="api/scitex_notification.html#scitex_notification.FilingPlan.uidvalidity">(scitex_notification.FilingPlan attribute)</a>
+</li>
+        <li><a href="api/scitex_notification.html#scitex_notification.PlacedDraft.uidvalidity">(scitex_notification.PlacedDraft attribute)</a>
+</li>
+      </ul></li>
+  </ul></td>
+</tr></table>
+
+<h2 id="V">V</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="api/scitex_notification.html#scitex_notification.validate_message">validate_message() (in module scitex_notification)</a>
 </li>
   </ul></td>
 </tr></table>
@@ -397,6 +859,8 @@
   </ul></td>
   <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="api/backends.html#scitex_notification._backends.WebhookBackend">WebhookBackend (class in scitex_notification._backends)</a>
+</li>
+      <li><a href="api/scitex_notification.html#scitex_notification.win_path_link">win_path_link() (in module scitex_notification)</a>
 </li>
   </ul></td>
 </tr></table>

@@ -5,14 +5,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_notification._mcp.handlers &mdash; scitex-notification 0.2.8 documentation</title>
+  <title>scitex_notification._mcp.handlers &mdash; scitex-notification 0.14.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=b01fafc3"></script>
+      <script src="../../../_static/documentation_options.js?v=49218dbd"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/js/theme.js"></script>
@@ -44,6 +44,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../backends.html">Backends</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../calendar_setup.html">Google Calendar Channel Setup</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../env_vars.html">Environment Variables</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -80,25 +81,56 @@
              
   <h1>Source code for scitex_notification._mcp.handlers</h1><div class="highlight"><pre>
 <span></span><span class="ch">#!/usr/bin/env python3</span>
-<span class="c1"># Timestamp: &quot;2026-03-16 (ywatanabe)&quot;</span>
+<span class="c1"># Timestamp: "2026-03-16 (ywatanabe)"</span>
 <span class="c1"># File: src/scitex_notification/_mcp/handlers.py</span>
 
-<span class="sd">&quot;&quot;&quot;MCP handlers for scitex-notification server.&quot;&quot;&quot;</span>
+<span class="sd">"""MCP handlers for scitex-notification server."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">inspect</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">datetime</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span>
 
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;notify_handler&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;notify_by_level_handler&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;list_backends_handler&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;available_backends_handler&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;get_config_handler&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;skills_list_handler&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;skills_get_handler&quot;</span><span class="p">,</span>
+    <span class="s2">"notify_handler"</span><span class="p">,</span>
+    <span class="s2">"notify_by_level_handler"</span><span class="p">,</span>
+    <span class="s2">"list_backends_handler"</span><span class="p">,</span>
+    <span class="s2">"available_backends_handler"</span><span class="p">,</span>
+    <span class="s2">"get_config_handler"</span><span class="p">,</span>
+    <span class="s2">"skills_list_handler"</span><span class="p">,</span>
+    <span class="s2">"skills_get_handler"</span><span class="p">,</span>
+    <span class="s2">"render_message_handler"</span><span class="p">,</span>
+    <span class="s2">"validate_message_handler"</span><span class="p">,</span>
+    <span class="s2">"send_agent_update_handler"</span><span class="p">,</span>
 <span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_constructor_kwargs</span><span class="p">(</span><span class="n">backend_cls</span><span class="p">:</span> <span class="nb">type</span><span class="p">,</span> <span class="n">kwargs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return only the kwargs that ``backend_cls.__init__`` actually accepts.</span>
+
+<span class="sd">    The MCP layer receives every tool argument as one flat mapping, but a</span>
+<span class="sd">    backend constructor is strict — ``WebhookBackend(url=None)``,</span>
+<span class="sd">    ``TelegramBackend(bot_token, chat_id)``. Forwarding a send-level argument</span>
+<span class="sd">    (``idempotency_key``, ``image_path``, ``voice_path``, ``document_path``)</span>
+<span class="sd">    into construction raises ``TypeError`` BEFORE ``send()`` runs, so the</span>
+<span class="sd">    notification is never attempted and the caller gets a generic failure with</span>
+<span class="sd">    no delivery receipt. Send-level arguments belong to ``send()``, which takes</span>
+<span class="sd">    ``**kwargs``.</span>
+
+<span class="sd">    The CLASS signature is inspected, not ``__init__``'s: a backend that</span>
+<span class="sd">    defines no ``__init__`` of its own inherits ``object.__init__``, whose</span>
+<span class="sd">    ``(self, /, *args, **kwargs)`` reads as "accepts anything" and leaks every</span>
+<span class="sd">    send-level argument into ``Backend(idempotency_key=...)`` — the same</span>
+<span class="sd">    ``TypeError`` this seam exists to prevent, one inheritance level down</span>
+<span class="sd">    (``DesktopBackend`` is the live case). Inspecting the class resolves</span>
+<span class="sd">    through the MRO and excludes ``self``, so only a backend that genuinely</span>
+<span class="sd">    declares ``**kwargs`` receives the whole mapping.</span>
+<span class="sd">    """</span>
+    <span class="n">params</span> <span class="o">=</span> <span class="n">inspect</span><span class="o">.</span><span class="n">signature</span><span class="p">(</span><span class="n">backend_cls</span><span class="p">)</span><span class="o">.</span><span class="n">parameters</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">kind</span> <span class="ow">is</span> <span class="n">inspect</span><span class="o">.</span><span class="n">Parameter</span><span class="o">.</span><span class="n">VAR_KEYWORD</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">params</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
+        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">kwargs</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">params</span><span class="p">}</span>
 
 
 <div class="viewcode-block" id="notify_handler">
@@ -106,13 +138,16 @@
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">notify_handler</span><span class="p">(</span>
     <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">title</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">level</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;info&quot;</span><span class="p">,</span>
+    <span class="n">level</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"info"</span><span class="p">,</span>
     <span class="n">backend</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">backends</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">timeout</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">5.0</span><span class="p">,</span>
+    <span class="n">timeout</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Send notification via specified backend(s).&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Send via every given backend; there is no fallback to other ones.</span>
+
+<span class="sd">    ``timeout`` (popup seconds) left out: the backend's configured value.</span>
+<span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.._backends</span><span class="w"> </span><span class="kn">import</span> <span class="n">BACKENDS</span><span class="p">,</span> <span class="n">NotifyLevel</span><span class="p">,</span> <span class="n">get_backend</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.._backends._config</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_config</span>
 
@@ -132,6 +167,10 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">backend_list</span> <span class="o">=</span> <span class="p">[</span><span class="n">config</span><span class="o">.</span><span class="n">default_backend</span><span class="p">]</span>
 
+        <span class="n">send_kwargs</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">kwargs</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">timeout</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">send_kwargs</span><span class="p">[</span><span class="s2">"timeout"</span><span class="p">]</span> <span class="o">=</span> <span class="n">timeout</span>
+
         <span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="n">success_count</span> <span class="o">=</span> <span class="mi">0</span>
 
@@ -140,28 +179,33 @@
                 <span class="k">if</span> <span class="n">backend_name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">BACKENDS</span><span class="p">:</span>
                     <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                         <span class="p">{</span>
-                            <span class="s2">&quot;backend&quot;</span><span class="p">:</span> <span class="n">backend_name</span><span class="p">,</span>
-                            <span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-                            <span class="s2">&quot;error&quot;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;Unknown backend: </span><span class="si">{</span><span class="n">backend_name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                            <span class="s2">"backend"</span><span class="p">:</span> <span class="n">backend_name</span><span class="p">,</span>
+                            <span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+                            <span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"Unknown backend: </span><span class="si">{</span><span class="n">backend_name</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
                         <span class="p">}</span>
                     <span class="p">)</span>
                     <span class="k">continue</span>
 
-                <span class="n">b</span> <span class="o">=</span> <span class="n">get_backend</span><span class="p">(</span><span class="n">backend_name</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+                <span class="n">b</span> <span class="o">=</span> <span class="n">get_backend</span><span class="p">(</span>
+                    <span class="n">backend_name</span><span class="p">,</span>
+                    <span class="o">**</span><span class="n">_constructor_kwargs</span><span class="p">(</span><span class="n">BACKENDS</span><span class="p">[</span><span class="n">backend_name</span><span class="p">],</span> <span class="n">kwargs</span><span class="p">),</span>
+                <span class="p">)</span>
                 <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">b</span><span class="o">.</span><span class="n">send</span><span class="p">(</span>
                     <span class="n">message</span><span class="p">,</span>
                     <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span>
                     <span class="n">level</span><span class="o">=</span><span class="n">notify_level</span><span class="p">,</span>
-                    <span class="n">timeout</span><span class="o">=</span><span class="n">timeout</span><span class="p">,</span>
-                    <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+                    <span class="o">**</span><span class="n">send_kwargs</span><span class="p">,</span>
                 <span class="p">)</span>
 
                 <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                     <span class="p">{</span>
-                        <span class="s2">&quot;backend&quot;</span><span class="p">:</span> <span class="n">backend_name</span><span class="p">,</span>
-                        <span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">success</span><span class="p">,</span>
-                        <span class="s2">&quot;error&quot;</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">error</span><span class="p">,</span>
-                        <span class="s2">&quot;details&quot;</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">details</span><span class="p">,</span>
+                        <span class="s2">"backend"</span><span class="p">:</span> <span class="n">backend_name</span><span class="p">,</span>
+                        <span class="s2">"success"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">success</span><span class="p">,</span>
+                        <span class="s2">"error"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">error</span><span class="p">,</span>
+                        <span class="s2">"error_code"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">error_code</span><span class="p">,</span>
+                        <span class="s2">"delivery_id"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">delivery_id</span><span class="p">,</span>
+                        <span class="s2">"idempotency_key"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">idempotency_key</span><span class="p">,</span>
+                        <span class="s2">"details"</span><span class="p">:</span> <span class="n">result</span><span class="o">.</span><span class="n">details</span><span class="p">,</span>
                     <span class="p">}</span>
                 <span class="p">)</span>
 
@@ -171,29 +215,29 @@
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
                 <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                     <span class="p">{</span>
-                        <span class="s2">&quot;backend&quot;</span><span class="p">:</span> <span class="n">backend_name</span><span class="p">,</span>
-                        <span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-                        <span class="s2">&quot;error&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
+                        <span class="s2">"backend"</span><span class="p">:</span> <span class="n">backend_name</span><span class="p">,</span>
+                        <span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+                        <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
                     <span class="p">}</span>
                 <span class="p">)</span>
 
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="n">success_count</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span>
-            <span class="s2">&quot;message&quot;</span><span class="p">:</span> <span class="n">message</span><span class="p">,</span>
-            <span class="s2">&quot;title&quot;</span><span class="p">:</span> <span class="n">title</span><span class="p">,</span>
-            <span class="s2">&quot;level&quot;</span><span class="p">:</span> <span class="n">level</span><span class="p">,</span>
-            <span class="s2">&quot;backends_used&quot;</span><span class="p">:</span> <span class="n">backend_list</span><span class="p">,</span>
-            <span class="s2">&quot;results&quot;</span><span class="p">:</span> <span class="n">results</span><span class="p">,</span>
-            <span class="s2">&quot;success_count&quot;</span><span class="p">:</span> <span class="n">success_count</span><span class="p">,</span>
-            <span class="s2">&quot;total_count&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">backend_list</span><span class="p">),</span>
-            <span class="s2">&quot;timestamp&quot;</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+            <span class="s2">"success"</span><span class="p">:</span> <span class="n">success_count</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">,</span>
+            <span class="s2">"message"</span><span class="p">:</span> <span class="n">message</span><span class="p">,</span>
+            <span class="s2">"title"</span><span class="p">:</span> <span class="n">title</span><span class="p">,</span>
+            <span class="s2">"level"</span><span class="p">:</span> <span class="n">level</span><span class="p">,</span>
+            <span class="s2">"backends_used"</span><span class="p">:</span> <span class="n">backend_list</span><span class="p">,</span>
+            <span class="s2">"results"</span><span class="p">:</span> <span class="n">results</span><span class="p">,</span>
+            <span class="s2">"success_count"</span><span class="p">:</span> <span class="n">success_count</span><span class="p">,</span>
+            <span class="s2">"total_count"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">backend_list</span><span class="p">),</span>
+            <span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
         <span class="p">}</span>
 
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-            <span class="s2">&quot;error&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
-            <span class="s2">&quot;timestamp&quot;</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+            <span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+            <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
+            <span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
         <span class="p">}</span></div>
 
 
@@ -201,9 +245,9 @@
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">notify_by_level_handler</span><span class="p">(</span>
     <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">title</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">level</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;info&quot;</span><span class="p">,</span>
+    <span class="n">level</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"info"</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Send notification using backends configured for the level.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Send notification using backends configured for the level."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.._backends</span><span class="w"> </span><span class="kn">import</span> <span class="n">NotifyLevel</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.._backends._config</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_config</span>
 
@@ -231,16 +275,16 @@
 
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-            <span class="s2">&quot;error&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
-            <span class="s2">&quot;timestamp&quot;</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+            <span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+            <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
+            <span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
         <span class="p">}</span>
 
 
 <div class="viewcode-block" id="list_backends_handler">
 <a class="viewcode-back" href="../../../api/mcp.html#scitex_notification._mcp.list_backends_handler">[docs]</a>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">list_backends_handler</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;List all notification backends with their status.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""List all notification backends with their status."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.._backends</span><span class="w"> </span><span class="kn">import</span> <span class="n">BACKENDS</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.._backends._config</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_backend_available</span>
 
@@ -255,34 +299,34 @@
 
                 <span class="n">backends_info</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                     <span class="p">{</span>
-                        <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-                        <span class="s2">&quot;available&quot;</span><span class="p">:</span> <span class="n">is_available</span><span class="p">,</span>
-                        <span class="s2">&quot;package_available&quot;</span><span class="p">:</span> <span class="n">pkg_available</span><span class="p">,</span>
-                        <span class="s2">&quot;class&quot;</span><span class="p">:</span> <span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
+                        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+                        <span class="s2">"available"</span><span class="p">:</span> <span class="n">is_available</span><span class="p">,</span>
+                        <span class="s2">"package_available"</span><span class="p">:</span> <span class="n">pkg_available</span><span class="p">,</span>
+                        <span class="s2">"class"</span><span class="p">:</span> <span class="bp">cls</span><span class="o">.</span><span class="vm">__name__</span><span class="p">,</span>
                     <span class="p">}</span>
                 <span class="p">)</span>
             <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
                 <span class="n">backends_info</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
                     <span class="p">{</span>
-                        <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-                        <span class="s2">&quot;available&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-                        <span class="s2">&quot;error&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
+                        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+                        <span class="s2">"available"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+                        <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
                     <span class="p">}</span>
                 <span class="p">)</span>
 
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-            <span class="s2">&quot;backends&quot;</span><span class="p">:</span> <span class="n">backends_info</span><span class="p">,</span>
-            <span class="s2">&quot;total_count&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">backends_info</span><span class="p">),</span>
-            <span class="s2">&quot;available_count&quot;</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">backends_info</span> <span class="k">if</span> <span class="n">b</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;available&quot;</span><span class="p">)),</span>
-            <span class="s2">&quot;timestamp&quot;</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+            <span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+            <span class="s2">"backends"</span><span class="p">:</span> <span class="n">backends_info</span><span class="p">,</span>
+            <span class="s2">"total_count"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">backends_info</span><span class="p">),</span>
+            <span class="s2">"available_count"</span><span class="p">:</span> <span class="nb">sum</span><span class="p">(</span><span class="mi">1</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">backends_info</span> <span class="k">if</span> <span class="n">b</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"available"</span><span class="p">)),</span>
+            <span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
         <span class="p">}</span>
 
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-            <span class="s2">&quot;error&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
-            <span class="s2">&quot;timestamp&quot;</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+            <span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+            <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
+            <span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
         <span class="p">}</span></div>
 
 
@@ -290,24 +334,24 @@
 <div class="viewcode-block" id="available_backends_handler">
 <a class="viewcode-back" href="../../../api/mcp.html#scitex_notification._mcp.available_backends_handler">[docs]</a>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">available_backends_handler</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Get list of currently available backends.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Get list of currently available backends."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.._backends</span><span class="w"> </span><span class="kn">import</span> <span class="n">available_backends</span>
 
     <span class="k">try</span><span class="p">:</span>
         <span class="n">available</span> <span class="o">=</span> <span class="n">available_backends</span><span class="p">()</span>
 
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-            <span class="s2">&quot;available_backends&quot;</span><span class="p">:</span> <span class="n">available</span><span class="p">,</span>
-            <span class="s2">&quot;count&quot;</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">available</span><span class="p">),</span>
-            <span class="s2">&quot;timestamp&quot;</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+            <span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+            <span class="s2">"available_backends"</span><span class="p">:</span> <span class="n">available</span><span class="p">,</span>
+            <span class="s2">"count"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">available</span><span class="p">),</span>
+            <span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
         <span class="p">}</span>
 
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-            <span class="s2">&quot;error&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
-            <span class="s2">&quot;timestamp&quot;</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+            <span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+            <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
+            <span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
         <span class="p">}</span></div>
 
 
@@ -315,7 +359,7 @@
 <div class="viewcode-block" id="get_config_handler">
 <a class="viewcode-back" href="../../../api/mcp.html#scitex_notification._mcp.get_config_handler">[docs]</a>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">get_config_handler</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Get current notification configuration.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Get current notification configuration."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.._backends._config</span><span class="w"> </span><span class="kn">import</span> <span class="n">UIConfig</span><span class="p">,</span> <span class="n">get_config</span>
 
     <span class="k">try</span><span class="p">:</span>
@@ -324,76 +368,158 @@
         <span class="n">config</span> <span class="o">=</span> <span class="n">get_config</span><span class="p">()</span>
 
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-            <span class="s2">&quot;config&quot;</span><span class="p">:</span> <span class="p">{</span>
-                <span class="s2">&quot;default_backend&quot;</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">default_backend</span><span class="p">,</span>
-                <span class="s2">&quot;backend_priority&quot;</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">backend_priority</span><span class="p">,</span>
-                <span class="s2">&quot;available_priority&quot;</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">get_available_backend_priority</span><span class="p">(),</span>
-                <span class="s2">&quot;first_available&quot;</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">get_first_available_backend</span><span class="p">(),</span>
-                <span class="s2">&quot;level_backends&quot;</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">&quot;info&quot;</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;level_backends&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;info&quot;</span><span class="p">,</span> <span class="p">[]),</span>
-                    <span class="s2">&quot;warning&quot;</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;level_backends&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
-                        <span class="s2">&quot;warning&quot;</span><span class="p">,</span> <span class="p">[]</span>
+            <span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+            <span class="s2">"config"</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">"default_backend"</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">default_backend</span><span class="p">,</span>
+                <span class="s2">"backend_priority"</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">backend_priority</span><span class="p">,</span>
+                <span class="s2">"available_priority"</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">get_available_backend_priority</span><span class="p">(),</span>
+                <span class="s2">"first_available"</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">get_first_available_backend</span><span class="p">(),</span>
+                <span class="s2">"level_backends"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"info"</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"level_backends"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"info"</span><span class="p">,</span> <span class="p">[]),</span>
+                    <span class="s2">"warning"</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"level_backends"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+                        <span class="s2">"warning"</span><span class="p">,</span> <span class="p">[]</span>
                     <span class="p">),</span>
-                    <span class="s2">&quot;error&quot;</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;level_backends&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;error&quot;</span><span class="p">,</span> <span class="p">[]),</span>
-                    <span class="s2">&quot;critical&quot;</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;level_backends&quot;</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
-                        <span class="s2">&quot;critical&quot;</span><span class="p">,</span> <span class="p">[]</span>
+                    <span class="s2">"error"</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"level_backends"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"error"</span><span class="p">,</span> <span class="p">[]),</span>
+                    <span class="s2">"critical"</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"level_backends"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span>
+                        <span class="s2">"critical"</span><span class="p">,</span> <span class="p">[]</span>
                     <span class="p">),</span>
                 <span class="p">},</span>
-                <span class="s2">&quot;timeouts&quot;</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;timeouts&quot;</span><span class="p">,</span> <span class="p">{}),</span>
+                <span class="s2">"timeouts"</span><span class="p">:</span> <span class="n">config</span><span class="o">.</span><span class="n">_config</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"timeouts"</span><span class="p">,</span> <span class="p">{}),</span>
             <span class="p">},</span>
-            <span class="s2">&quot;timestamp&quot;</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+            <span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
         <span class="p">}</span>
 
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-            <span class="s2">&quot;error&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
-            <span class="s2">&quot;timestamp&quot;</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+            <span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+            <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">),</span>
+            <span class="s2">"timestamp"</span><span class="p">:</span> <span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">()</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
         <span class="p">}</span></div>
 
 
 
 <span class="c1"># §5 — skills introspection handlers (per audit-mcp-tools convention)</span>
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">skills_list_handler</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;List the names of every skill page shipped by scitex-notification.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""List the names of every skill page shipped by scitex-notification."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">skills_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="s2">&quot;_skills&quot;</span> <span class="o">/</span> <span class="s2">&quot;scitex-notification&quot;</span>
-        <span class="n">names</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">stem</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">skills_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">&quot;*.md&quot;</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="s2">&quot;SKILL.md&quot;</span><span class="p">)</span>
+        <span class="n">skills_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="s2">"_skills"</span> <span class="o">/</span> <span class="s2">"scitex-notification"</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">stem</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">skills_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.md"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="s2">"SKILL.md"</span><span class="p">)</span>
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-            <span class="s2">&quot;package&quot;</span><span class="p">:</span> <span class="s2">&quot;scitex-notification&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;skills&quot;</span><span class="p">:</span> <span class="n">names</span><span class="p">,</span>
+            <span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+            <span class="s2">"package"</span><span class="p">:</span> <span class="s2">"scitex-notification"</span><span class="p">,</span>
+            <span class="s2">"skills"</span><span class="p">:</span> <span class="n">names</span><span class="p">,</span>
         <span class="p">}</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">&quot;error&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)}</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)}</span>
 
 
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">skills_get_handler</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Fetch the full Markdown content of one scitex-notification skill page.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Fetch the full Markdown content of one scitex-notification skill page."""</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">skills_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="s2">&quot;_skills&quot;</span> <span class="o">/</span> <span class="s2">&quot;scitex-notification&quot;</span>
-        <span class="n">target</span> <span class="o">=</span> <span class="n">skills_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.md&quot;</span>
+        <span class="n">skills_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="vm">__file__</span><span class="p">)</span><span class="o">.</span><span class="n">parent</span><span class="o">.</span><span class="n">parent</span> <span class="o">/</span> <span class="s2">"_skills"</span> <span class="o">/</span> <span class="s2">"scitex-notification"</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="n">skills_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">.md"</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">target</span><span class="o">.</span><span class="n">exists</span><span class="p">():</span>
             <span class="n">available</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span>
-                <span class="n">p</span><span class="o">.</span><span class="n">stem</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">skills_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">&quot;*.md&quot;</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="s2">&quot;SKILL.md&quot;</span>
+                <span class="n">p</span><span class="o">.</span><span class="n">stem</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">skills_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.md"</span><span class="p">)</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span> <span class="o">!=</span> <span class="s2">"SKILL.md"</span>
             <span class="p">)</span>
             <span class="k">return</span> <span class="p">{</span>
-                <span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
-                <span class="s2">&quot;error&quot;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;unknown skill </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; available: </span><span class="si">{</span><span class="n">available</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+                <span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+                <span class="s2">"error"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"unknown skill </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; available: </span><span class="si">{</span><span class="n">available</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
             <span class="p">}</span>
         <span class="k">return</span> <span class="p">{</span>
-            <span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
-            <span class="s2">&quot;package&quot;</span><span class="p">:</span> <span class="s2">&quot;scitex-notification&quot;</span><span class="p">,</span>
-            <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
-            <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="n">target</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">),</span>
+            <span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+            <span class="s2">"package"</span><span class="p">:</span> <span class="s2">"scitex-notification"</span><span class="p">,</span>
+            <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+            <span class="s2">"content"</span><span class="p">:</span> <span class="n">target</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">),</span>
         <span class="p">}</span>
     <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;success&quot;</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">&quot;error&quot;</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)}</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)}</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">render_message_handler</span><span class="p">(</span><span class="n">data</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">template</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"notice"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Render structured data with a message template (validated, never sent)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.._templates</span><span class="w"> </span><span class="kn">import</span> <span class="n">MessageFormatError</span><span class="p">,</span> <span class="n">render_template</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">subject</span><span class="p">,</span> <span class="n">body</span> <span class="o">=</span> <span class="n">render_template</span><span class="p">(</span><span class="n">template</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">MessageFormatError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"template"</span><span class="p">:</span> <span class="n">template</span><span class="p">,</span> <span class="s2">"violations"</span><span class="p">:</span> <span class="n">exc</span><span class="o">.</span><span class="n">violations</span><span class="p">}</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"template"</span><span class="p">:</span> <span class="n">template</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)}</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"template"</span><span class="p">:</span> <span class="n">template</span><span class="p">,</span> <span class="s2">"subject"</span><span class="p">:</span> <span class="n">subject</span><span class="p">,</span> <span class="s2">"body"</span><span class="p">:</span> <span class="n">body</span><span class="p">}</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">validate_message_handler</span><span class="p">(</span>
+    <span class="n">subject</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">template</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"notice"</span><span class="p">,</span> <span class="n">agent</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Validate an already-written subject/body against a message template."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.._templates</span><span class="w"> </span><span class="kn">import</span> <span class="n">MessageFormatError</span><span class="p">,</span> <span class="n">validate_message</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">validate_message</span><span class="p">(</span><span class="n">template</span><span class="p">,</span> <span class="n">subject</span><span class="p">,</span> <span class="n">body</span><span class="p">,</span> <span class="o">**</span><span class="p">({</span><span class="s2">"agent"</span><span class="p">:</span> <span class="n">agent</span><span class="p">}</span> <span class="k">if</span> <span class="n">agent</span> <span class="k">else</span> <span class="p">{}))</span>
+    <span class="k">except</span> <span class="n">MessageFormatError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"template"</span><span class="p">:</span> <span class="n">template</span><span class="p">,</span> <span class="s2">"violations"</span><span class="p">:</span> <span class="n">exc</span><span class="o">.</span><span class="n">violations</span><span class="p">}</span>
+    <span class="k">except</span> <span class="ne">KeyError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"template"</span><span class="p">:</span> <span class="n">template</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)}</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"template"</span><span class="p">:</span> <span class="n">template</span><span class="p">,</span> <span class="s2">"violations"</span><span class="p">:</span> <span class="p">[]}</span>
+
+
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">send_agent_update_handler</span><span class="p">(</span>
+    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">questions</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">done</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">running</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">agent</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">host</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">refs</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">kind</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">event_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">attachments</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Compose an operator notice and hand it to the fixed agent route.</span>
+
+<span class="sd">    ``dry_run`` defaults to True: an MCP client must explicitly ask for a</span>
+<span class="sd">    real send. ``event_id`` is required for a real send (dedupe).</span>
+<span class="sd">    ``attachments`` are file paths (PNG/JPEG/WebP inline, PDF attached).</span>
+<span class="sd">    """</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.._agent_notices</span><span class="w"> </span><span class="kn">import</span> <span class="n">build_agent_notice</span><span class="p">,</span> <span class="n">deliver_agent_notice</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.._local_config</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_agent_update_config</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.._templates</span><span class="w"> </span><span class="kn">import</span> <span class="n">MessageFormatError</span>
+
+    <span class="n">config</span> <span class="o">=</span> <span class="n">load_agent_update_config</span><span class="p">()</span>
+    <span class="n">agent</span> <span class="o">=</span> <span class="n">agent</span> <span class="ow">or</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"SCITEX_CARDS_AGENT_ID"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">config</span><span class="o">.</span><span class="n">agent</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">agent</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="s2">"agent or SCITEX_CARDS_AGENT_ID is required"</span><span class="p">}</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">dry_run</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">event_id</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="s2">"event_id is required for a real send"</span><span class="p">}</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">build_agent_notice</span><span class="p">(</span>
+            <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span>
+            <span class="n">agent</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">agent</span><span class="p">),</span>
+            <span class="n">questions</span><span class="o">=</span><span class="n">questions</span><span class="p">,</span>
+            <span class="n">done</span><span class="o">=</span><span class="n">done</span><span class="p">,</span>
+            <span class="n">running</span><span class="o">=</span><span class="n">running</span><span class="p">,</span>
+            <span class="n">host</span><span class="o">=</span><span class="n">host</span><span class="p">,</span>
+            <span class="n">refs</span><span class="o">=</span><span class="n">refs</span><span class="p">,</span>
+            <span class="n">kind</span><span class="o">=</span><span class="n">kind</span><span class="p">,</span>
+            <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">deliver_agent_notice</span><span class="p">(</span>
+            <span class="n">data</span><span class="p">,</span>
+            <span class="n">event_id</span><span class="o">=</span><span class="n">event_id</span> <span class="ow">or</span> <span class="sa">f</span><span class="s2">"dry-run:</span><span class="si">{</span><span class="n">title</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="n">dry_run</span><span class="o">=</span><span class="nb">bool</span><span class="p">(</span><span class="n">dry_run</span><span class="p">),</span>
+            <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+            <span class="n">attachments</span><span class="o">=</span><span class="n">attachments</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">FileNotFoundError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="n">MessageFormatError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"success"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)}</span>
 
 
 <span class="c1"># EOF</span>

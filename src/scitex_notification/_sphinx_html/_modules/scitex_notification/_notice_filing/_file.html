@@ -1,0 +1,516 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>scitex_notification._notice_filing._file &mdash; scitex-notification 0.14.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=49218dbd"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            scitex-notification
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../backends.html">Backends</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../calendar_setup.html">Google Calendar Channel Setup</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../env_vars.html">Environment Variables</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/scitex_notification.html">scitex_notification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/backends.html">Backends API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/mcp.html">MCP Server</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">scitex-notification</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+          <li class="breadcrumb-item"><a href="../../scitex_notification.html">scitex_notification</a></li>
+      <li class="breadcrumb-item active">scitex_notification._notice_filing._file</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for scitex_notification._notice_filing._file</h1><div class="highlight"><pre>
+<span></span><span class="ch">#!/usr/bin/env python3</span>
+<span class="sd">"""Move delivered agent notices from INBOX into their subfolder (UID MOVE only)."""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">imaplib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">email.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">getaddresses</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._imap_archiver._guard</span><span class="w"> </span><span class="kn">import</span> <span class="n">is_guarded</span><span class="p">,</span> <span class="n">quote_mailbox</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._imap_archiver._move</span><span class="w"> </span><span class="kn">import</span> <span class="n">append_archive_log</span><span class="p">,</span> <span class="n">server_capabilities</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._imap_archiver._select</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArchiveCandidate</span><span class="p">,</span> <span class="n">parse_fetch_metadata</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._imap_archiver._trash</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArchiveRefused</span><span class="p">,</span> <span class="n">decode_mailbox_name</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._imap_drafts._mailbox</span><span class="w"> </span><span class="kn">import</span> <span class="n">_entries_with_delimiter</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._imap_drafts._place</span><span class="w"> </span><span class="kn">import</span> <span class="n">PROTECTED_RECIPIENTS</span><span class="p">,</span> <span class="n">message_id_hash</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._config</span><span class="w"> </span><span class="kn">import</span> <span class="n">KEEP_IN_INBOX</span><span class="p">,</span> <span class="n">FilingConfig</span><span class="p">,</span> <span class="n">resolve_folder</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._parent</span><span class="w"> </span><span class="kn">import</span> <span class="n">FilingFolders</span><span class="p">,</span> <span class="n">FilingRefused</span><span class="p">,</span> <span class="n">find_filing_folders</span>
+
+<span class="n">INBOX</span> <span class="o">=</span> <span class="s2">"INBOX"</span>
+<span class="n">CHUNK</span> <span class="o">=</span> <span class="mi">200</span>
+<span class="n">FETCH_ITEMS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"(UID FLAGS INTERNALDATE BODY.PEEK[HEADER.FIELDS "</span>
+    <span class="s2">"(MESSAGE-ID FROM SENDER REPLY-TO TO CC BCC SUBJECT)])"</span>
+<span class="p">)</span>
+<span class="n">_ADDRESS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}"</span><span class="p">)</span>
+<span class="c1"># The notice client's From display name: "SciTeX Agent (&lt;agent&gt;)".</span>
+<span class="n">_AGENT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\(([A-Za-z0-9._@:-]{1,128})\)\s*$"</span><span class="p">)</span>
+<span class="c1"># The subject of a notice that asks him something.</span>
+<span class="n">_QUESTION</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\b(?:NEEDS-YOU|AWAITING-OPERATOR)\b"</span><span class="p">)</span>
+<span class="n">_ADDRESS_HEADERS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"From"</span><span class="p">,</span> <span class="s2">"Sender"</span><span class="p">,</span> <span class="s2">"Reply-To"</span><span class="p">,</span> <span class="s2">"To"</span><span class="p">,</span> <span class="s2">"Cc"</span><span class="p">,</span> <span class="s2">"Bcc"</span><span class="p">)</span>
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">FiledNotice</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One notice and where it goes; no subject, address or body is kept."""</span>
+
+    <span class="n">uid</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">agent</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">folder</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1"># relative to the filing parent</span>
+    <span class="n">destination</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>  <span class="c1"># raw (wire) name</span>
+    <span class="n">message_id_sha256</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+
+
+<div class="viewcode-block" id="FilingPlan">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.FilingPlan">[docs]</a>
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">FilingPlan</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What a filing run found, would move, and (when applied) moved."""</span>
+
+    <span class="n">enabled</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">parent</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">folders</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="n">uidvalidity</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
+    <span class="n">to_move</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">FiledNotice</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="n">skipped</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">seen</span><span class="p">:</span> <span class="nb">frozenset</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">()</span>  <span class="c1"># Message-ID hashes of every notice examined</span>
+    <span class="n">applied</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">moved</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">FiledNotice</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">list</span><span class="p">)</span>
+    <span class="n">error</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">log_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+<div class="viewcode-block" id="FilingPlan.as_dict">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.FilingPlan.as_dict">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">as_dict</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+        <span class="k">def</span><span class="w"> </span><span class="nf">rows</span><span class="p">(</span><span class="n">items</span><span class="p">):</span>
+            <span class="k">return</span> <span class="p">[</span>
+                <span class="p">{</span>
+                    <span class="s2">"uid"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">uid</span><span class="p">,</span>
+                    <span class="s2">"agent"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">agent</span><span class="p">,</span>
+                    <span class="s2">"folder"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">folder</span><span class="p">,</span>
+                    <span class="s2">"message_id_sha256"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">message_id_sha256</span><span class="p">,</span>
+                <span class="p">}</span>
+                <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">items</span>
+            <span class="p">]</span>
+
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"enabled"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">enabled</span><span class="p">,</span>
+            <span class="s2">"parent"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">parent</span><span class="p">,</span>
+            <span class="s2">"folders"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">folders</span><span class="p">,</span>
+            <span class="s2">"uidvalidity"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">uidvalidity</span><span class="p">,</span>
+            <span class="s2">"applied"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">applied</span><span class="p">,</span>
+            <span class="s2">"to_move"</span><span class="p">:</span> <span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">to_move</span><span class="p">),</span>
+            <span class="s2">"moved"</span><span class="p">:</span> <span class="n">rows</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">moved</span><span class="p">),</span>
+            <span class="s2">"skipped"</span><span class="p">:</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">skipped</span><span class="o">.</span><span class="n">items</span><span class="p">())},</span>
+            <span class="s2">"error"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">error</span><span class="p">,</span>
+        <span class="p">}</span></div>
+</div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_addresses</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="o">*</span><span class="n">names</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+    <span class="n">fields</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+        <span class="n">fields</span> <span class="o">+=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">header</span><span class="o">.</span><span class="n">get_all</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="p">[])]</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="n">address</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">address</span> <span class="ow">in</span> <span class="n">getaddresses</span><span class="p">(</span><span class="n">fields</span><span class="p">)</span> <span class="k">if</span> <span class="n">address</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">notice_agent</span><span class="p">(</span><span class="n">header</span><span class="p">,</span> <span class="n">sender</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The agent named in the From display name; ``None`` if From is not ``sender``.</span>
+
+<span class="sd">    The single From address must be exactly ``sender`` or its plus form</span>
+<span class="sd">    ``&lt;name&gt;+&lt;agent&gt;@&lt;domain&gt;``. A notice sent without an agent name gives</span>
+<span class="sd">    ``""``.</span>
+<span class="sd">    """</span>
+    <span class="n">pairs</span> <span class="o">=</span> <span class="n">getaddresses</span><span class="p">([</span><span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">header</span><span class="o">.</span><span class="n">get_all</span><span class="p">(</span><span class="s2">"From"</span><span class="p">,</span> <span class="p">[])])</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">pairs</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">local</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">domain</span> <span class="o">=</span> <span class="n">pairs</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"@"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">local</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s1">'+'</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">@</span><span class="si">{</span><span class="n">domain</span><span class="si">}</span><span class="s2">"</span> <span class="o">!=</span> <span class="n">sender</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">match</span> <span class="o">=</span> <span class="n">_AGENT</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">pairs</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+    <span class="k">return</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">match</span> <span class="k">else</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_skip_reason</span><span class="p">(</span><span class="n">item</span><span class="p">:</span> <span class="n">ArchiveCandidate</span><span class="p">,</span> <span class="n">sender</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">oldest</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">has_flag</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">Deleted"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"deleted"</span>
+    <span class="k">if</span> <span class="n">_addresses</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="o">*</span><span class="n">_ADDRESS_HEADERS</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">PROTECTED_RECIPIENTS</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"protected-address"</span>
+    <span class="k">if</span> <span class="n">notice_agent</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="n">sender</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"not-from-the-notice-sender"</span>
+    <span class="k">if</span> <span class="n">owner</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_addresses</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="s2">"To"</span><span class="p">,</span> <span class="s2">"Cc"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"not-addressed-to-the-mailbox-owner"</span>
+    <span class="k">if</span> <span class="n">oldest</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">internaldate</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">internaldate</span> <span class="o">&lt;</span> <span class="n">oldest</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"older-than-backlog-days"</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_wait_reason</span><span class="p">(</span><span class="n">item</span><span class="p">:</span> <span class="n">ArchiveCandidate</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">FilingConfig</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Why a notice that could be filed stays in INBOX for now."""</span>
+    <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">only_seen</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">item</span><span class="o">.</span><span class="n">has_flag</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">Seen"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"not-read-yet"</span>
+    <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">min_age_hours</span><span class="p">:</span>
+        <span class="n">newest</span> <span class="o">=</span> <span class="n">now</span> <span class="o">-</span> <span class="n">dt</span><span class="o">.</span><span class="n">timedelta</span><span class="p">(</span><span class="n">hours</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">min_age_hours</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">internaldate</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">item</span><span class="o">.</span><span class="n">internaldate</span> <span class="o">&gt;</span> <span class="n">newest</span><span class="p">:</span>
+            <span class="k">return</span> <span class="s2">"too-new"</span>
+    <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">keep_open_questions</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">has_flag</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">Flagged"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="s2">"flagged"</span>
+        <span class="n">question</span> <span class="o">=</span> <span class="n">_QUESTION</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">header</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"Subject"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)))</span>
+        <span class="k">if</span> <span class="n">question</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">item</span><span class="o">.</span><span class="n">has_flag</span><span class="p">(</span><span class="s2">"</span><span class="se">\\</span><span class="s2">Answered"</span><span class="p">):</span>
+            <span class="k">return</span> <span class="s2">"question-without-answer"</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">plan_filing</span><span class="p">(</span>
+    <span class="n">candidates</span><span class="p">,</span>
+    <span class="n">config</span><span class="p">:</span> <span class="n">FilingConfig</span><span class="p">,</span>
+    <span class="n">folders</span><span class="p">:</span> <span class="n">FilingFolders</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">sender</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="n">FiledNotice</span><span class="p">],</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]]:</span>
+<span class="w">    </span><span class="sd">"""Split candidates into (notices to move, skipped UIDs by reason). Pure.</span>
+
+<span class="sd">    A notice moves only when its single From address is ``sender``, To/Cc</span>
+<span class="sd">    names ``owner``, no address header names a protected address, it is not</span>
+<span class="sd">    ``\\Deleted``, it arrived within ``backlog_days`` (0 = no limit), the</span>
+<span class="sd">    knob names a folder for it, and that folder exists under the parent.</span>
+<span class="sd">    At most ``max_messages`` move per run, oldest first. The knob can make it</span>
+<span class="sd">    wait: ``only_seen``, ``min_age_hours`` since arrival, and</span>
+<span class="sd">    ``keep_open_questions`` (a flagged notice, or one that asks something and</span>
+<span class="sd">    was not answered, stays in INBOX).</span>
+
+<span class="sd">    The From header is not authenticated (no SPF/DKIM/DMARC check): a</span>
+<span class="sd">    forged notice is filed like a real one. Filing only moves it to an</span>
+<span class="sd">    existing subfolder of the parent; see the skill leaf for the caveat.</span>
+<span class="sd">    """</span>
+    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">dt</span><span class="o">.</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+    <span class="n">oldest</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">now</span> <span class="o">-</span> <span class="n">dt</span><span class="o">.</span><span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="n">config</span><span class="o">.</span><span class="n">backlog_days</span><span class="p">)</span> <span class="k">if</span> <span class="n">config</span><span class="o">.</span><span class="n">backlog_days</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
+    <span class="n">to_move</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">FiledNotice</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">skipped</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">candidates</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">c</span><span class="p">:</span> <span class="n">c</span><span class="o">.</span><span class="n">uid</span><span class="p">):</span>
+        <span class="n">reason</span> <span class="o">=</span> <span class="n">_skip_reason</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">sender</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">oldest</span><span class="p">)</span>
+        <span class="n">reason</span> <span class="o">=</span> <span class="n">reason</span> <span class="ow">or</span> <span class="n">_wait_reason</span><span class="p">(</span><span class="n">item</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+        <span class="n">destination</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="n">reason</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">agent</span> <span class="o">=</span> <span class="n">notice_agent</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">header</span><span class="p">,</span> <span class="n">sender</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+            <span class="n">folder</span> <span class="o">=</span> <span class="n">resolve_folder</span><span class="p">(</span><span class="n">config</span><span class="p">,</span> <span class="n">agent</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">header</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"Subject"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)))</span>
+            <span class="k">if</span> <span class="n">folder</span> <span class="o">==</span> <span class="n">KEEP_IN_INBOX</span><span class="p">:</span>
+                <span class="n">reason</span> <span class="o">=</span> <span class="s2">"kept-in-inbox-by-config"</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">destination</span> <span class="o">=</span> <span class="n">folders</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">destination</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                    <span class="n">reason</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"no-such-folder:</span><span class="si">{</span><span class="n">folder</span><span class="si">}</span><span class="s2">"</span>
+                <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">to_move</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="n">config</span><span class="o">.</span><span class="n">max_messages</span><span class="p">:</span>
+                    <span class="n">reason</span> <span class="o">=</span> <span class="s2">"over-max-messages"</span>
+        <span class="k">if</span> <span class="n">reason</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">skipped</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">reason</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">uid</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="n">to_move</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="n">FiledNotice</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">uid</span><span class="p">,</span> <span class="n">agent</span><span class="p">,</span> <span class="n">folder</span><span class="p">,</span> <span class="n">destination</span><span class="p">,</span> <span class="n">item</span><span class="o">.</span><span class="n">message_id_sha256</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">to_move</span><span class="p">,</span> <span class="n">skipped</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_address</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">what</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_ADDRESS</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">value</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">FilingRefused</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">what</span><span class="si">}</span><span class="s2"> is not a plain email address"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">value</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_list_folders</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">parent_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FilingFolders</span><span class="p">:</span>
+    <span class="n">status</span><span class="p">,</span> <span class="n">lines</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">list</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="s2">"OK"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">FilingRefused</span><span class="p">(</span><span class="s2">"the server did not answer LIST"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">find_filing_folders</span><span class="p">(</span><span class="n">lines</span><span class="p">,</span> <span class="n">parent_name</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="list_filing_folders">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.list_filing_folders">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">list_filing_folders</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">parent_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FilingFolders</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The filing parent and its subfolders (LIST only; no folder is opened)."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">is_guarded</span><span class="p">(</span><span class="n">client</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">FilingRefused</span><span class="p">(</span><span class="s2">"filing needs the guarded IMAP client"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_list_folders</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">parent_name</span><span class="p">)</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">list_all_folder_names</span><span class="p">(</span><span class="n">client</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Every folder name the server lists: one ``LIST "" "*"`` and nothing else.</span>
+
+<span class="sd">    For finding how the server spells the filing parent before it is pinned.</span>
+<span class="sd">    Each entry is the name as the server sent it (``raw``: modified UTF-7,</span>
+<span class="sd">    with the hierarchy delimiter in it) and its decoded form (``name``). No</span>
+<span class="sd">    folder is opened and no count, flag or message is asked for.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">is_guarded</span><span class="p">(</span><span class="n">client</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">FilingRefused</span><span class="p">(</span><span class="s2">"filing needs the guarded IMAP client"</span><span class="p">)</span>
+    <span class="n">status</span><span class="p">,</span> <span class="n">lines</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">list</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="s2">"OK"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">FilingRefused</span><span class="p">(</span><span class="s2">"the server did not answer LIST"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">decode_mailbox_name</span><span class="p">(</span><span class="n">raw</span><span class="p">),</span> <span class="s2">"raw"</span><span class="p">:</span> <span class="n">raw</span><span class="p">}</span>
+        <span class="k">for</span> <span class="n">_flags</span><span class="p">,</span> <span class="n">_delimiter</span><span class="p">,</span> <span class="n">raw</span> <span class="ow">in</span> <span class="n">_entries_with_delimiter</span><span class="p">(</span><span class="n">lines</span><span class="p">)</span>
+    <span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_candidates</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">sender</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">backlog_days</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">ArchiveCandidate</span><span class="p">]:</span>
+    <span class="c1"># The domain finds the plus form too; notice_agent() decides afterwards.</span>
+    <span class="n">criteria</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"UNDELETED"</span><span class="p">,</span> <span class="s2">"FROM"</span><span class="p">,</span> <span class="sa">f</span><span class="s1">'"@</span><span class="si">{</span><span class="n">sender</span><span class="o">.</span><span class="n">rpartition</span><span class="p">(</span><span class="s2">"@"</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span><span class="si">}</span><span class="s1">"'</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">backlog_days</span><span class="p">:</span>
+        <span class="n">since</span> <span class="o">=</span> <span class="n">now</span> <span class="o">-</span> <span class="n">dt</span><span class="o">.</span><span class="n">timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="n">backlog_days</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">criteria</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"SINCE"</span><span class="p">,</span> <span class="n">imaplib</span><span class="o">.</span><span class="n">Time2Internaldate</span><span class="p">(</span><span class="n">since</span><span class="p">)[</span><span class="mi">1</span><span class="p">:</span><span class="mi">12</span><span class="p">]]</span>
+    <span class="n">status</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">uid</span><span class="p">(</span><span class="s2">"SEARCH"</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="o">*</span><span class="n">criteria</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="s2">"OK"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">FilingRefused</span><span class="p">(</span><span class="s2">"UID SEARCH failed"</span><span class="p">)</span>
+    <span class="n">uids</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">or</span> <span class="sa">b</span><span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+    <span class="n">found</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ArchiveCandidate</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">uids</span><span class="p">),</span> <span class="n">CHUNK</span><span class="p">):</span>
+        <span class="n">chunk</span> <span class="o">=</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">uids</span><span class="p">[</span><span class="n">start</span> <span class="p">:</span> <span class="n">start</span> <span class="o">+</span> <span class="n">CHUNK</span><span class="p">]))</span>
+        <span class="n">status</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">uid</span><span class="p">(</span><span class="s2">"FETCH"</span><span class="p">,</span> <span class="n">chunk</span><span class="p">,</span> <span class="n">FETCH_ITEMS</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="s2">"OK"</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">FilingRefused</span><span class="p">(</span><span class="s2">"UID FETCH failed"</span><span class="p">)</span>
+        <span class="n">found</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">parse_fetch_metadata</span><span class="p">(</span><span class="n">data</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">found</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_records</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">FilingPlan</span><span class="p">,</span> <span class="n">items</span><span class="p">,</span> <span class="n">status</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">]:</span>
+    <span class="n">now</span> <span class="o">=</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">dt</span><span class="o">.</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span><span class="o">.</span><span class="n">isoformat</span><span class="p">()</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="p">{</span>
+            <span class="s2">"at"</span><span class="p">:</span> <span class="n">now</span><span class="p">,</span>
+            <span class="s2">"action"</span><span class="p">:</span> <span class="s2">"file-notice"</span><span class="p">,</span>
+            <span class="s2">"status"</span><span class="p">:</span> <span class="n">status</span><span class="p">,</span>
+            <span class="s2">"mailbox"</span><span class="p">:</span> <span class="n">INBOX</span><span class="p">,</span>
+            <span class="s2">"uidvalidity"</span><span class="p">:</span> <span class="n">plan</span><span class="o">.</span><span class="n">uidvalidity</span><span class="p">,</span>
+            <span class="s2">"uid"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">uid</span><span class="p">,</span>
+            <span class="s2">"agent"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">agent</span><span class="p">,</span>
+            <span class="s2">"folder"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">parent</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">folder</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+            <span class="s2">"message_id_sha256"</span><span class="p">:</span> <span class="n">item</span><span class="o">.</span><span class="n">message_id_sha256</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">items</span>
+    <span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_apply</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">plan</span><span class="p">:</span> <span class="n">FilingPlan</span><span class="p">,</span> <span class="n">log_path</span><span class="p">:</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""UID MOVE each folder's notices; stop at the first failure (the rest stay)."""</span>
+    <span class="n">plan</span><span class="o">.</span><span class="n">applied</span><span class="p">,</span> <span class="n">plan</span><span class="o">.</span><span class="n">log_path</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">log_path</span><span class="p">)</span>
+    <span class="n">append_archive_log</span><span class="p">(</span><span class="n">log_path</span><span class="p">,</span> <span class="n">_records</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">plan</span><span class="o">.</span><span class="n">to_move</span><span class="p">,</span> <span class="s2">"moving"</span><span class="p">))</span>
+    <span class="n">by_destination</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">FiledNotice</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">to_move</span><span class="p">:</span>
+        <span class="n">by_destination</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">destination</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">destination</span><span class="p">,</span> <span class="n">items</span> <span class="ow">in</span> <span class="n">by_destination</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">uids</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">item</span><span class="o">.</span><span class="n">uid</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">items</span><span class="p">)</span>
+            <span class="n">client</span><span class="o">.</span><span class="n">approve_move</span><span class="p">(</span><span class="n">uids</span><span class="p">,</span> <span class="n">destination</span><span class="p">)</span>
+            <span class="n">status</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">uid</span><span class="p">(</span>
+                <span class="s2">"MOVE"</span><span class="p">,</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">str</span><span class="p">,</span> <span class="n">uids</span><span class="p">)),</span> <span class="n">quote_mailbox</span><span class="p">(</span><span class="n">destination</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="k">if</span> <span class="n">status</span> <span class="o">!=</span> <span class="s2">"OK"</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">FilingRefused</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"UID MOVE into </span><span class="si">{</span><span class="n">decode_mailbox_name</span><span class="p">(</span><span class="n">destination</span><span class="p">)</span><span class="si">!r}</span><span class="s2"> failed"</span>
+                <span class="p">)</span>
+            <span class="n">plan</span><span class="o">.</span><span class="n">moved</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">items</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="n">FilingRefused</span><span class="p">,</span> <span class="n">imaplib</span><span class="o">.</span><span class="n">IMAP4</span><span class="o">.</span><span class="n">error</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="n">plan</span><span class="o">.</span><span class="n">error</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">"</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">done</span> <span class="o">=</span> <span class="p">{</span><span class="n">item</span><span class="o">.</span><span class="n">uid</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">moved</span><span class="p">}</span>
+        <span class="n">rest</span> <span class="o">=</span> <span class="p">[</span><span class="n">item</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">plan</span><span class="o">.</span><span class="n">to_move</span> <span class="k">if</span> <span class="n">item</span><span class="o">.</span><span class="n">uid</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">done</span><span class="p">]</span>
+        <span class="n">append_archive_log</span><span class="p">(</span>
+            <span class="n">log_path</span><span class="p">,</span>
+            <span class="n">_records</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">plan</span><span class="o">.</span><span class="n">moved</span><span class="p">,</span> <span class="s2">"moved"</span><span class="p">)</span> <span class="o">+</span> <span class="n">_records</span><span class="p">(</span><span class="n">plan</span><span class="p">,</span> <span class="n">rest</span><span class="p">,</span> <span class="s2">"not-moved"</span><span class="p">),</span>
+        <span class="p">)</span>
+
+
+<div class="viewcode-block" id="file_notices">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.file_notices">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">file_notices</span><span class="p">(</span>
+    <span class="n">client</span><span class="p">,</span>
+    <span class="n">config</span><span class="p">:</span> <span class="n">FilingConfig</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">parent</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">sender</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">owner</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">apply</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">log_path</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">now</span><span class="p">:</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">FilingPlan</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Plan (and with ``apply=True`` perform) one filing run on a logged-in client.</span>
+
+<span class="sd">    ``client`` must be the guarded client. ``parent`` is the name of the one</span>
+<span class="sd">    folder notices may be filed under (see :func:`find_filing_folders`);</span>
+<span class="sd">    ``sender`` is the notice sender's address and ``owner`` the mailbox</span>
+<span class="sd">    owner's. Only INBOX is opened: EXAMINE for a dry run, SELECT to apply.</span>
+<span class="sd">    The only write is ``UID MOVE`` of the planned UIDs into an existing</span>
+<span class="sd">    subfolder of ``parent``: the guard refuses COPY, STORE, EXPUNGE, APPEND</span>
+<span class="sd">    and any other destination, and no folder is created. A server without</span>
+<span class="sd">    MOVE is refused. A failed MOVE leaves that notice in INBOX and is</span>
+<span class="sd">    reported in ``error``; nothing is retried, deleted or duplicated.</span>
+<span class="sd">    With ``config.enabled`` false nothing is contacted. End the session</span>
+<span class="sd">    with LOGOUT, never CLOSE.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">config</span><span class="o">.</span><span class="n">enabled</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">FilingPlan</span><span class="p">(</span><span class="n">enabled</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">is_guarded</span><span class="p">(</span><span class="n">client</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">FilingRefused</span><span class="p">(</span><span class="s2">"filing needs the guarded IMAP client"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">apply</span> <span class="ow">and</span> <span class="n">log_path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">FilingRefused</span><span class="p">(</span><span class="s2">"an applied filing needs a log path"</span><span class="p">)</span>
+    <span class="n">sender</span><span class="p">,</span> <span class="n">owner</span> <span class="o">=</span> <span class="n">_check_address</span><span class="p">(</span><span class="n">sender</span><span class="p">,</span> <span class="s2">"sender"</span><span class="p">),</span> <span class="n">_check_address</span><span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="s2">"owner"</span><span class="p">)</span>
+    <span class="n">now</span> <span class="o">=</span> <span class="n">now</span> <span class="ow">or</span> <span class="n">dt</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">now</span><span class="p">(</span><span class="n">dt</span><span class="o">.</span><span class="n">timezone</span><span class="o">.</span><span class="n">utc</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">capabilities</span> <span class="o">=</span> <span class="n">server_capabilities</span><span class="p">(</span><span class="n">client</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">ArchiveRefused</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">FilingRefused</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">))</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+    <span class="k">if</span> <span class="n">apply</span> <span class="ow">and</span> <span class="s2">"MOVE"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">capabilities</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">FilingRefused</span><span class="p">(</span><span class="s2">"the server does not offer MOVE; nothing is moved"</span><span class="p">)</span>
+    <span class="n">folders</span> <span class="o">=</span> <span class="n">_list_folders</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">parent</span><span class="p">)</span>
+    <span class="n">plan</span> <span class="o">=</span> <span class="n">FilingPlan</span><span class="p">(</span>
+        <span class="n">enabled</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">parent</span><span class="o">=</span><span class="n">folders</span><span class="o">.</span><span class="n">parent_display</span><span class="p">,</span> <span class="n">folders</span><span class="o">=</span><span class="nb">sorted</span><span class="p">(</span><span class="n">folders</span><span class="o">.</span><span class="n">children</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">apply</span><span class="p">:</span>  <span class="c1"># a write session: SELECT is allowed, no UID is approved yet</span>
+        <span class="n">append_archive_log</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">log_path</span><span class="p">),</span> <span class="p">[])</span>  <span class="c1"># fail before any change</span>
+        <span class="n">client</span><span class="o">.</span><span class="n">approve_move</span><span class="p">((),</span> <span class="n">folders</span><span class="o">.</span><span class="n">parent</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">client</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="n">INBOX</span><span class="p">,</span> <span class="n">readonly</span><span class="o">=</span><span class="ow">not</span> <span class="n">apply</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="o">!=</span> <span class="s2">"OK"</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">FilingRefused</span><span class="p">(</span><span class="s2">"INBOX could not be opened"</span><span class="p">)</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="p">(</span><span class="n">client</span><span class="o">.</span><span class="n">response</span><span class="p">(</span><span class="s2">"UIDVALIDITY"</span><span class="p">)[</span><span class="mi">1</span><span class="p">]</span> <span class="ow">or</span> <span class="p">[</span><span class="sa">b</span><span class="s2">""</span><span class="p">])[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">plan</span><span class="o">.</span><span class="n">uidvalidity</span> <span class="o">=</span> <span class="n">value</span><span class="o">.</span><span class="n">decode</span><span class="p">()</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bytes</span><span class="p">)</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="n">candidates</span> <span class="o">=</span> <span class="n">_candidates</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">sender</span><span class="p">,</span> <span class="n">config</span><span class="o">.</span><span class="n">backlog_days</span><span class="p">,</span> <span class="n">now</span><span class="p">)</span>
+        <span class="n">plan</span><span class="o">.</span><span class="n">seen</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span>
+            <span class="n">message_id_hash</span><span class="p">(</span><span class="n">c</span><span class="o">.</span><span class="n">message_id</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">candidates</span> <span class="k">if</span> <span class="n">c</span><span class="o">.</span><span class="n">message_id</span>
+        <span class="p">)</span>
+        <span class="n">plan</span><span class="o">.</span><span class="n">to_move</span><span class="p">,</span> <span class="n">plan</span><span class="o">.</span><span class="n">skipped</span> <span class="o">=</span> <span class="n">plan_filing</span><span class="p">(</span>
+            <span class="n">candidates</span><span class="p">,</span> <span class="n">config</span><span class="p">,</span> <span class="n">folders</span><span class="p">,</span> <span class="n">sender</span><span class="o">=</span><span class="n">sender</span><span class="p">,</span> <span class="n">owner</span><span class="o">=</span><span class="n">owner</span><span class="p">,</span> <span class="n">now</span><span class="o">=</span><span class="n">now</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">apply</span> <span class="ow">and</span> <span class="n">plan</span><span class="o">.</span><span class="n">to_move</span><span class="p">:</span>
+            <span class="n">_apply</span><span class="p">(</span><span class="n">client</span><span class="p">,</span> <span class="n">plan</span><span class="p">,</span> <span class="n">Path</span><span class="p">(</span><span class="n">log_path</span><span class="p">))</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">client</span><span class="o">.</span><span class="n">revoke_move</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">plan</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">describe_filing</span><span class="p">(</span><span class="n">plan</span><span class="p">:</span> <span class="n">FilingPlan</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Human-readable lines: UID, agent and folder only."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">plan</span><span class="o">.</span><span class="n">enabled</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[</span><span class="s2">"notice filing is disabled (notification.notice_filing.enabled)"</span><span class="p">]</span>
+    <span class="n">items</span> <span class="o">=</span> <span class="n">plan</span><span class="o">.</span><span class="n">moved</span> <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">applied</span> <span class="k">else</span> <span class="n">plan</span><span class="o">.</span><span class="n">to_move</span>
+    <span class="n">lines</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="sa">f</span><span class="s2">"parent: </span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">parent</span><span class="si">}</span><span class="s2"> | subfolders: </span><span class="si">{</span><span class="s1">', '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">folders</span><span class="p">)</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'(none)'</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="s1">'moved'</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">plan</span><span class="o">.</span><span class="n">applied</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'would move (dry run)'</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">items</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+    <span class="p">]</span>
+    <span class="k">for</span> <span class="n">reason</span><span class="p">,</span> <span class="n">uids</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">plan</span><span class="o">.</span><span class="n">skipped</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"skipped (</span><span class="si">{</span><span class="n">reason</span><span class="si">}</span><span class="s2">): </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">uids</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">items</span><span class="p">:</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"  uid </span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">uid</span><span class="si">}</span><span class="s2"> | </span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">agent</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'(no agent)'</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">folder</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"| msgid sha256:</span><span class="si">{</span><span class="n">item</span><span class="o">.</span><span class="n">message_id_sha256</span><span class="p">[:</span><span class="mi">12</span><span class="p">]</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'-'</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">plan</span><span class="o">.</span><span class="n">error</span><span class="p">:</span>
+        <span class="n">lines</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"error: </span><span class="si">{</span><span class="n">plan</span><span class="o">.</span><span class="n">error</span><span class="si">}</span><span class="s2"> (unmoved notices stay in INBOX)"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">lines</span>
+
+
+<span class="c1"># EOF</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
