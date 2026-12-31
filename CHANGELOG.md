@@ -23,6 +23,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Calendar commands without `SCITEX_NOTIFICATION_GCAL_ACCOUNT` say which variable is missing,
+  what it is for and how to set it.
 - `send_email(from_name=, header_from=)`: `Reply-To` carries the display name too, so the
   reply window of a mail app shows who gets the answer. The address stays the mailbox.
 

@@ -29,6 +29,19 @@ def test_cli_naive_time_exits_2():
     assert result.exit_code == 2
 
 
+def test_cli_without_account_names_the_variable_and_the_remedy(tmp_path):
+    # Arrange
+    env = {"SCITEX_NOTIFICATION_GCAL_ACCOUNT": None, "SCITEX_DIR": str(tmp_path)}
+    # Act
+    result = CliRunner(env=env).invoke(cli, ["calendar", "list-calendars"])
+    # Assert
+    assert (
+        "The environment variable SCITEX_NOTIFICATION_GCAL_ACCOUNT is not set."
+        in result.output
+        and "export SCITEX_NOTIFICATION_GCAL_ACCOUNT=" in result.output
+    )
+
+
 def test_cli_without_account_fails_loud_with_exit_1(tmp_path):
     # Arrange
     env = {"SCITEX_NOTIFICATION_GCAL_ACCOUNT": None, "SCITEX_DIR": str(tmp_path)}
