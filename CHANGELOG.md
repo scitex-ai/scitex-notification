@@ -227,7 +227,7 @@ The first published version since 0.9.14.
   replies to old threads keep validating and threading. The agent name rule
   is unchanged and may contain `-`: `[SciTeX-cc-affairs]` names `cc-affairs`.
 - Inbox routing reads a notice subject tag (either form) as naming its
-  agent, so `Re: [SciTeX-kkj] ...` routes to `kkj` by tag.
+  agent, so `Re: [SciTeX-office] ...` routes to `office` by tag.
 
 ## [0.9.17]
 
