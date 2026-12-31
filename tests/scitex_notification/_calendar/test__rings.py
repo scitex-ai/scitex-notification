@@ -4,7 +4,12 @@ import datetime as dt
 
 import pytest
 
-from scitex_notification._calendar._rings import due_rings, plan_rings, ring_due
+from scitex_notification._calendar._rings import (
+    due_rings,
+    plan_rings,
+    ring_due,
+    ring_text,
+)
 
 
 def meeting(**changes):
@@ -127,3 +132,58 @@ def test_two_meetings_at_once_and_a_copied_one_make_one_call(tmp_path):
     )
     # Assert
     assert calls == [["架空の会議", "別の会議"]]
+
+
+def test_no_call_when_the_memory_cannot_be_written(tmp_path):
+    # Arrange
+    blocked = tmp_path / "file"
+    blocked.write_text("")
+    calls = []
+    # Act
+    with pytest.raises(OSError):
+        ring_due([meeting()], at("13:45"), calls.append, blocked / "rings.json")
+    # Assert
+    assert calls == []
+
+
+def test_a_call_that_keeps_failing_stops_after_three_tries(tmp_path):
+    # Arrange
+    state = tmp_path / "rings.json"
+    clocks = [f"12:{minute:02}" for minute in range(60)]
+    # Act
+    calls = sum(run([meeting()], clock, state, answered=False) for clock in clocks)
+    # Assert
+    assert calls == 3
+
+
+def test_a_ring_function_that_breaks_counts_as_a_try(tmp_path):
+    # Arrange
+    state = tmp_path / "rings.json"
+
+    def broken(due):
+        raise RuntimeError("line down")
+
+    for clock in ("12:00", "12:01", "12:02"):
+        with pytest.raises(RuntimeError):
+            ring_due([meeting()], at(clock), broken, state)
+    # Act
+    calls = run([meeting()], "12:03", state)
+    # Assert
+    assert calls == 0
+
+
+@pytest.mark.parametrize(
+    ("clock", "start", "title", "text"),
+    [
+        ("12:00", "14:00", "架空の会議", "あと2時間で、14時から架空の会議です。"),
+        ("12:10", "13:35", None, "あと1時間25分で、13時35分から予定です。"),
+        ("13:45", "14:00", "架空の会議", "あと15分で、14時から架空の会議です。"),
+    ],
+)
+def test_the_phone_says_how_long_is_left(clock, start, title, text):
+    # Arrange
+    due = [{"start": at(start).isoformat(), "title": title}]
+    # Act
+    spoken = ring_text(due, at(clock))
+    # Assert
+    assert spoken == text

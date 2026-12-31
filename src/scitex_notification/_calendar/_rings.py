@@ -27,6 +27,8 @@ class Lead:
 
 #: Once between three hours and one hour before, once a quarter before.
 LEADS = (Lead(120, 60), Lead(15, 1))
+#: Calls for one ring when the phone is not reached.
+MAX_TRIES = 3
 
 
 def plan_rings(
@@ -81,9 +83,25 @@ def due_rings(
     ]
 
 
-def _read_done(state: Path) -> dict[str, str]:
-    """key -> start of the rings already made; a damaged file raises."""
-    return json.loads(state.read_text(encoding="utf-8")) if state.exists() else {}
+def ring_text(due: Iterable[Mapping[str, Any]], now: _dt.datetime) -> str:
+    """What the phone says, in Japanese: how long is left, when, and what."""
+    lines = []
+    for ring in due:
+        start = _dt.datetime.fromisoformat(ring["start"])
+        left = max(1, round((start - now).total_seconds() / 60))
+        hours, minutes = divmod(left, 60)
+        wait = (f"{hours}時間" if hours else "") + (f"{minutes}分" if minutes else "")
+        clock = f"{start.hour}時" + (f"{start.minute}分" if start.minute else "")
+        lines.append(f"あと{wait}で、{clock}から{ring['title'] or '予定'}です。")
+    return "".join(lines)
+
+
+def _write(state: Path, tries: Mapping[str, list], now: _dt.datetime) -> None:
+    kept = {k: v for k, v in tries.items() if _dt.datetime.fromisoformat(v[0]) > now}
+    state.parent.mkdir(parents=True, exist_ok=True)
+    fresh = state.with_name(state.name + ".new")
+    fresh.write_text(json.dumps(kept, ensure_ascii=False), encoding="utf-8")
+    os.replace(fresh, state)
 
 
 def ring_due(
@@ -96,19 +114,27 @@ def ring_due(
     """Ring once for everything due at ``now`` and remember it in ``state``.
 
     ``ring`` gets all due rings in one call and returns whether the phone was
-    reached. After a failure nothing is remembered, so the next run tries
-    again while the window lasts. Runs must not overlap.
+    reached. Each try is written down BEFORE the call, so a full disk or a
+    crash can never make the phone ring every minute; a file that cannot be
+    read or written raises and nothing rings. After a failed call the next run
+    tries again while the window lasts, ``MAX_TRIES`` times at most. Runs must
+    not overlap.
     """
-    done = _read_done(state)
-    due = due_rings(plan_rings(events, leads), now, done)
-    if not due or not ring(due):
+    # key -> [start of the meeting, tries so far]
+    tries = json.loads(state.read_text(encoding="utf-8")) if state.exists() else {}
+    over = [key for key, (_, count) in tries.items() if count >= MAX_TRIES]
+    due = due_rings(plan_rings(events, leads), now, over)
+    if not due:
         return []
-    done.update({r["key"]: r["start"] for r in due})
-    kept = {k: s for k, s in done.items() if _dt.datetime.fromisoformat(s) > now}
-    state.parent.mkdir(parents=True, exist_ok=True)
-    fresh = state.with_name(state.name + ".new")
-    fresh.write_text(json.dumps(kept, ensure_ascii=False), encoding="utf-8")
-    os.replace(fresh, state)
+    for item in due:
+        count = tries.get(item["key"], [None, 0])[1]
+        tries[item["key"]] = [item["start"], count + 1]
+    _write(state, tries, now)
+    if not ring(due):
+        return []
+    for item in due:
+        tries[item["key"]][1] = MAX_TRIES
+    _write(state, tries, now)
     return due
 
 
