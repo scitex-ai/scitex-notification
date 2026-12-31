@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Timestamp: "2026-03-16 (ywatanabe)"
-# File: /home/ywatanabe/proj/scitex-notification/src/scitex_notification/__init__.py
+# File: src/scitex_notification/__init__.py
 
 """SciTeX Notification Module - User alerts and feedback.
 

@@ -100,8 +100,8 @@ notification:
 
 | Written in the notice | `href` |
 |---|---|
-| `/home/x/proj/a.pdf` | `scitex-open:///U:/home/x/proj/a.pdf` |
-| `~/proj/mail/` (home is `/home/x`) | `scitex-open:///U:/home/x/proj/mail/` |
+| `/home/x/work/a.pdf` | `scitex-open:///U:/home/x/work/a.pdf` |
+| `~/work/mail/` (home is `/home/x`) | `scitex-open:///U:/home/x/work/mail/` |
 | `/home/x/報告.pdf`, `</home/x/a b.pdf>` | `scitex-open:///b64/...` |
 | `/etc/hosts`, `/home/other/a` | not linked (no prefix covers it) |
 

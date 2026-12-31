@@ -55,7 +55,7 @@ def _b64_path(url):
         (r"C:\Users\x\Downloads\dir", "file:///C:/Users/x/Downloads/dir"),
         ("C:\\Users\\x\\Downloads\\dir\\", "file:///C:/Users/x/Downloads/dir/"),
         ("C:/Users/x/Downloads/a.pdf", "file:///C:/Users/x/Downloads/a.pdf"),
-        (r"U:\home\x\proj", "file:///U:/home/x/proj"),
+        (r"U:\home\x\work", "file:///U:/home/x/work"),
         ("c:\\", "file:///c:/"),
         (r"C:\\Users\\x", "file:///C:/Users/x"),
         (r"C:\My Files\a b.pdf", "file:///C:/My%20Files/a%20b.pdf"),
@@ -309,7 +309,7 @@ def test_linkify_builds_file_hrefs_from_safe_characters_only(text):
 
 ITEMS = [
     r"report saved to C:\Users\x\Downloads\報告書\予算.xlsx",
-    r"folder U:\home\x\proj\out\ is ready",
+    r"folder U:\home\x\work\out\ is ready",
     r"open <C:\Users\x\My Files\a b.pdf> to review",
     "listing at file:///C:/Users/x/Downloads/dir/",
     r"shared copy on \\nas01\share\dir\a.pdf",

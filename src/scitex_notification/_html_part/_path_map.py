@@ -3,8 +3,8 @@
 
 """Map a POSIX path of the sending host to the Windows path the reader sees.
 
-An agent on a Linux host writes ``/home/x/proj/report.pdf``; the reader opens
-the same tree on Windows as ``U:\\home\\x\\proj\\report.pdf``. The knob
+An agent on a Linux host writes ``/home/x/work/report.pdf``; the reader opens
+the same tree on Windows as ``U:\\home\\x\\work\\report.pdf``. The knob
 ``notification.html.path_map`` says which POSIX prefixes are visible there
 and under which Windows prefix::
 

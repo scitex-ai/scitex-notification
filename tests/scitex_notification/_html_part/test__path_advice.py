@@ -47,9 +47,9 @@ def test_a_relative_path_with_two_separators_is_advised_against(line, path):
 @pytest.mark.parametrize(
     "line",
     [
-        r"- U:\home\x\proj\a.pdf",
-        r"- 保存先U:\home\x\proj\a.pdf",
-        "- /home/x/proj/a.pdf",
+        r"- U:\home\x\work\a.pdf",
+        r"- 保存先U:\home\x\work\a.pdf",
+        "- /home/x/work/a.pdf",
         "- ~/proj/docs/a.pdf",
         r"- \\nas01\share\dir\a.pdf",
         "- https://example.org/a/b/c",
@@ -93,7 +93,7 @@ def test_the_validator_warns_and_still_accepts_the_notice():
 
 def test_the_validator_is_silent_for_full_paths():
     # Arrange
-    subject, body = _notice(r"filed under U:\home\x\proj\03_programs\office\a.pdf")
+    subject, body = _notice(r"filed under U:\home\x\work\03_programs\office\a.pdf")
     # Act
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
