@@ -1,0 +1,262 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>scitex_notification._calendar._rules &mdash; scitex-notification 0.14.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=49218dbd"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            scitex-notification
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../backends.html">Backends</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../calendar_setup.html">Google Calendar Channel Setup</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../env_vars.html">Environment Variables</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/scitex_notification.html">scitex_notification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/backends.html">Backends API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/mcp.html">MCP Server</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">scitex-notification</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+          <li class="breadcrumb-item"><a href="../../scitex_notification.html">scitex_notification</a></li>
+      <li class="breadcrumb-item active">scitex_notification._calendar._rules</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for scitex_notification._calendar._rules</h1><div class="highlight"><pre>
+<span></span><span class="ch">#!/usr/bin/env python3</span>
+<span class="c1"># File: src/scitex_notification/_calendar/_rules.py</span>
+
+<span class="sd">"""Pure milestone rules: time, event body, duplicates, verification."""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_dt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">zoneinfo</span><span class="w"> </span><span class="kn">import</span> <span class="n">ZoneInfo</span>
+
+<span class="n">TIMEZONE</span> <span class="o">=</span> <span class="s2">"Asia/Tokyo"</span>
+<span class="c1"># The two narrowest scopes that do the job: read the calendar list (verify</span>
+<span class="c1"># the account, find calendars) and read/write events.</span>
+<span class="n">SCOPES</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"https://www.googleapis.com/auth/calendar.calendarlist.readonly"</span><span class="p">,</span>
+    <span class="s2">"https://www.googleapis.com/auth/calendar.events"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">_MAX_TITLE</span> <span class="o">=</span> <span class="mi">200</span>
+
+
+<div class="viewcode-block" id="CalendarError">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.CalendarError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">CalendarError</span><span class="p">(</span><span class="ne">RuntimeError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A calendar operation cannot be done as asked (never a silent skip)."""</span></div>
+
+
+
+<div class="viewcode-block" id="CalendarInputError">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.CalendarInputError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">CalendarInputError</span><span class="p">(</span><span class="n">CalendarError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""The requested milestone itself is invalid (time, title, colour)."""</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">parse_milestone_time</span><span class="p">(</span><span class="n">at</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_dt</span><span class="o">.</span><span class="n">datetime</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return ``at`` as an aware Asia/Tokyo datetime, whole seconds.</span>
+
+<span class="sd">    ``at`` is an aware :class:`datetime.datetime` or an ISO 8601 string with</span>
+<span class="sd">    an offset or ``Z``. A naive time is rejected: a milestone's time must be</span>
+<span class="sd">    unambiguous, so the caller states its zone.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">at</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">endswith</span><span class="p">(</span><span class="s2">"Z"</span><span class="p">):</span>
+            <span class="n">text</span> <span class="o">=</span> <span class="n">text</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="s2">"+00:00"</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="n">_dt</span><span class="o">.</span><span class="n">datetime</span><span class="o">.</span><span class="n">fromisoformat</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">CalendarInputError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"time </span><span class="si">{</span><span class="n">at</span><span class="si">!r}</span><span class="s2"> is not an ISO 8601 date-time"</span><span class="p">)</span>
+    <span class="k">elif</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="n">_dt</span><span class="o">.</span><span class="n">datetime</span><span class="p">):</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">at</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CalendarInputError</span><span class="p">(</span><span class="s2">"time must be an ISO 8601 string or a datetime"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">value</span><span class="o">.</span><span class="n">tzinfo</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">value</span><span class="o">.</span><span class="n">utcoffset</span><span class="p">()</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CalendarInputError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"time </span><span class="si">{</span><span class="n">at</span><span class="si">!r}</span><span class="s2"> has no UTC offset; give one (+09:00 or Z)"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">value</span><span class="o">.</span><span class="n">astimezone</span><span class="p">(</span><span class="n">ZoneInfo</span><span class="p">(</span><span class="n">TIMEZONE</span><span class="p">))</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">microsecond</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">check_title</span><span class="p">(</span><span class="n">title</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The stripped title, or :class:`CalendarError` if it is not one line."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">title</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="n">CalendarInputError</span><span class="p">(</span><span class="s2">"title must be non-empty"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">title</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\r</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">title</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CalendarInputError</span><span class="p">(</span><span class="s2">"title must be a single line"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">title</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">_MAX_TITLE</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CalendarInputError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"title is longer than </span><span class="si">{</span><span class="n">_MAX_TITLE</span><span class="si">}</span><span class="s2"> characters"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">title</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+
+
+<div class="viewcode-block" id="build_milestone_event">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.build_milestone_event">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">build_milestone_event</span><span class="p">(</span>
+    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">at</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">note</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">color_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The Calendar API event body for one milestone (no network)."""</span>
+    <span class="n">when</span> <span class="o">=</span> <span class="n">parse_milestone_time</span><span class="p">(</span><span class="n">at</span><span class="p">)</span>
+    <span class="n">stamp</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"dateTime"</span><span class="p">:</span> <span class="n">when</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span> <span class="s2">"timeZone"</span><span class="p">:</span> <span class="n">TIMEZONE</span><span class="p">}</span>
+    <span class="n">event</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"summary"</span><span class="p">:</span> <span class="n">check_title</span><span class="p">(</span><span class="n">title</span><span class="p">),</span>
+        <span class="s2">"start"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">stamp</span><span class="p">),</span>
+        <span class="s2">"end"</span><span class="p">:</span> <span class="nb">dict</span><span class="p">(</span><span class="n">stamp</span><span class="p">),</span>
+        <span class="s2">"transparency"</span><span class="p">:</span> <span class="s2">"transparent"</span><span class="p">,</span>
+        <span class="s2">"visibility"</span><span class="p">:</span> <span class="s2">"private"</span><span class="p">,</span>
+        <span class="s2">"reminders"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"useDefault"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span> <span class="s2">"overrides"</span><span class="p">:</span> <span class="p">[]},</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">note</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">note</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+        <span class="n">event</span><span class="p">[</span><span class="s2">"description"</span><span class="p">]</span> <span class="o">=</span> <span class="n">note</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">color_id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[1-9]|1[01]"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">color_id</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="n">CalendarInputError</span><span class="p">(</span><span class="s2">"color id must be one of Google's event ids 1-11"</span><span class="p">)</span>
+        <span class="n">event</span><span class="p">[</span><span class="s2">"colorId"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">color_id</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">event</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">event_time</span><span class="p">(</span><span class="n">stamp</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="n">_dt</span><span class="o">.</span><span class="n">datetime</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""The aware Asia/Tokyo time of an API ``start``/``end`` (None: all-day)."""</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="p">(</span><span class="n">stamp</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dateTime"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">parse_milestone_time</span><span class="p">(</span><span class="n">text</span><span class="p">)</span> <span class="k">if</span> <span class="n">text</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">find_duplicate_milestones</span><span class="p">(</span><span class="n">events</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span> <span class="n">title</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">at</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Events among ``events`` with the same title starting at the same second."""</span>
+    <span class="n">want_title</span><span class="p">,</span> <span class="n">want_at</span> <span class="o">=</span> <span class="n">check_title</span><span class="p">(</span><span class="n">title</span><span class="p">),</span> <span class="n">parse_milestone_time</span><span class="p">(</span><span class="n">at</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="n">e</span>
+        <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">events</span>
+        <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"cancelled"</span>
+        <span class="ow">and</span> <span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"summary"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="n">want_title</span>
+        <span class="ow">and</span> <span class="n">event_time</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"start"</span><span class="p">))</span> <span class="o">==</span> <span class="n">want_at</span>
+    <span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">verify_milestone_event</span><span class="p">(</span>
+    <span class="n">saved</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">expected</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Every way ``saved`` breaks the milestone rules (empty list = all good)."""</span>
+    <span class="n">problems</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">event_time</span><span class="p">(</span><span class="n">saved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"start"</span><span class="p">)),</span> <span class="n">event_time</span><span class="p">(</span><span class="n">saved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"end"</span><span class="p">))</span>
+    <span class="n">want</span> <span class="o">=</span> <span class="n">event_time</span><span class="p">(</span><span class="n">expected</span><span class="p">[</span><span class="s2">"start"</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">start</span> <span class="o">!=</span> <span class="n">want</span><span class="p">:</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"start is </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2">, expected </span><span class="si">{</span><span class="n">want</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">end</span> <span class="o">!=</span> <span class="n">start</span><span class="p">:</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"duration is not zero (start </span><span class="si">{</span><span class="n">start</span><span class="si">}</span><span class="s2">, end </span><span class="si">{</span><span class="n">end</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">saved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"summary"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">expected</span><span class="p">[</span><span class="s2">"summary"</span><span class="p">]:</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"title differs from the requested title"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">saved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"transparency"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"transparent"</span><span class="p">:</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"not marked Free (transparency is not 'transparent')"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">saved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"visibility"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"private"</span><span class="p">:</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"not Private"</span><span class="p">)</span>
+    <span class="n">reminders</span> <span class="o">=</span> <span class="n">saved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"reminders"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">reminders</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"useDefault"</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">False</span> <span class="ow">or</span> <span class="n">reminders</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"overrides"</span><span class="p">):</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"reminders are not off"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">saved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"colorId"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">expected</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"colorId"</span><span class="p">):</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"colour id is </span><span class="si">{</span><span class="n">saved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'colorId'</span><span class="p">)</span><span class="si">!r}</span><span class="s2">, "</span>
+            <span class="sa">f</span><span class="s2">"expected </span><span class="si">{</span><span class="n">expected</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'colorId'</span><span class="p">)</span><span class="si">!r}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">problems</span>
+
+
+<span class="c1"># EOF</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

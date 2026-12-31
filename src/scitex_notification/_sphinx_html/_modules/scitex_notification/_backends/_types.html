@@ -5,14 +5,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_notification._backends._types &mdash; scitex-notification 0.2.8 documentation</title>
+  <title>scitex_notification._backends._types &mdash; scitex-notification 0.14.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=b01fafc3"></script>
+      <script src="../../../_static/documentation_options.js?v=49218dbd"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/js/theme.js"></script>
@@ -44,6 +44,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../backends.html">Backends</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../calendar_setup.html">Google Calendar Channel Setup</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../env_vars.html">Environment Variables</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -81,10 +82,10 @@
              
   <h1>Source code for scitex_notification._backends._types</h1><div class="highlight"><pre>
 <span></span><span class="ch">#!/usr/bin/env python3</span>
-<span class="c1"># Timestamp: &quot;2026-01-13 (ywatanabe)&quot;</span>
+<span class="c1"># Timestamp: "2026-01-13 (ywatanabe)"</span>
 <span class="c1"># File: src/scitex_notification/_backends/_types.py</span>
 
-<span class="sd">&quot;&quot;&quot;Core types for notification backends.&quot;&quot;&quot;</span>
+<span class="sd">"""Core types for notification backends."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -97,12 +98,12 @@
 <div class="viewcode-block" id="NotifyLevel">
 <a class="viewcode-back" href="../../../api/backends.html#scitex_notification._backends.NotifyLevel">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">NotifyLevel</span><span class="p">(</span><span class="n">Enum</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Notification urgency levels.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Notification urgency levels."""</span>
 
-    <span class="n">INFO</span> <span class="o">=</span> <span class="s2">&quot;info&quot;</span>
-    <span class="n">WARNING</span> <span class="o">=</span> <span class="s2">&quot;warning&quot;</span>
-    <span class="n">ERROR</span> <span class="o">=</span> <span class="s2">&quot;error&quot;</span>
-    <span class="n">CRITICAL</span> <span class="o">=</span> <span class="s2">&quot;critical&quot;</span></div>
+    <span class="n">INFO</span> <span class="o">=</span> <span class="s2">"info"</span>
+    <span class="n">WARNING</span> <span class="o">=</span> <span class="s2">"warning"</span>
+    <span class="n">ERROR</span> <span class="o">=</span> <span class="s2">"error"</span>
+    <span class="n">CRITICAL</span> <span class="o">=</span> <span class="s2">"critical"</span></div>
 
 
 
@@ -110,23 +111,26 @@
 <a class="viewcode-back" href="../../../api/backends.html#scitex_notification._backends.NotifyResult">[docs]</a>
 <span class="nd">@dataclass</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">NotifyResult</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Result of a notification attempt.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Result of a notification attempt."""</span>
 
     <span class="n">success</span><span class="p">:</span> <span class="nb">bool</span>
     <span class="n">backend</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">message</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">timestamp</span><span class="p">:</span> <span class="nb">str</span>
     <span class="n">error</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="n">details</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span></div>
+    <span class="n">details</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">delivery_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">idempotency_key</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">error_code</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 
 
 <div class="viewcode-block" id="BaseNotifyBackend">
 <a class="viewcode-back" href="../../../api/backends.html#scitex_notification._backends.BaseNotifyBackend">[docs]</a>
 <span class="k">class</span><span class="w"> </span><span class="nc">BaseNotifyBackend</span><span class="p">(</span><span class="n">ABC</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Base class for notification backends.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Base class for notification backends."""</span>
 
-    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;base&quot;</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"base"</span>
 
 <div class="viewcode-block" id="BaseNotifyBackend.send">
 <a class="viewcode-back" href="../../../api/backends.html#scitex_notification._backends.BaseNotifyBackend.send">[docs]</a>
@@ -138,7 +142,7 @@
         <span class="n">level</span><span class="p">:</span> <span class="n">NotifyLevel</span> <span class="o">=</span> <span class="n">NotifyLevel</span><span class="o">.</span><span class="n">INFO</span><span class="p">,</span>
         <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">NotifyResult</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Send a notification.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Send a notification."""</span>
         <span class="k">pass</span></div>
 
 
@@ -146,7 +150,7 @@
 <a class="viewcode-back" href="../../../api/backends.html#scitex_notification._backends.BaseNotifyBackend.is_available">[docs]</a>
     <span class="nd">@abstractmethod</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">is_available</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">&quot;&quot;&quot;Check if this backend is available.&quot;&quot;&quot;</span>
+<span class="w">        </span><span class="sd">"""Check if this backend is available."""</span>
         <span class="k">pass</span></div>
 </div>
 

@@ -1,0 +1,334 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>scitex_notification._imap_drafts._message &mdash; scitex-notification 0.14.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=49218dbd"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            scitex-notification
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../backends.html">Backends</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../calendar_setup.html">Google Calendar Channel Setup</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../env_vars.html">Environment Variables</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/scitex_notification.html">scitex_notification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/backends.html">Backends API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/mcp.html">MCP Server</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">scitex-notification</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+          <li class="breadcrumb-item"><a href="../../scitex_notification.html">scitex_notification</a></li>
+      <li class="breadcrumb-item active">scitex_notification._imap_drafts._message</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for scitex_notification._imap_drafts._message</h1><div class="highlight"><pre>
+<span></span><span class="ch">#!/usr/bin/env python3</span>
+<span class="sd">"""Build an RFC 5322 draft with the package's MIME builder and a draft-id header."""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">email.header</span><span class="w"> </span><span class="kn">import</span> <span class="n">Header</span><span class="p">,</span> <span class="n">decode_header</span><span class="p">,</span> <span class="n">make_header</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">email.utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">formataddr</span><span class="p">,</span> <span class="n">formatdate</span><span class="p">,</span> <span class="n">getaddresses</span><span class="p">,</span> <span class="n">make_msgid</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">Union</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._backends._email</span><span class="w"> </span><span class="kn">import</span> <span class="n">_build_message</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._mailbox</span><span class="w"> </span><span class="kn">import</span> <span class="n">DraftRefused</span>
+
+<span class="n">DRAFT_ID_HEADER</span> <span class="o">=</span> <span class="s2">"X-SciTeX-Draft-Id"</span>
+<span class="n">_DRAFT_ID</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}"</span><span class="p">)</span>
+<span class="n">_ADDRESS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[^@\s&lt;&gt;,;</span><span class="se">\"</span><span class="s2">]+@[^@\s&lt;&gt;,;</span><span class="se">\"</span><span class="s2">]+\.[^@\s&lt;&gt;,;</span><span class="se">\"</span><span class="s2">]+"</span><span class="p">)</span>
+<span class="c1"># A recipient's addr-spec: printable ASCII only, so the header never needs an</span>
+<span class="c1"># encoded-word around the address itself.</span>
+<span class="n">_RECIPIENT</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"[A-Za-z0-9!#$%&amp;'*+/=?^_`{|}~.-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+"</span>
+<span class="p">)</span>
+<span class="n">MAX_RECIPIENTS</span> <span class="o">=</span> <span class="mi">50</span>
+
+
+<div class="viewcode-block" id="Draft">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.Draft">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Draft</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""A built draft: the bytes to APPEND and the IDs that identify it."""</span>
+
+    <span class="n">raw</span><span class="p">:</span> <span class="nb">bytes</span>
+    <span class="n">draft_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">message_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">to</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">subject</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">cc</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">check_draft_id</span><span class="p">(</span><span class="n">draft_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_DRAFT_ID</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">draft_id</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span>
+            <span class="s2">"draft id must be 1-128 characters of letters, digits and . _ : - "</span>
+            <span class="s2">"(starting with a letter or digit)"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">draft_id</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_line</span><span class="p">(</span><span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">value</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="nb">any</span><span class="p">(</span><span class="n">c</span> <span class="ow">in</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="s2">"</span><span class="se">\r\n\0</span><span class="s2">"</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> must be a single line"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_ascii</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">text</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"ascii"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">UnicodeEncodeError</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+    <span class="k">return</span> <span class="kc">True</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_has_control</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">any</span><span class="p">(</span><span class="nb">ord</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">32</span> <span class="ow">or</span> <span class="nb">ord</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="o">==</span> <span class="mi">127</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">text</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_decoded_name</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``name`` as a mail reader shows it: RFC 2047 encoded-words decoded."""</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">make_header</span><span class="p">(</span><span class="n">decode_header</span><span class="p">(</span><span class="n">name</span><span class="p">)))</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">LookupError</span><span class="p">,</span> <span class="ne">UnicodeError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">name</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">parse_recipients</span><span class="p">(</span><span class="n">value</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"to"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``(display name, addr-spec)`` pairs of one To or Cc option.</span>
+
+<span class="sd">    ``value`` is one string or several; each may hold several recipients</span>
+<span class="sd">    separated by commas, written ``addr@host`` or ``Name &lt;addr@host&gt;``.</span>
+<span class="sd">    Anything else is refused (DraftRefused): no recipient at all, a</span>
+<span class="sd">    recipient without a valid ASCII addr-spec, or a control character.</span>
+<span class="sd">    A display name with a comma must be quoted (``"Doe, Jane" &lt;j@host&gt;``).</span>
+<span class="sd">    """</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="p">[</span><span class="n">value</span><span class="p">]</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">or</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">list</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="n">pairs</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">values</span><span class="p">:</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">_check_line</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">_has_control</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> must not contain control characters"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">text</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> names no recipient"</span><span class="p">)</span>
+        <span class="n">found</span> <span class="o">=</span> <span class="n">getaddresses</span><span class="p">([</span><span class="n">text</span><span class="p">])</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">found</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> names no recipient"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">address</span> <span class="ow">in</span> <span class="n">found</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">_RECIPIENT</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">address</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> has a recipient without a valid address: "</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="p">(</span><span class="n">name</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">address</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="n">text</span><span class="p">)</span><span class="si">!r}</span><span class="s2"> (write addr@host or "</span>
+                    <span class="sa">f</span><span class="s2">"Name &lt;addr@host&gt;)"</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="n">_has_control</span><span class="p">(</span><span class="n">_decoded_name</span><span class="p">(</span><span class="n">name</span><span class="p">)):</span>  <span class="c1"># an encoded line break</span>
+                <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> has a display name with control characters"</span>
+                <span class="p">)</span>
+            <span class="n">pairs</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">name</span><span class="o">.</span><span class="n">strip</span><span class="p">(),</span> <span class="n">address</span><span class="p">))</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">pairs</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">MAX_RECIPIENTS</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> names more than </span><span class="si">{</span><span class="n">MAX_RECIPIENTS</span><span class="si">}</span><span class="s2"> recipients"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">pairs</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_encode_mailbox</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">address</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One RFC 5322 mailbox in ASCII; a non-ASCII name is RFC 2047 encoded."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">name</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">address</span>
+    <span class="k">if</span> <span class="n">_is_ascii</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">formataddr</span><span class="p">((</span><span class="n">name</span><span class="p">,</span> <span class="n">address</span><span class="p">))</span>  <span class="c1"># quotes and escapes as needed</span>
+    <span class="c1"># Encoded-words of at most 75 characters each, separated by one space.</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="n">Header</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">words</span><span class="si">}</span><span class="s2"> &lt;</span><span class="si">{</span><span class="n">address</span><span class="si">}</span><span class="s2">&gt;"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">format_recipients</span><span class="p">(</span><span class="n">pairs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"to"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The ASCII header value for ``pairs``, checked by parsing it back.</span>
+
+<span class="sd">    The value is refused unless a parser reads exactly the addr-specs that</span>
+<span class="sd">    were validated, in order: what is written is what was checked.</span>
+<span class="sd">    """</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">_encode_mailbox</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">address</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">address</span> <span class="ow">in</span> <span class="n">pairs</span><span class="p">)</span>
+    <span class="n">read_back</span> <span class="o">=</span> <span class="p">[</span><span class="n">address</span> <span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">address</span> <span class="ow">in</span> <span class="n">getaddresses</span><span class="p">([</span><span class="n">value</span><span class="p">])]</span>
+    <span class="k">if</span> <span class="n">read_back</span> <span class="o">!=</span> <span class="p">[</span><span class="n">address</span> <span class="k">for</span> <span class="n">_name</span><span class="p">,</span> <span class="n">address</span> <span class="ow">in</span> <span class="n">pairs</span><span class="p">]:</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">label</span><span class="si">}</span><span class="s2"> cannot be written as a valid address header"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">value</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">show_recipients</span><span class="p">(</span><span class="n">pairs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``pairs`` as readable text (names not encoded), for the CLI summary."""</span>
+    <span class="k">return</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+        <span class="n">formataddr</span><span class="p">((</span><span class="n">name</span><span class="p">,</span> <span class="n">address</span><span class="p">))</span> <span class="k">if</span> <span class="n">_is_ascii</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">else</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> &lt;</span><span class="si">{</span><span class="n">address</span><span class="si">}</span><span class="s2">&gt;"</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">address</span> <span class="ow">in</span> <span class="n">pairs</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">check_recipients</span><span class="p">(</span><span class="n">to</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span> <span class="n">label</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"to"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Validate recipients; return the RFC 5322/2047 header value (ASCII)."""</span>
+    <span class="k">return</span> <span class="n">format_recipients</span><span class="p">(</span><span class="n">parse_recipients</span><span class="p">(</span><span class="n">to</span><span class="p">,</span> <span class="n">label</span><span class="p">),</span> <span class="n">label</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="build_draft">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.build_draft">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">build_draft</span><span class="p">(</span>
+    <span class="n">from_addr</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">to</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
+    <span class="n">subject</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">attachments</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">in_reply_to</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">references</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">draft_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">from_name</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">html_body</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">cc</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Draft</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return a :class:`Draft` ready for :func:`put_draft`.</span>
+
+<span class="sd">    The structure (plain text, optional HTML alternative, inline images,</span>
+<span class="sd">    attached PDFs) comes from the same builder outgoing notices use, so</span>
+<span class="sd">    Thunderbird and iPhone Mail show attachments the same way. The draft</span>
+<span class="sd">    gets a fresh ``Message-ID`` on the sender's domain, a ``Date`` and a</span>
+<span class="sd">    ``X-SciTeX-Draft-Id`` header (``draft_id``, or a random one) by which</span>
+<span class="sd">    :func:`list_drafts` recognises drafts this tool placed.</span>
+<span class="sd">    ``in_reply_to`` / ``references`` make it a reply in the parent's thread.</span>
+
+<span class="sd">    ``to`` and ``cc`` take ``addr@host`` or ``Name &lt;addr@host&gt;``, several</span>
+<span class="sd">    separated by commas or given as a list (:func:`parse_recipients`). Each</span>
+<span class="sd">    becomes a real RFC 5322 mailbox; a non-ASCII display name is RFC 2047</span>
+<span class="sd">    encoded on its own, never together with the address. ``cc`` adds a</span>
+<span class="sd">    ``Cc`` header and nothing else: a draft is never sent by this tool.</span>
+<span class="sd">    """</span>
+    <span class="n">sender</span> <span class="o">=</span> <span class="n">_check_line</span><span class="p">(</span><span class="s2">"from"</span><span class="p">,</span> <span class="n">from_addr</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">_ADDRESS</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="n">sender</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="sa">f</span><span class="s2">"from is not a plain address: </span><span class="si">{</span><span class="n">sender</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">to_pairs</span> <span class="o">=</span> <span class="n">parse_recipients</span><span class="p">(</span><span class="n">to</span><span class="p">,</span> <span class="s2">"to"</span><span class="p">)</span>
+    <span class="n">cc_pairs</span> <span class="o">=</span> <span class="n">parse_recipients</span><span class="p">(</span><span class="n">cc</span><span class="p">,</span> <span class="s2">"cc"</span><span class="p">)</span> <span class="k">if</span> <span class="n">cc</span> <span class="k">else</span> <span class="p">[]</span>
+    <span class="n">recipients</span> <span class="o">=</span> <span class="n">format_recipients</span><span class="p">(</span><span class="n">to_pairs</span><span class="p">,</span> <span class="s2">"to"</span><span class="p">)</span>
+    <span class="n">copied</span> <span class="o">=</span> <span class="n">format_recipients</span><span class="p">(</span><span class="n">cc_pairs</span><span class="p">,</span> <span class="s2">"cc"</span><span class="p">)</span> <span class="k">if</span> <span class="n">cc_pairs</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="n">subject</span> <span class="o">=</span> <span class="n">_check_line</span><span class="p">(</span><span class="s2">"subject"</span><span class="p">,</span> <span class="n">subject</span><span class="p">)</span>
+    <span class="n">draft_id</span> <span class="o">=</span> <span class="n">check_draft_id</span><span class="p">(</span><span class="n">draft_id</span> <span class="ow">or</span> <span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span><span class="p">)</span>
+    <span class="n">message_id</span> <span class="o">=</span> <span class="n">make_msgid</span><span class="p">(</span><span class="n">domain</span><span class="o">=</span><span class="n">sender</span><span class="o">.</span><span class="n">rsplit</span><span class="p">(</span><span class="s2">"@"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)[</span><span class="mi">1</span><span class="p">])</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">message</span> <span class="o">=</span> <span class="n">_build_message</span><span class="p">(</span>
+            <span class="n">to</span><span class="o">=</span><span class="n">recipients</span><span class="p">,</span>
+            <span class="n">subject</span><span class="o">=</span><span class="n">subject</span><span class="p">,</span>
+            <span class="n">body</span><span class="o">=</span><span class="nb">str</span><span class="p">(</span><span class="n">body</span><span class="p">),</span>
+            <span class="n">from_addr</span><span class="o">=</span><span class="n">sender</span><span class="p">,</span>
+            <span class="n">message_id</span><span class="o">=</span><span class="n">message_id</span><span class="p">,</span>
+            <span class="n">from_name</span><span class="o">=</span><span class="n">from_name</span><span class="p">,</span>
+            <span class="n">html_body</span><span class="o">=</span><span class="n">html_body</span><span class="p">,</span>
+            <span class="n">attachments</span><span class="o">=</span><span class="n">attachments</span><span class="p">,</span>
+            <span class="n">in_reply_to</span><span class="o">=</span><span class="n">in_reply_to</span><span class="p">,</span>
+            <span class="n">references</span><span class="o">=</span><span class="n">references</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>  <span class="c1"># AttachmentError is a ValueError too</span>
+        <span class="k">raise</span> <span class="n">DraftRefused</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">))</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+    <span class="k">if</span> <span class="n">copied</span><span class="p">:</span>
+        <span class="n">message</span><span class="p">[</span><span class="s2">"Cc"</span><span class="p">]</span> <span class="o">=</span> <span class="n">copied</span>
+    <span class="n">message</span><span class="p">[</span><span class="s2">"Date"</span><span class="p">]</span> <span class="o">=</span> <span class="n">formatdate</span><span class="p">(</span><span class="n">localtime</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">usegmt</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">message</span><span class="p">[</span><span class="n">DRAFT_ID_HEADER</span><span class="p">]</span> <span class="o">=</span> <span class="n">draft_id</span>
+    <span class="k">return</span> <span class="n">Draft</span><span class="p">(</span>
+        <span class="n">raw</span><span class="o">=</span><span class="n">message</span><span class="o">.</span><span class="n">as_bytes</span><span class="p">(),</span>
+        <span class="n">draft_id</span><span class="o">=</span><span class="n">draft_id</span><span class="p">,</span>
+        <span class="n">message_id</span><span class="o">=</span><span class="n">message_id</span><span class="p">,</span>
+        <span class="n">to</span><span class="o">=</span><span class="n">show_recipients</span><span class="p">(</span><span class="n">to_pairs</span><span class="p">),</span>
+        <span class="n">subject</span><span class="o">=</span><span class="n">subject</span><span class="p">,</span>
+        <span class="n">cc</span><span class="o">=</span><span class="n">show_recipients</span><span class="p">(</span><span class="n">cc_pairs</span><span class="p">),</span>
+    <span class="p">)</span></div>
+
+
+
+<span class="c1"># EOF</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

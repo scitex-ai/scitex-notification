@@ -1,0 +1,466 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>scitex_notification._profiles &mdash; scitex-notification 0.14.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=49218dbd"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            scitex-notification
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../backends.html">Backends</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../calendar_setup.html">Google Calendar Channel Setup</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../env_vars.html">Environment Variables</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../api/scitex_notification.html">scitex_notification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api/backends.html">Backends API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../api/mcp.html">MCP Server</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">scitex-notification</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Module code</a></li>
+          <li class="breadcrumb-item"><a href="../scitex_notification.html">scitex_notification</a></li>
+      <li class="breadcrumb-item active">scitex_notification._profiles</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for scitex_notification._profiles</h1><div class="highlight"><pre>
+<span></span><span class="ch">#!/usr/bin/env python3</span>
+<span class="c1"># File: src/scitex_notification/_profiles.py</span>
+
+<span class="sd">"""Named sender/recipient profiles for email, configured only by environment.</span>
+
+<span class="sd">A profile bundles one coherent identity — sender, display name, recipient,</span>
+<span class="sd">SMTP server and credential — under a role name, so a caller says *which</span>
+<span class="sd">role* sends ("ops", "operator") instead of carrying addresses around. The</span>
+<span class="sd">package hardcodes no address; every value comes from::</span>
+
+<span class="sd">    SCITEX_NOTIFICATION_PROFILE_&lt;NAME&gt;_FROM           sender address (required)</span>
+<span class="sd">    SCITEX_NOTIFICATION_PROFILE_&lt;NAME&gt;_FROM_NAME      display name (optional)</span>
+<span class="sd">    SCITEX_NOTIFICATION_PROFILE_&lt;NAME&gt;_TO             recipient address (required)</span>
+<span class="sd">    SCITEX_NOTIFICATION_PROFILE_&lt;NAME&gt;_SMTP_HOST      SMTP host (required)</span>
+<span class="sd">    SCITEX_NOTIFICATION_PROFILE_&lt;NAME&gt;_SMTP_PORT      SMTP port (default 587)</span>
+<span class="sd">    SCITEX_NOTIFICATION_PROFILE_&lt;NAME&gt;_PASSWORD       SMTP password, or</span>
+<span class="sd">    SCITEX_NOTIFICATION_PROFILE_&lt;NAME&gt;_PASSWORD_FILE  file holding it (mode 0600), or</span>
+<span class="sd">    SCITEX_NOTIFICATION_PROFILE_&lt;NAME&gt;_PASSWORD_GPG   gpg ciphertext of it, decrypted</span>
+<span class="sd">                                                      in memory (non-interactive), or</span>
+<span class="sd">    SCITEX_NOTIFICATION_PROFILE_&lt;NAME&gt;_PASSWORD_COMMAND</span>
+<span class="sd">                                                      a command whose stdout is it</span>
+<span class="sd">                                                      (shlex-split, run without a</span>
+<span class="sd">                                                      shell; the plugin port a</span>
+<span class="sd">                                                      credential manager fills)</span>
+<span class="sd">    SCITEX_NOTIFICATION_PROFILE_&lt;NAME&gt;_GNUPGHOME      gpg --homedir for that (optional)</span>
+
+<span class="sd">``&lt;NAME&gt;`` is the profile name upper-cased with ``-`` turned into ``_``.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">shlex</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">ssl</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">stat</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Sequence</span><span class="p">,</span> <span class="n">Union</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">._attachments</span><span class="w"> </span><span class="kn">import</span> <span class="n">check_attachments</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._backends._email</span><span class="w"> </span><span class="kn">import</span> <span class="n">_send_email</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._rate_limit</span><span class="w"> </span><span class="kn">import</span> <span class="n">RateLimiter</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._templates</span><span class="w"> </span><span class="kn">import</span> <span class="n">validate_message</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Profile"</span><span class="p">,</span> <span class="s2">"ProfileError"</span><span class="p">,</span> <span class="s2">"get_profile"</span><span class="p">,</span> <span class="s2">"send_with_profile"</span><span class="p">]</span>
+
+<span class="n">_PREFIX</span> <span class="o">=</span> <span class="s2">"SCITEX_NOTIFICATION_PROFILE_"</span>
+<span class="n">_ADDRESS</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[^@\s,&lt;&gt;</span><span class="se">\"</span><span class="s2">']+@[^@\s,&lt;&gt;</span><span class="se">\"</span><span class="s2">']+\.[^@\s,&lt;&gt;</span><span class="se">\"</span><span class="s2">']+$"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="ProfileError">
+<a class="viewcode-back" href="../../api/scitex_notification.html#scitex_notification.ProfileError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ProfileError</span><span class="p">(</span><span class="ne">ValueError</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""A profile is missing or misconfigured."""</span></div>
+
+
+
+<div class="viewcode-block" id="Profile">
+<a class="viewcode-back" href="../../api/scitex_notification.html#scitex_notification.Profile">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Profile</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One sending identity. ``password`` is never shown in ``repr``."""</span>
+
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">from_addr</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">to</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">smtp_host</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">smtp_port</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">587</span>
+    <span class="n">from_name</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">password</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="nb">repr</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+<div class="viewcode-block" id="Profile.describe">
+<a class="viewcode-back" href="../../api/scitex_notification.html#scitex_notification.Profile.describe">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">describe</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""A JSON-safe summary without the credential."""</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">"profile"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span><span class="p">,</span>
+            <span class="s2">"from"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">from_addr</span><span class="p">,</span>
+            <span class="s2">"from_name"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">from_name</span><span class="p">,</span>
+            <span class="s2">"to"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">to</span><span class="p">,</span>
+            <span class="s2">"smtp_host"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">smtp_host</span><span class="p">,</span>
+            <span class="s2">"smtp_port"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">smtp_port</span><span class="p">,</span>
+            <span class="s2">"has_password"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">password</span><span class="p">),</span>
+        <span class="p">}</span></div>
+</div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_env_key</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"[A-Za-z0-9][A-Za-z0-9_-]{0,63}"</span><span class="p">,</span> <span class="n">name</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">ProfileError</span><span class="p">(</span><span class="s2">"profile name must be 1-64 characters of [A-Za-z0-9_-]"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_PREFIX</span> <span class="o">+</span> <span class="n">name</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">"-"</span><span class="p">,</span> <span class="s2">"_"</span><span class="p">)</span> <span class="o">+</span> <span class="s2">"_"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_read_password_file</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">variable</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="n">file</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">()</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">info</span> <span class="o">=</span> <span class="n">file</span><span class="o">.</span><span class="n">stat</span><span class="p">()</span>
+    <span class="k">except</span> <span class="ne">OSError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ProfileError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">variable</span><span class="si">}</span><span class="s2">: cannot read </span><span class="si">{</span><span class="n">file</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="nb">type</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span><span class="o">.</span><span class="vm">__name__</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">stat</span><span class="o">.</span><span class="n">S_ISREG</span><span class="p">(</span><span class="n">info</span><span class="o">.</span><span class="n">st_mode</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">ProfileError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">variable</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">file</span><span class="si">}</span><span class="s2"> is not a regular file"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">info</span><span class="o">.</span><span class="n">st_mode</span> <span class="o">&amp;</span> <span class="mo">0o077</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ProfileError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">variable</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">file</span><span class="si">}</span><span class="s2"> must not be readable by group/others "</span>
+            <span class="sa">f</span><span class="s2">"(mode </span><span class="si">{</span><span class="n">stat</span><span class="o">.</span><span class="n">S_IMODE</span><span class="p">(</span><span class="n">info</span><span class="o">.</span><span class="n">st_mode</span><span class="p">)</span><span class="si">:</span><span class="s2">04o</span><span class="si">}</span><span class="s2">; chmod 600 it)"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">os</span><span class="p">,</span> <span class="s2">"getuid"</span><span class="p">)</span> <span class="ow">and</span> <span class="n">info</span><span class="o">.</span><span class="n">st_uid</span> <span class="o">!=</span> <span class="n">os</span><span class="o">.</span><span class="n">getuid</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="n">ProfileError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">variable</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">file</span><span class="si">}</span><span class="s2"> is not owned by the current user"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">file</span><span class="o">.</span><span class="n">read_text</span><span class="p">(</span><span class="n">encoding</span><span class="o">=</span><span class="s2">"utf-8"</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_decrypt_password_gpg</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">homedir</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">variable</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""``gpg --batch --decrypt`` into memory: never prompts, never writes.</span>
+
+<span class="sd">    A key that needs a passphrase, or no key at all, is a :class:`ProfileError`</span>
+<span class="sd">    naming the variable and gpg's exit code, not a silent empty password.</span>
+<span class="sd">    gpg's stderr tail is kept for diagnosis; it never carries the plaintext.</span>
+<span class="sd">    """</span>
+    <span class="n">cmd</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"gpg"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">homedir</span><span class="p">:</span>
+        <span class="n">cmd</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--homedir"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">homedir</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">())]</span>
+    <span class="n">cmd</span> <span class="o">+=</span> <span class="p">[</span><span class="s2">"--quiet"</span><span class="p">,</span> <span class="s2">"--batch"</span><span class="p">,</span> <span class="s2">"--no-tty"</span><span class="p">,</span> <span class="s2">"--decrypt"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">Path</span><span class="p">(</span><span class="n">path</span><span class="p">)</span><span class="o">.</span><span class="n">expanduser</span><span class="p">())]</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">proc</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">cmd</span><span class="p">,</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ProfileError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">variable</span><span class="si">}</span><span class="s2">: gpg is not installed"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ProfileError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">variable</span><span class="si">}</span><span class="s2">: gpg timed out (passphrase prompt?)"</span><span class="p">)</span>
+    <span class="n">password</span> <span class="o">=</span> <span class="n">proc</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">password</span><span class="p">:</span>
+        <span class="n">tail</span> <span class="o">=</span> <span class="n">proc</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()[</span><span class="o">-</span><span class="mi">300</span><span class="p">:]</span>
+        <span class="k">raise</span> <span class="n">ProfileError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">variable</span><span class="si">}</span><span class="s2">: cannot decrypt </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2"> non-interactively "</span>
+            <span class="sa">f</span><span class="s2">"(gpg rc=</span><span class="si">{</span><span class="n">proc</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">)"</span> <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">": </span><span class="si">{</span><span class="n">tail</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">tail</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">password</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_run_password_command</span><span class="p">(</span><span class="n">command</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">variable</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Run ``command`` (no shell) and return its stdout as the password.</span>
+
+<span class="sd">    This is the credential plugin port: a deployment points it at its own</span>
+<span class="sd">    credential manager (for example ``scitex-security credentials decrypt</span>
+<span class="sd">    -t smtp.gpg``) so this package never reads another package's state.</span>
+<span class="sd">    The command's stderr tail is kept for diagnosis; stdout never is.</span>
+<span class="sd">    """</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">argv</span> <span class="o">=</span> <span class="n">shlex</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">command</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ProfileError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">variable</span><span class="si">}</span><span class="s2">: cannot parse command (</span><span class="si">{</span><span class="n">exc</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">argv</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ProfileError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">variable</span><span class="si">}</span><span class="s2">: empty command"</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">proc</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
+            <span class="n">argv</span><span class="p">,</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">stdin</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">False</span>
+        <span class="p">)</span>
+    <span class="k">except</span> <span class="ne">FileNotFoundError</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ProfileError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">variable</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> is not installed"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">TimeoutExpired</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ProfileError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">variable</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> timed out"</span><span class="p">)</span>
+    <span class="n">password</span> <span class="o">=</span> <span class="n">proc</span><span class="o">.</span><span class="n">stdout</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"</span><span class="se">\r\n</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">proc</span><span class="o">.</span><span class="n">returncode</span> <span class="o">!=</span> <span class="mi">0</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">password</span><span class="p">:</span>
+        <span class="n">tail</span> <span class="o">=</span> <span class="n">proc</span><span class="o">.</span><span class="n">stderr</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">,</span> <span class="s2">"replace"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()[</span><span class="o">-</span><span class="mi">300</span><span class="p">:]</span>
+        <span class="k">raise</span> <span class="n">ProfileError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">variable</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">argv</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2"> returned no password (rc=</span><span class="si">{</span><span class="n">proc</span><span class="o">.</span><span class="n">returncode</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="o">+</span> <span class="p">(</span><span class="sa">f</span><span class="s2">": </span><span class="si">{</span><span class="n">tail</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">tail</span> <span class="k">else</span> <span class="s2">""</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">password</span>
+
+
+<div class="viewcode-block" id="get_profile">
+<a class="viewcode-back" href="../../api/scitex_notification.html#scitex_notification.get_profile">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_profile</span><span class="p">(</span><span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">environ</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Profile</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Resolve profile ``name`` from ``SCITEX_NOTIFICATION_PROFILE_&lt;NAME&gt;_*``.</span>
+
+<span class="sd">    Raises :class:`ProfileError` naming every missing or invalid variable.</span>
+<span class="sd">    ``environ`` defaults to ``os.environ``.</span>
+<span class="sd">    """</span>
+    <span class="n">env</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span> <span class="k">if</span> <span class="n">environ</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">environ</span>
+    <span class="n">prefix</span> <span class="o">=</span> <span class="n">_env_key</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">get</span><span class="p">(</span><span class="n">suffix</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">prefix</span> <span class="o">+</span> <span class="n">suffix</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">value</span> <span class="k">if</span> <span class="n">value</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="kc">None</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+
+    <span class="n">problems</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="p">{</span><span class="n">s</span><span class="p">:</span> <span class="n">get</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"FROM"</span><span class="p">,</span> <span class="s2">"TO"</span><span class="p">,</span> <span class="s2">"SMTP_HOST"</span><span class="p">)}</span>
+    <span class="k">for</span> <span class="n">suffix</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">values</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="k">if</span> <span class="n">value</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">prefix</span><span class="si">}{</span><span class="n">suffix</span><span class="si">}</span><span class="s2"> is not set"</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">suffix</span> <span class="o">!=</span> <span class="s2">"SMTP_HOST"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">_ADDRESS</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">prefix</span><span class="si">}{</span><span class="n">suffix</span><span class="si">}</span><span class="s2"> is not a single email address"</span><span class="p">)</span>
+    <span class="n">from_name</span> <span class="o">=</span> <span class="n">get</span><span class="p">(</span><span class="s2">"FROM_NAME"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">from_name</span> <span class="ow">and</span> <span class="p">(</span><span class="s2">"</span><span class="se">\r</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">from_name</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">from_name</span><span class="p">):</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">prefix</span><span class="si">}</span><span class="s2">FROM_NAME must be a single line"</span><span class="p">)</span>
+    <span class="n">port_text</span> <span class="o">=</span> <span class="n">get</span><span class="p">(</span><span class="s2">"SMTP_PORT"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">"587"</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">port</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">port_text</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;</span> <span class="n">port</span> <span class="o">&lt;</span> <span class="mi">65536</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span>
+    <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">prefix</span><span class="si">}</span><span class="s2">SMTP_PORT must be a TCP port number"</span><span class="p">)</span>
+        <span class="n">port</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">password</span><span class="p">,</span> <span class="n">password_file</span> <span class="o">=</span> <span class="n">get</span><span class="p">(</span><span class="s2">"PASSWORD"</span><span class="p">),</span> <span class="n">get</span><span class="p">(</span><span class="s2">"PASSWORD_FILE"</span><span class="p">)</span>
+    <span class="n">password_gpg</span> <span class="o">=</span> <span class="n">get</span><span class="p">(</span><span class="s2">"PASSWORD_GPG"</span><span class="p">)</span>
+    <span class="n">password_command</span> <span class="o">=</span> <span class="n">get</span><span class="p">(</span><span class="s2">"PASSWORD_COMMAND"</span><span class="p">)</span>
+    <span class="n">sources</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">s</span>
+        <span class="k">for</span> <span class="n">s</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="p">(</span>
+            <span class="p">(</span><span class="s2">"PASSWORD"</span><span class="p">,</span> <span class="n">password</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"PASSWORD_FILE"</span><span class="p">,</span> <span class="n">password_file</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"PASSWORD_GPG"</span><span class="p">,</span> <span class="n">password_gpg</span><span class="p">),</span>
+            <span class="p">(</span><span class="s2">"PASSWORD_COMMAND"</span><span class="p">,</span> <span class="n">password_command</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">v</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">sources</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"set only one of "</span> <span class="o">+</span> <span class="s2">" and "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">prefix</span> <span class="o">+</span> <span class="n">s</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">sources</span><span class="p">))</span>
+    <span class="k">elif</span> <span class="n">password_file</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">password</span> <span class="o">=</span> <span class="n">_read_password_file</span><span class="p">(</span><span class="n">password_file</span><span class="p">,</span> <span class="n">prefix</span> <span class="o">+</span> <span class="s2">"PASSWORD_FILE"</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">ProfileError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">))</span>
+    <span class="k">elif</span> <span class="n">password_gpg</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">problems</span><span class="p">:</span>
+        <span class="c1"># Decrypt last, and only for an otherwise usable profile, so a</span>
+        <span class="c1"># misconfigured profile never spends a gpg call.</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">password</span> <span class="o">=</span> <span class="n">_decrypt_password_gpg</span><span class="p">(</span>
+                <span class="n">password_gpg</span><span class="p">,</span> <span class="n">get</span><span class="p">(</span><span class="s2">"GNUPGHOME"</span><span class="p">),</span> <span class="n">prefix</span> <span class="o">+</span> <span class="s2">"PASSWORD_GPG"</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="n">ProfileError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">))</span>
+    <span class="k">elif</span> <span class="n">password_command</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">problems</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">password</span> <span class="o">=</span> <span class="n">_run_password_command</span><span class="p">(</span>
+                <span class="n">password_command</span><span class="p">,</span> <span class="n">prefix</span> <span class="o">+</span> <span class="s2">"PASSWORD_COMMAND"</span>
+            <span class="p">)</span>
+        <span class="k">except</span> <span class="n">ProfileError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">problems</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">ProfileError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"profile </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is not usable:</span><span class="se">\n</span><span class="s2">  - "</span> <span class="o">+</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">  - "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">problems</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">Profile</span><span class="p">(</span>
+        <span class="n">name</span><span class="o">=</span><span class="n">name</span><span class="p">,</span>
+        <span class="n">from_addr</span><span class="o">=</span><span class="n">values</span><span class="p">[</span><span class="s2">"FROM"</span><span class="p">],</span>
+        <span class="n">to</span><span class="o">=</span><span class="n">values</span><span class="p">[</span><span class="s2">"TO"</span><span class="p">],</span>
+        <span class="n">smtp_host</span><span class="o">=</span><span class="n">values</span><span class="p">[</span><span class="s2">"SMTP_HOST"</span><span class="p">],</span>
+        <span class="n">smtp_port</span><span class="o">=</span><span class="n">port</span><span class="p">,</span>
+        <span class="n">from_name</span><span class="o">=</span><span class="n">from_name</span><span class="p">,</span>
+        <span class="n">password</span><span class="o">=</span><span class="n">password</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="send_with_profile">
+<a class="viewcode-back" href="../../api/scitex_notification.html#scitex_notification.send_with_profile">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">send_with_profile</span><span class="p">(</span>
+    <span class="n">profile</span><span class="p">:</span> <span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Profile</span><span class="p">],</span>
+    <span class="n">subject</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">body</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">message_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">dedupe_key</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">dedupe_window_s</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">template</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">template_context</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">rate_limit_dir</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Path</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">ssl_context</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">ssl</span><span class="o">.</span><span class="n">SSLContext</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">html_body</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">attachments</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Sequence</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Send ``subject``/``body`` as ``profile`` (a name or a :class:`Profile`).</span>
+
+<span class="sd">    Order of checks, all before any network traffic:</span>
+
+<span class="sd">    1. ``template`` given -&gt; :func:`validate_message` (raises</span>
+<span class="sd">       :class:`~scitex_notification.MessageFormatError`), also on ``dry_run``.</span>
+<span class="sd">    2. ``dedupe_key`` given -&gt; at most one send per key per</span>
+<span class="sd">       ``dedupe_window_s`` (required with a key); a repeat returns</span>
+<span class="sd">       ``status="suppressed"`` without sending. A failed send is not recorded,</span>
+<span class="sd">       so its retry is not suppressed. ``dry_run`` only peeks.</span>
+
+<span class="sd">    Returns a dict with ``status`` (``sent`` / ``dry_run`` / ``suppressed``),</span>
+<span class="sd">    the From/To used and the message id. SMTP errors propagate (fail loud).</span>
+<span class="sd">    STARTTLS verifies the server certificate; ``ssl_context`` overrides the</span>
+<span class="sd">    default context (for a private CA). ``html_body`` adds an HTML</span>
+<span class="sd">    alternative of the same content (see</span>
+<span class="sd">    :func:`~scitex_notification.render_message_html`). ``attachments``</span>
+<span class="sd">    (paths or :class:`~scitex_notification.Attachment`) are checked with</span>
+<span class="sd">    :func:`~scitex_notification.check_attachments` before anything else is</span>
+<span class="sd">    sent, also on ``dry_run``; images are shown inline, PDFs attached.</span>
+<span class="sd">    """</span>
+    <span class="n">resolved</span> <span class="o">=</span> <span class="n">get_profile</span><span class="p">(</span><span class="n">profile</span><span class="p">)</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">profile</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="n">profile</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">subject</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\r</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">subject</span> <span class="ow">or</span> <span class="s2">"</span><span class="se">\n</span><span class="s2">"</span> <span class="ow">in</span> <span class="n">subject</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"subject must be a non-empty single line"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">body</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">body</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"body is empty"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">template</span><span class="p">:</span>
+        <span class="n">validate_message</span><span class="p">(</span><span class="n">template</span><span class="p">,</span> <span class="n">subject</span><span class="p">,</span> <span class="n">body</span><span class="p">,</span> <span class="o">**</span><span class="nb">dict</span><span class="p">(</span><span class="n">template_context</span> <span class="ow">or</span> <span class="p">{}))</span>
+    <span class="k">if</span> <span class="p">(</span><span class="n">dedupe_key</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">)</span> <span class="o">!=</span> <span class="p">(</span><span class="n">dedupe_window_s</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"dedupe_key and dedupe_window_s go together"</span><span class="p">)</span>
+    <span class="n">checked</span> <span class="o">=</span> <span class="n">check_attachments</span><span class="p">(</span><span class="n">attachments</span><span class="p">)</span> <span class="k">if</span> <span class="n">attachments</span> <span class="k">else</span> <span class="p">[]</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="o">**</span><span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">resolved</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="s2">"has_password"</span><span class="p">},</span>
+        <span class="s2">"subject"</span><span class="p">:</span> <span class="n">subject</span><span class="p">,</span>
+        <span class="s2">"message_id"</span><span class="p">:</span> <span class="n">message_id</span><span class="p">,</span>
+        <span class="s2">"template"</span><span class="p">:</span> <span class="n">template</span><span class="p">,</span>
+        <span class="s2">"dedupe_key"</span><span class="p">:</span> <span class="n">dedupe_key</span><span class="p">,</span>
+        <span class="s2">"html"</span><span class="p">:</span> <span class="n">html_body</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="s2">"attachments"</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">"filename"</span><span class="p">:</span> <span class="n">a</span><span class="o">.</span><span class="n">filename</span><span class="p">,</span> <span class="s2">"content_type"</span><span class="p">:</span> <span class="n">a</span><span class="o">.</span><span class="n">content_type</span><span class="p">,</span> <span class="s2">"bytes"</span><span class="p">:</span> <span class="n">a</span><span class="o">.</span><span class="n">size</span><span class="p">}</span>
+            <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">checked</span>
+        <span class="p">],</span>
+    <span class="p">}</span>
+    <span class="n">limiter</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">RateLimiter</span><span class="p">(</span><span class="n">dedupe_window_s</span><span class="p">,</span> <span class="n">rate_limit_dir</span><span class="p">)</span> <span class="k">if</span> <span class="n">dedupe_key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">deliver</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_send_email</span><span class="p">(</span>
+            <span class="n">resolved</span><span class="o">.</span><span class="n">to</span><span class="p">,</span>
+            <span class="n">subject</span><span class="p">,</span>
+            <span class="n">body</span><span class="p">,</span>
+            <span class="n">env_fallback</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">from_addr</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">from_addr</span><span class="p">,</span>
+            <span class="n">from_name</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">from_name</span><span class="p">,</span>
+            <span class="n">password</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">password</span><span class="p">,</span>
+            <span class="n">smtp_host</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">smtp_host</span><span class="p">,</span>
+            <span class="n">smtp_port</span><span class="o">=</span><span class="n">resolved</span><span class="o">.</span><span class="n">smtp_port</span><span class="p">,</span>
+            <span class="n">message_id</span><span class="o">=</span><span class="n">message_id</span><span class="p">,</span>
+            <span class="n">ssl_context</span><span class="o">=</span><span class="n">ssl_context</span><span class="p">,</span>
+            <span class="n">html_body</span><span class="o">=</span><span class="n">html_body</span><span class="p">,</span>
+            <span class="n">attachments</span><span class="o">=</span><span class="n">checked</span> <span class="ow">or</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
+        <span class="n">allowed</span> <span class="o">=</span> <span class="n">limiter</span><span class="o">.</span><span class="n">peek</span><span class="p">(</span><span class="n">dedupe_key</span><span class="p">)</span> <span class="k">if</span> <span class="n">limiter</span> <span class="k">else</span> <span class="kc">True</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"dry_run"</span><span class="p">,</span> <span class="s2">"would_send"</span><span class="p">:</span> <span class="n">allowed</span><span class="p">}</span>
+    <span class="k">if</span> <span class="n">limiter</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">deliver</span><span class="p">()</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"sent"</span><span class="p">}</span>
+    <span class="k">with</span> <span class="n">limiter</span><span class="o">.</span><span class="n">hold</span><span class="p">(</span><span class="n">dedupe_key</span><span class="p">)</span> <span class="k">as</span> <span class="n">allowed</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">allowed</span><span class="p">:</span>
+            <span class="n">deliver</span><span class="p">()</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"sent"</span> <span class="k">if</span> <span class="n">allowed</span> <span class="k">else</span> <span class="s2">"suppressed"</span><span class="p">}</span></div>
+
+
+
+<span class="c1"># EOF</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -6,21 +6,21 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Environment Variables &mdash; scitex-notification 0.2.8 documentation</title>
+  <title>Environment Variables &mdash; scitex-notification 0.14.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
 
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=b01fafc3"></script>
+      <script src="_static/documentation_options.js?v=49218dbd"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
     <link rel="next" title="scitex_notification" href="api/scitex_notification.html" />
-    <link rel="prev" title="Configuration" href="configuration.html" /> 
+    <link rel="prev" title="Google Calendar Channel Setup" href="calendar_setup.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -47,13 +47,14 @@
 <li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
 <li class="toctree-l1"><a class="reference internal" href="backends.html">Backends</a></li>
 <li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="calendar_setup.html">Google Calendar Channel Setup</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Environment Variables</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#general">General</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#email">Email</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#twilio">Twilio</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#telegram">Telegram</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#webhook">Webhook</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#playwright">Playwright</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#popups">Popups</a></li>
 </ul>
 </li>
 </ul>
@@ -107,7 +108,7 @@
 <td><p>Default notification backend (default: <code class="docutils literal notranslate"><span class="pre">audio</span></code>)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_ENV_SRC</span></code></p></td>
-<td><p>Path to .env file to auto-load on import</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">.env</span></code>/<code class="docutils literal notranslate"><span class="pre">.src</span></code> file or directory loaded on import; replaces variables already set</p></td>
 </tr>
 </tbody>
 </table>
@@ -125,23 +126,20 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_EMAIL_HOST</span></code></p></td>
-<td><p>SMTP server hostname</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_EMAIL_SMTP_HOST</span></code></p></td>
+<td><p>SMTP server hostname (default: <code class="docutils literal notranslate"><span class="pre">smtp.gmail.com</span></code>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_EMAIL_PORT</span></code></p></td>
-<td><p>SMTP server port</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_EMAIL_SMTP_PORT</span></code></p></td>
+<td><p>SMTP server port (default: <code class="docutils literal notranslate"><span class="pre">587</span></code>)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_EMAIL_USER</span></code></p></td>
-<td><p>SMTP username</p></td>
-</tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_EMAIL_PASS</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_EMAIL_PASSWORD</span></code></p></td>
 <td><p>SMTP password or app password</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_EMAIL_TO</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_EMAIL_TO</span></code></p></td>
 <td><p>Recipient email address</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_EMAIL_FROM</span></code></p></td>
-<td><p>Sender email address (optional)</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_EMAIL_FROM</span></code></p></td>
+<td><p>Sender email address, also the SMTP login</p></td>
 </tr>
 </tbody>
 </table>
@@ -187,11 +185,14 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_TELEGRAM_BOT_TOKEN</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_TELEGRAM_TOKEN</span></code></p></td>
 <td><p>Telegram Bot API token</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_TELEGRAM_CHAT_ID</span></code></p></td>
 <td><p>Target chat ID</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_TELEGRAM_POLLING_ENABLED</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code>: <code class="docutils literal notranslate"><span class="pre">telegram-channel</span> <span class="pre">start</span></code> also receives messages (default: <code class="docutils literal notranslate"><span class="pre">false</span></code>)</p></td>
 </tr>
 </tbody>
 </table>
@@ -215,8 +216,8 @@
 </tbody>
 </table>
 </section>
-<section id="playwright">
-<h2>Playwright<a class="headerlink" href="#playwright" title="Link to this heading"></a></h2>
+<section id="popups">
+<h2>Popups<a class="headerlink" href="#popups" title="Link to this heading"></a></h2>
 <table class="docutils align-default">
 <colgroup>
 <col style="width: 40.0%" />
@@ -228,8 +229,11 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_PLAYWRIGHT_HEADLESS</span></code></p></td>
-<td><p>Run headless (true/false)</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_TIMEOUT_MATPLOTLIB</span></code></p></td>
+<td><p>Seconds the popup stays (default: <code class="docutils literal notranslate"><span class="pre">5.0</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">SCITEX_NOTIFICATION_TIMEOUT_PLAYWRIGHT</span></code></p></td>
+<td><p>Seconds the browser popup stays (default: <code class="docutils literal notranslate"><span class="pre">5.0</span></code>)</p></td>
 </tr>
 </tbody>
 </table>
@@ -240,7 +244,7 @@
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="configuration.html" class="btn btn-neutral float-left" title="Configuration" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="calendar_setup.html" class="btn btn-neutral float-left" title="Google Calendar Channel Setup" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
         <a href="api/scitex_notification.html" class="btn btn-neutral float-right" title="scitex_notification" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
