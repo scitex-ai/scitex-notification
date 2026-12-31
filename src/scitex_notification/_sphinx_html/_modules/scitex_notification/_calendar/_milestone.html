@@ -1,0 +1,446 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>scitex_notification._calendar._milestone &mdash; scitex-notification 0.14.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=49218dbd"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            scitex-notification
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">User Guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../backends.html">Backends</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../calendar_setup.html">Google Calendar Channel Setup</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../env_vars.html">Environment Variables</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/scitex_notification.html">scitex_notification</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/backends.html">Backends API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/mcp.html">MCP Server</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">scitex-notification</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+          <li class="breadcrumb-item"><a href="../../scitex_notification.html">scitex_notification</a></li>
+      <li class="breadcrumb-item active">scitex_notification._calendar._milestone</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for scitex_notification._calendar._milestone</h1><div class="highlight"><pre>
+<span></span><span class="ch">#!/usr/bin/env python3</span>
+<span class="c1"># File: src/scitex_notification/_calendar/_milestone.py</span>
+
+<span class="sd">"""Account check, calendar resolution, and the verified milestone write."""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_dt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">uuid</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Optional</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">._client</span><span class="w"> </span><span class="kn">import</span> <span class="n">GoogleCalendarClient</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._credentials</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_credentials</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._rules</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">CalendarError</span><span class="p">,</span>
+    <span class="n">CalendarInputError</span><span class="p">,</span>
+    <span class="n">build_milestone_event</span><span class="p">,</span>
+    <span class="n">check_title</span><span class="p">,</span>
+    <span class="n">event_time</span><span class="p">,</span>
+    <span class="n">find_duplicate_milestones</span><span class="p">,</span>
+    <span class="n">parse_milestone_time</span><span class="p">,</span>
+    <span class="n">verify_milestone_event</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1">#: A private property of every milestone written here; its value is the id of</span>
+<span class="c1">#: the event, so a copy made by hand does not pass for one.</span>
+<span class="n">MARK</span> <span class="o">=</span> <span class="s2">"scitexNotificationMilestone"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">has_mark</span><span class="p">(</span><span class="n">event</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Whether this package wrote ``event`` itself (not a person, not a copy)."""</span>
+    <span class="n">private</span> <span class="o">=</span> <span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"extendedProperties"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"private"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{}</span>
+    <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">))</span> <span class="ow">and</span> <span class="n">private</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">MARK</span><span class="p">)</span> <span class="o">==</span> <span class="n">event</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">verify_account</span><span class="p">(</span><span class="n">entries</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span> <span class="n">account</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Raise unless the primary calendar (== the signed-in account) is ``account``."""</span>
+    <span class="n">primary</span> <span class="o">=</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">entries</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"primary"</span><span class="p">)]</span>
+    <span class="n">owner</span> <span class="o">=</span> <span class="n">primary</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="k">if</span> <span class="n">primary</span> <span class="k">else</span> <span class="s2">""</span>
+    <span class="k">if</span> <span class="n">owner</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="o">!=</span> <span class="n">account</span><span class="o">.</span><span class="n">lower</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="n">CalendarError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"the credential belongs to </span><span class="si">{</span><span class="n">owner</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'an unknown account'</span><span class="si">!r}</span><span class="s2">, "</span>
+            <span class="sa">f</span><span class="s2">"not </span><span class="si">{</span><span class="n">account</span><span class="si">!r}</span><span class="s2">; re-run `scitex-notification calendar authorize` "</span>
+            <span class="sa">f</span><span class="s2">"signed in as </span><span class="si">{</span><span class="n">account</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">summarize_calendar</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"name"</span><span class="p">:</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"summaryOverride"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"summary"</span><span class="p">),</span>
+        <span class="s2">"id"</span><span class="p">:</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">),</span>
+        <span class="s2">"access_role"</span><span class="p">:</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"accessRole"</span><span class="p">),</span>
+        <span class="s2">"background_color"</span><span class="p">:</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"backgroundColor"</span><span class="p">),</span>
+        <span class="s2">"primary"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"primary"</span><span class="p">)),</span>
+        <span class="s2">"description"</span><span class="p">:</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">resolve_calendar</span><span class="p">(</span><span class="n">entries</span><span class="p">:</span> <span class="nb">list</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The one writable calendar called exactly ``name``."""</span>
+    <span class="n">matches</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">entries</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"summaryOverride"</span><span class="p">),</span> <span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"summary"</span><span class="p">))</span>
+    <span class="p">]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">matches</span><span class="p">:</span>
+        <span class="n">names</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">summarize_calendar</span><span class="p">(</span><span class="n">e</span><span class="p">)[</span><span class="s2">"name"</span><span class="p">])</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="n">CalendarError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"no calendar named </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; visible: </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">matches</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CalendarError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">matches</span><span class="p">)</span><span class="si">}</span><span class="s2"> calendars are named </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2">; ambiguous"</span><span class="p">)</span>
+    <span class="n">entry</span> <span class="o">=</span> <span class="n">matches</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"accessRole"</span><span class="p">)</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"owner"</span><span class="p">,</span> <span class="s2">"writer"</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">CalendarError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"calendar </span><span class="si">{</span><span class="n">name</span><span class="si">!r}</span><span class="s2"> is </span><span class="si">{</span><span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'accessRole'</span><span class="p">)</span><span class="si">!r}</span><span class="s2"> for this account; "</span>
+            <span class="s2">"it needs write access"</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">entry</span>
+
+
+<div class="viewcode-block" id="list_calendars">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.list_calendars">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">list_calendars</span><span class="p">(</span><span class="n">client</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">GoogleCalendarClient</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Account-verified list of the calendars the configured account sees."""</span>
+    <span class="n">client</span> <span class="o">=</span> <span class="n">client</span> <span class="ow">or</span> <span class="n">GoogleCalendarClient</span><span class="p">(</span><span class="n">load_credentials</span><span class="p">())</span>
+    <span class="n">entries</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">calendar_list</span><span class="p">()</span>
+    <span class="n">verify_account</span><span class="p">(</span><span class="n">entries</span><span class="p">,</span> <span class="n">client</span><span class="o">.</span><span class="n">credentials</span><span class="o">.</span><span class="n">account</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"account"</span><span class="p">:</span> <span class="n">client</span><span class="o">.</span><span class="n">credentials</span><span class="o">.</span><span class="n">account</span><span class="p">,</span>
+        <span class="s2">"calendars"</span><span class="p">:</span> <span class="p">[</span><span class="n">summarize_calendar</span><span class="p">(</span><span class="n">e</span><span class="p">)</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">],</span>
+    <span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="add_milestone">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.add_milestone">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">add_milestone</span><span class="p">(</span>
+    <span class="n">calendar</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">title</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">at</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+    <span class="n">note</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">color_id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">client</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">GoogleCalendarClient</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Record one milestone; return what happened.</span>
+
+<span class="sd">    ``status`` is ``created`` (written, read back and verified), ``exists``</span>
+<span class="sd">    (an entry with this title at this second is already there; nothing</span>
+<span class="sd">    written) or ``dry_run`` (every check done read-only; ``would_create``</span>
+<span class="sd">    is True). Any failed check raises :class:`CalendarError`. ``color_id``</span>
+<span class="sd">    sets an event colour; without it the calendar's own colour shows.</span>
+<span class="sd">    """</span>
+    <span class="n">when</span> <span class="o">=</span> <span class="n">parse_milestone_time</span><span class="p">(</span><span class="n">at</span><span class="p">)</span>
+    <span class="n">build_milestone_event</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">when</span><span class="p">,</span> <span class="n">note</span><span class="p">)</span>  <span class="c1"># validate before any network</span>
+    <span class="n">client</span> <span class="o">=</span> <span class="n">client</span> <span class="ow">or</span> <span class="n">GoogleCalendarClient</span><span class="p">(</span><span class="n">load_credentials</span><span class="p">())</span>
+    <span class="n">entries</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">calendar_list</span><span class="p">()</span>
+    <span class="n">verify_account</span><span class="p">(</span><span class="n">entries</span><span class="p">,</span> <span class="n">client</span><span class="o">.</span><span class="n">credentials</span><span class="o">.</span><span class="n">account</span><span class="p">)</span>
+    <span class="n">entry</span> <span class="o">=</span> <span class="n">resolve_calendar</span><span class="p">(</span><span class="n">entries</span><span class="p">,</span> <span class="n">calendar</span><span class="p">)</span>
+    <span class="n">event</span> <span class="o">=</span> <span class="n">build_milestone_event</span><span class="p">(</span><span class="n">title</span><span class="p">,</span> <span class="n">when</span><span class="p">,</span> <span class="n">note</span><span class="p">,</span> <span class="n">color_id</span><span class="o">=</span><span class="n">color_id</span><span class="p">)</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"account"</span><span class="p">:</span> <span class="n">client</span><span class="o">.</span><span class="n">credentials</span><span class="o">.</span><span class="n">account</span><span class="p">,</span>
+        <span class="s2">"calendar"</span><span class="p">:</span> <span class="n">summarize_calendar</span><span class="p">(</span><span class="n">entry</span><span class="p">)[</span><span class="s2">"name"</span><span class="p">],</span>
+        <span class="s2">"calendar_id"</span><span class="p">:</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span>
+        <span class="s2">"title"</span><span class="p">:</span> <span class="n">event</span><span class="p">[</span><span class="s2">"summary"</span><span class="p">],</span>
+        <span class="s2">"at"</span><span class="p">:</span> <span class="n">when</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+        <span class="s2">"color_id"</span><span class="p">:</span> <span class="n">color_id</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="n">window</span> <span class="o">=</span> <span class="n">_dt</span><span class="o">.</span><span class="n">timedelta</span><span class="p">(</span><span class="n">seconds</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">nearby</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">events_between</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">when</span> <span class="o">-</span> <span class="n">window</span><span class="p">,</span> <span class="n">when</span> <span class="o">+</span> <span class="n">window</span><span class="p">)</span>
+    <span class="n">existing</span> <span class="o">=</span> <span class="n">find_duplicate_milestones</span><span class="p">(</span><span class="n">nearby</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">when</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">existing</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="o">**</span><span class="n">result</span><span class="p">,</span>
+            <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"exists"</span><span class="p">,</span>
+            <span class="s2">"event_id"</span><span class="p">:</span> <span class="n">existing</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">),</span>
+            <span class="s2">"html_link"</span><span class="p">:</span> <span class="n">existing</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"htmlLink"</span><span class="p">),</span>
+        <span class="p">}</span>
+    <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"dry_run"</span><span class="p">,</span> <span class="s2">"would_create"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"event"</span><span class="p">:</span> <span class="n">event</span><span class="p">}</span>
+    <span class="n">event_id</span> <span class="o">=</span> <span class="s2">"m"</span> <span class="o">+</span> <span class="n">uuid</span><span class="o">.</span><span class="n">uuid4</span><span class="p">()</span><span class="o">.</span><span class="n">hex</span>  <span class="c1"># Google allows the letters a-v and digits</span>
+    <span class="n">marked</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="o">**</span><span class="n">event</span><span class="p">,</span>
+        <span class="s2">"id"</span><span class="p">:</span> <span class="n">event_id</span><span class="p">,</span>
+        <span class="s2">"extendedProperties"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"private"</span><span class="p">:</span> <span class="p">{</span><span class="n">MARK</span><span class="p">:</span> <span class="n">event_id</span><span class="p">}},</span>
+    <span class="p">}</span>
+    <span class="n">created</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">insert_event</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">marked</span><span class="p">)</span>
+    <span class="n">saved</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">get_event</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">created</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span>
+    <span class="n">problems</span> <span class="o">=</span> <span class="n">verify_milestone_event</span><span class="p">(</span><span class="n">saved</span><span class="p">,</span> <span class="n">event</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">has_mark</span><span class="p">(</span><span class="n">saved</span><span class="p">):</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"the mark of this package was not saved"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">problems</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CalendarError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"saved event </span><span class="si">{</span><span class="n">created</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span><span class="si">}</span><span class="s2"> breaks the milestone rules: "</span>
+            <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">problems</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="o">**</span><span class="n">result</span><span class="p">,</span>
+        <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"created"</span><span class="p">,</span>
+        <span class="s2">"event_id"</span><span class="p">:</span> <span class="n">saved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">),</span>
+        <span class="s2">"html_link"</span><span class="p">:</span> <span class="n">saved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"htmlLink"</span><span class="p">),</span>
+        <span class="s2">"start"</span><span class="p">:</span> <span class="n">saved</span><span class="p">[</span><span class="s2">"start"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dateTime"</span><span class="p">),</span>
+        <span class="s2">"end"</span><span class="p">:</span> <span class="n">saved</span><span class="p">[</span><span class="s2">"end"</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dateTime"</span><span class="p">),</span>
+        <span class="s2">"verified"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="p">}</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">check_own_milestone</span><span class="p">(</span>
+    <span class="n">event</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">unmarked</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_dt</span><span class="o">.</span><span class="n">datetime</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""The time of ``event``; raise unless this package wrote it as a milestone.</span>
+
+<span class="sd">    Meetings, all-day and repeating entries, and entries a person wrote are</span>
+<span class="sd">    refused, so a wrong event id cannot change somebody's schedule. With</span>
+<span class="sd">    ``unmarked``, an entry without the mark passes (milestones of older</span>
+<span class="sd">    versions have none), if this account wrote it and all else fits.</span>
+<span class="sd">    """</span>
+    <span class="n">at</span> <span class="o">=</span> <span class="n">event_time</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"start"</span><span class="p">))</span>
+    <span class="n">problems</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">unmarked</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">has_mark</span><span class="p">(</span><span class="n">event</span><span class="p">):</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="s2">"it has no mark of this package (a person wrote or copied it, or an "</span>
+            <span class="s2">"older version; if it is yours for certain, say so with --unmarked)"</span>
+        <span class="p">)</span>
+    <span class="k">if</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"status"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"cancelled"</span><span class="p">:</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"it is already removed"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"creator"</span><span class="p">)</span> <span class="ow">or</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"self"</span><span class="p">):</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"another account wrote it"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"recurrence"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"recurringEventId"</span><span class="p">):</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"it repeats"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"attendees"</span><span class="p">):</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"it has guests"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">at</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"it is an all-day entry"</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">problems</span> <span class="o">+=</span> <span class="n">verify_milestone_event</span><span class="p">(</span><span class="n">event</span><span class="p">,</span> <span class="n">event</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">problems</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CalendarError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"event </span><span class="si">{</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'id'</span><span class="p">)</span><span class="si">}</span><span class="s2"> is not a milestone of this package: "</span>
+            <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">problems</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">at</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_open_milestone</span><span class="p">(</span><span class="n">calendar</span><span class="p">,</span> <span class="n">event_id</span><span class="p">,</span> <span class="n">client</span><span class="p">,</span> <span class="n">unmarked</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""(client, calendar entry, event, its time, common result fields)."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">event_id</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="n">CalendarInputError</span><span class="p">(</span><span class="s2">"event id must be non-empty"</span><span class="p">)</span>
+    <span class="n">client</span> <span class="o">=</span> <span class="n">client</span> <span class="ow">or</span> <span class="n">GoogleCalendarClient</span><span class="p">(</span><span class="n">load_credentials</span><span class="p">())</span>
+    <span class="n">entries</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">calendar_list</span><span class="p">()</span>
+    <span class="n">verify_account</span><span class="p">(</span><span class="n">entries</span><span class="p">,</span> <span class="n">client</span><span class="o">.</span><span class="n">credentials</span><span class="o">.</span><span class="n">account</span><span class="p">)</span>
+    <span class="n">entry</span> <span class="o">=</span> <span class="n">resolve_calendar</span><span class="p">(</span><span class="n">entries</span><span class="p">,</span> <span class="n">calendar</span><span class="p">)</span>
+    <span class="n">event</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">get_event</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">event_id</span><span class="o">.</span><span class="n">strip</span><span class="p">())</span>
+    <span class="n">at</span> <span class="o">=</span> <span class="n">check_own_milestone</span><span class="p">(</span><span class="n">event</span><span class="p">,</span> <span class="n">unmarked</span><span class="p">)</span>
+    <span class="n">result</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"account"</span><span class="p">:</span> <span class="n">client</span><span class="o">.</span><span class="n">credentials</span><span class="o">.</span><span class="n">account</span><span class="p">,</span>
+        <span class="s2">"calendar"</span><span class="p">:</span> <span class="n">summarize_calendar</span><span class="p">(</span><span class="n">entry</span><span class="p">)[</span><span class="s2">"name"</span><span class="p">],</span>
+        <span class="s2">"calendar_id"</span><span class="p">:</span> <span class="n">entry</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span>
+        <span class="s2">"event_id"</span><span class="p">:</span> <span class="n">event</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span>
+        <span class="s2">"before"</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">"title"</span><span class="p">:</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"summary"</span><span class="p">),</span>
+            <span class="s2">"at"</span><span class="p">:</span> <span class="n">at</span><span class="o">.</span><span class="n">isoformat</span><span class="p">(),</span>
+            <span class="s2">"note"</span><span class="p">:</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">),</span>
+        <span class="p">},</span>
+    <span class="p">}</span>
+    <span class="k">return</span> <span class="n">client</span><span class="p">,</span> <span class="n">entry</span><span class="p">,</span> <span class="n">event</span><span class="p">,</span> <span class="n">at</span><span class="p">,</span> <span class="n">result</span>
+
+
+<div class="viewcode-block" id="edit_milestone">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.edit_milestone">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">edit_milestone</span><span class="p">(</span>
+    <span class="n">calendar</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">event_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">title</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">at</span><span class="p">:</span> <span class="n">Any</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">note</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">unmarked</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">client</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">GoogleCalendarClient</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Change title, time or note of a milestone this package wrote.</span>
+
+<span class="sd">    What is None stays; an empty ``note`` removes the note. ``status`` is</span>
+<span class="sd">    ``edited`` (written, read back and verified), ``unchanged`` or</span>
+<span class="sd">    ``dry_run``. ``before`` holds the old values. ``unmarked`` also accepts a</span>
+<span class="sd">    milestone of an older version, which has no mark. An entry that is no</span>
+<span class="sd">    milestone of this package, that changed since it was read, or that would</span>
+<span class="sd">    become a copy of another entry raises :class:`CalendarError`.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">title</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">at</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">note</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CalendarInputError</span><span class="p">(</span><span class="s2">"nothing to change: pass a title, a time or a note"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">title</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>  <span class="c1"># validate before any network</span>
+        <span class="n">title</span> <span class="o">=</span> <span class="n">check_title</span><span class="p">(</span><span class="n">title</span><span class="p">)</span>
+    <span class="n">when</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">at</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">parse_milestone_time</span><span class="p">(</span><span class="n">at</span><span class="p">)</span>
+    <span class="n">client</span><span class="p">,</span> <span class="n">entry</span><span class="p">,</span> <span class="n">event</span><span class="p">,</span> <span class="n">old</span><span class="p">,</span> <span class="n">result</span> <span class="o">=</span> <span class="n">_open_milestone</span><span class="p">(</span>
+        <span class="n">calendar</span><span class="p">,</span> <span class="n">event_id</span><span class="p">,</span> <span class="n">client</span><span class="p">,</span> <span class="n">unmarked</span>
+    <span class="p">)</span>
+    <span class="n">when</span> <span class="o">=</span> <span class="n">when</span> <span class="ow">or</span> <span class="n">old</span>
+    <span class="n">wanted</span> <span class="o">=</span> <span class="n">build_milestone_event</span><span class="p">(</span>
+        <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"summary"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="k">if</span> <span class="n">title</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">title</span><span class="p">,</span>
+        <span class="n">when</span><span class="p">,</span>
+        <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">)</span> <span class="k">if</span> <span class="n">note</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">note</span><span class="p">,</span>
+        <span class="n">color_id</span><span class="o">=</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"colorId"</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">wanted</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="s2">"description"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">changes</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">if</span> <span class="n">wanted</span><span class="p">[</span><span class="s2">"summary"</span><span class="p">]</span> <span class="o">!=</span> <span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"summary"</span><span class="p">):</span>
+        <span class="n">changes</span><span class="p">[</span><span class="s2">"summary"</span><span class="p">]</span> <span class="o">=</span> <span class="n">wanted</span><span class="p">[</span><span class="s2">"summary"</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">when</span> <span class="o">!=</span> <span class="n">old</span><span class="p">:</span>
+        <span class="n">changes</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">start</span><span class="o">=</span><span class="n">wanted</span><span class="p">[</span><span class="s2">"start"</span><span class="p">],</span> <span class="n">end</span><span class="o">=</span><span class="n">wanted</span><span class="p">[</span><span class="s2">"end"</span><span class="p">])</span>
+    <span class="k">if</span> <span class="n">note</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">wanted</span><span class="p">[</span><span class="s2">"description"</span><span class="p">]</span> <span class="o">!=</span> <span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">):</span>
+        <span class="n">changes</span><span class="p">[</span><span class="s2">"description"</span><span class="p">]</span> <span class="o">=</span> <span class="n">wanted</span><span class="p">[</span><span class="s2">"description"</span><span class="p">]</span>
+    <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">title</span><span class="o">=</span><span class="n">wanted</span><span class="p">[</span><span class="s2">"summary"</span><span class="p">],</span> <span class="n">at</span><span class="o">=</span><span class="n">when</span><span class="o">.</span><span class="n">isoformat</span><span class="p">())</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">changes</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"unchanged"</span><span class="p">}</span>
+    <span class="n">window</span> <span class="o">=</span> <span class="n">_dt</span><span class="o">.</span><span class="n">timedelta</span><span class="p">(</span><span class="n">seconds</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">nearby</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">events_between</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">when</span> <span class="o">-</span> <span class="n">window</span><span class="p">,</span> <span class="n">when</span> <span class="o">+</span> <span class="n">window</span><span class="p">)</span>
+    <span class="n">twins</span> <span class="o">=</span> <span class="n">find_duplicate_milestones</span><span class="p">(</span><span class="n">nearby</span><span class="p">,</span> <span class="n">wanted</span><span class="p">[</span><span class="s2">"summary"</span><span class="p">],</span> <span class="n">when</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">twin</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="o">!=</span> <span class="n">event</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">twin</span> <span class="ow">in</span> <span class="n">twins</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">CalendarError</span><span class="p">(</span><span class="s2">"another entry already has this title at this second"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"dry_run"</span><span class="p">,</span> <span class="s2">"changes"</span><span class="p">:</span> <span class="n">changes</span><span class="p">}</span>
+    <span class="n">client</span><span class="o">.</span><span class="n">patch_event</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">event</span><span class="p">,</span> <span class="n">changes</span><span class="p">)</span>
+    <span class="n">saved</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">get_event</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">event</span><span class="p">[</span><span class="s2">"id"</span><span class="p">])</span>
+    <span class="n">problems</span> <span class="o">=</span> <span class="n">verify_milestone_event</span><span class="p">(</span><span class="n">saved</span><span class="p">,</span> <span class="n">wanted</span><span class="p">)</span>
+    <span class="k">if</span> <span class="s2">"description"</span> <span class="ow">in</span> <span class="n">changes</span> <span class="ow">and</span> <span class="p">(</span>
+        <span class="p">(</span><span class="n">saved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)</span> <span class="o">!=</span> <span class="n">changes</span><span class="p">[</span><span class="s2">"description"</span><span class="p">]</span>
+    <span class="p">):</span>
+        <span class="n">problems</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"note differs from the requested note"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">problems</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">CalendarError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"edited event </span><span class="si">{</span><span class="n">event</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span><span class="si">}</span><span class="s2"> breaks the milestone rules: "</span>
+            <span class="o">+</span> <span class="s2">"; "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">problems</span><span class="p">)</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="o">**</span><span class="n">result</span><span class="p">,</span>
+        <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"edited"</span><span class="p">,</span>
+        <span class="s2">"html_link"</span><span class="p">:</span> <span class="n">saved</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"htmlLink"</span><span class="p">),</span>
+        <span class="s2">"verified"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="remove_milestone">
+<a class="viewcode-back" href="../../../api/scitex_notification.html#scitex_notification.remove_milestone">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">remove_milestone</span><span class="p">(</span>
+    <span class="n">calendar</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">event_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">dry_run</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">unmarked</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">client</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">GoogleCalendarClient</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Remove a milestone this package wrote.</span>
+
+<span class="sd">    ``status`` is ``removed`` (and no longer listed) or ``dry_run``.</span>
+<span class="sd">    ``before`` holds what is needed to write it again. ``unmarked`` as in</span>
+<span class="sd">    :func:`edit_milestone`.</span>
+<span class="sd">    """</span>
+    <span class="n">client</span><span class="p">,</span> <span class="n">entry</span><span class="p">,</span> <span class="n">event</span><span class="p">,</span> <span class="n">at</span><span class="p">,</span> <span class="n">result</span> <span class="o">=</span> <span class="n">_open_milestone</span><span class="p">(</span>
+        <span class="n">calendar</span><span class="p">,</span> <span class="n">event_id</span><span class="p">,</span> <span class="n">client</span><span class="p">,</span> <span class="n">unmarked</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">dry_run</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"dry_run"</span><span class="p">,</span> <span class="s2">"would_remove"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span>
+    <span class="n">client</span><span class="o">.</span><span class="n">delete_event</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">event</span><span class="p">)</span>
+    <span class="n">window</span> <span class="o">=</span> <span class="n">_dt</span><span class="o">.</span><span class="n">timedelta</span><span class="p">(</span><span class="n">seconds</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">left</span> <span class="o">=</span> <span class="n">client</span><span class="o">.</span><span class="n">events_between</span><span class="p">(</span><span class="n">entry</span><span class="p">[</span><span class="s2">"id"</span><span class="p">],</span> <span class="n">at</span> <span class="o">-</span> <span class="n">window</span><span class="p">,</span> <span class="n">at</span> <span class="o">+</span> <span class="n">window</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span> <span class="o">==</span> <span class="n">event</span><span class="p">[</span><span class="s2">"id"</span><span class="p">]</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">left</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">CalendarError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"event </span><span class="si">{</span><span class="n">event</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span><span class="si">}</span><span class="s2"> is still listed after the removal"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="o">**</span><span class="n">result</span><span class="p">,</span> <span class="s2">"status"</span><span class="p">:</span> <span class="s2">"removed"</span><span class="p">,</span> <span class="s2">"verified"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span></div>
+
+
+
+<span class="c1"># EOF</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Yusuke Watanabe.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

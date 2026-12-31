@@ -5,14 +5,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Overview: module code &mdash; scitex-notification 0.2.8 documentation</title>
+  <title>Overview: module code &mdash; scitex-notification 0.14.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=b01fafc3"></script>
+      <script src="../_static/documentation_options.js?v=49218dbd"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/js/theme.js"></script>
@@ -44,6 +44,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../backends.html">Backends</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../calendar_setup.html">Google Calendar Channel Setup</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../env_vars.html">Environment Variables</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -78,20 +79,53 @@
              
   <h1>All modules for which code is available</h1>
 <ul><li><a href="scitex_notification.html">scitex_notification</a></li>
-<ul><li><a href="scitex_notification/_backends.html">scitex_notification._backends</a></li>
+<ul><li><a href="scitex_notification/_agent_notices.html">scitex_notification._agent_notices</a></li>
+<li><a href="scitex_notification/_attachments.html">scitex_notification._attachments</a></li>
+<li><a href="scitex_notification/_backends.html">scitex_notification._backends</a></li>
 <ul><li><a href="scitex_notification/_backends/_audio.html">scitex_notification._backends._audio</a></li>
 <li><a href="scitex_notification/_backends/_desktop.html">scitex_notification._backends._desktop</a></li>
 <li><a href="scitex_notification/_backends/_emacs.html">scitex_notification._backends._emacs</a></li>
 <li><a href="scitex_notification/_backends/_email.html">scitex_notification._backends._email</a></li>
 <li><a href="scitex_notification/_backends/_matplotlib.html">scitex_notification._backends._matplotlib</a></li>
 <li><a href="scitex_notification/_backends/_playwright.html">scitex_notification._backends._playwright</a></li>
+<li><a href="scitex_notification/_backends/_reply_threading.html">scitex_notification._backends._reply_threading</a></li>
 <li><a href="scitex_notification/_backends/_telegram.html">scitex_notification._backends._telegram</a></li>
 <li><a href="scitex_notification/_backends/_twilio.html">scitex_notification._backends._twilio</a></li>
 <li><a href="scitex_notification/_backends/_types.html">scitex_notification._backends._types</a></li>
 <li><a href="scitex_notification/_backends/_webhook.html">scitex_notification._backends._webhook</a></li>
-</ul><li><a href="scitex_notification/_mcp/handlers.html">scitex_notification._mcp.handlers</a></li>
+</ul><li><a href="scitex_notification/_calendar/_authorize.html">scitex_notification._calendar._authorize</a></li>
+<li><a href="scitex_notification/_calendar/_credentials.html">scitex_notification._calendar._credentials</a></li>
+<li><a href="scitex_notification/_calendar/_events.html">scitex_notification._calendar._events</a></li>
+<li><a href="scitex_notification/_calendar/_milestone.html">scitex_notification._calendar._milestone</a></li>
+<li><a href="scitex_notification/_calendar/_rules.html">scitex_notification._calendar._rules</a></li>
+<li><a href="scitex_notification/_documents/_inbound.html">scitex_notification._documents._inbound</a></li>
+<li><a href="scitex_notification/_documents/_numbers.html">scitex_notification._documents._numbers</a></li>
+<li><a href="scitex_notification/_documents/_send.html">scitex_notification._documents._send</a></li>
+<li><a href="scitex_notification/_documents/_types.html">scitex_notification._documents._types</a></li>
+<li><a href="scitex_notification/_html_part/_file_links.html">scitex_notification._html_part._file_links</a></li>
+<li><a href="scitex_notification/_html_part/_path_advice.html">scitex_notification._html_part._path_advice</a></li>
+<li><a href="scitex_notification/_html_part/_path_map.html">scitex_notification._html_part._path_map</a></li>
+<li><a href="scitex_notification/_imap_archiver/_archive.html">scitex_notification._imap_archiver._archive</a></li>
+<li><a href="scitex_notification/_imap_archiver/_guard.html">scitex_notification._imap_archiver._guard</a></li>
+<li><a href="scitex_notification/_imap_archiver/_trash.html">scitex_notification._imap_archiver._trash</a></li>
+<li><a href="scitex_notification/_imap_drafts/_mailbox.html">scitex_notification._imap_drafts._mailbox</a></li>
+<li><a href="scitex_notification/_imap_drafts/_message.html">scitex_notification._imap_drafts._message</a></li>
+<li><a href="scitex_notification/_imap_drafts/_place.html">scitex_notification._imap_drafts._place</a></li>
+<li><a href="scitex_notification/_imap_drafts/_set_cc.html">scitex_notification._imap_drafts._set_cc</a></li>
+<li><a href="scitex_notification/_imap_drafts/_to_trash.html">scitex_notification._imap_drafts._to_trash</a></li>
+<li><a href="scitex_notification/_inbound/_images.html">scitex_notification._inbound._images</a></li>
+<li><a href="scitex_notification/_inbound/_remote.html">scitex_notification._inbound._remote</a></li>
+<li><a href="scitex_notification/_inbox_watch.html">scitex_notification._inbox_watch</a></li>
+<li><a href="scitex_notification/_local_config.html">scitex_notification._local_config</a></li>
+<li><a href="scitex_notification/_mcp/handlers.html">scitex_notification._mcp.handlers</a></li>
 <li><a href="scitex_notification/_mcp/tool_schemas.html">scitex_notification._mcp.tool_schemas</a></li>
+<li><a href="scitex_notification/_notice_filing/_config.html">scitex_notification._notice_filing._config</a></li>
+<li><a href="scitex_notification/_notice_filing/_file.html">scitex_notification._notice_filing._file</a></li>
+<li><a href="scitex_notification/_notice_filing/_parent.html">scitex_notification._notice_filing._parent</a></li>
 <li><a href="scitex_notification/_notify_legacy.html">scitex_notification._notify_legacy</a></li>
+<li><a href="scitex_notification/_profiles.html">scitex_notification._profiles</a></li>
+<li><a href="scitex_notification/_rate_limit.html">scitex_notification._rate_limit</a></li>
+<li><a href="scitex_notification/_template_registry.html">scitex_notification._template_registry</a></li>
 <li><a href="scitex_notification/mcp_server.html">scitex_notification.mcp_server</a></li>
 </ul></ul>
 

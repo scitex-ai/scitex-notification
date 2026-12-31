@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SciTeX Notification &mdash; scitex-notification 0.2.8 documentation</title>
+  <title>SciTeX Notification &mdash; scitex-notification 0.14.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
 
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=b01fafc3"></script>
+      <script src="_static/documentation_options.js?v=49218dbd"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/js/theme.js"></script>
@@ -46,6 +46,7 @@
 <li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
 <li class="toctree-l1"><a class="reference internal" href="backends.html">Backends</a></li>
 <li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="calendar_setup.html">Google Calendar Channel Setup</a></li>
 <li class="toctree-l1"><a class="reference internal" href="env_vars.html">Environment Variables</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -180,13 +181,21 @@ agents, and any workflow that needs your attention — even while you sleep.</p>
 <li class="toctree-l2"><a class="reference internal" href="configuration.html#programmatic-use">Programmatic Use</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="calendar_setup.html">Google Calendar Channel Setup</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="calendar_setup.html#google-cloud-side">1. Google Cloud side</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calendar_setup.html#host-side">2. Host side</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calendar_setup.html#authorize">3. Authorize</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calendar_setup.html#record-milestones">4. Record milestones</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calendar_setup.html#troubleshooting">5. Troubleshooting</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="env_vars.html">Environment Variables</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="env_vars.html#general">General</a></li>
 <li class="toctree-l2"><a class="reference internal" href="env_vars.html#email">Email</a></li>
 <li class="toctree-l2"><a class="reference internal" href="env_vars.html#twilio">Twilio</a></li>
 <li class="toctree-l2"><a class="reference internal" href="env_vars.html#telegram">Telegram</a></li>
 <li class="toctree-l2"><a class="reference internal" href="env_vars.html#webhook">Webhook</a></li>
-<li class="toctree-l2"><a class="reference internal" href="env_vars.html#playwright">Playwright</a></li>
+<li class="toctree-l2"><a class="reference internal" href="env_vars.html#popups">Popups</a></li>
 </ul>
 </li>
 </ul>
@@ -195,15 +204,98 @@ agents, and any workflow that needs your attention — even while you sleep.</p>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="api/scitex_notification.html">scitex_notification</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.AgentInboxWatchConfig"><code class="docutils literal notranslate"><span class="pre">AgentInboxWatchConfig</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.AgentUpdateConfig"><code class="docutils literal notranslate"><span class="pre">AgentUpdateConfig</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.ArchivePlan"><code class="docutils literal notranslate"><span class="pre">ArchivePlan</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.ArchiveRefused"><code class="docutils literal notranslate"><span class="pre">ArchiveRefused</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.Attachment"><code class="docutils literal notranslate"><span class="pre">Attachment</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.AttachmentError"><code class="docutils literal notranslate"><span class="pre">AttachmentError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.CalendarError"><code class="docutils literal notranslate"><span class="pre">CalendarError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.CalendarInputError"><code class="docutils literal notranslate"><span class="pre">CalendarInputError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.CoverSheet"><code class="docutils literal notranslate"><span class="pre">CoverSheet</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.DocumentError"><code class="docutils literal notranslate"><span class="pre">DocumentError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.Draft"><code class="docutils literal notranslate"><span class="pre">Draft</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.DraftRefused"><code class="docutils literal notranslate"><span class="pre">DraftRefused</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.FaxNumberError"><code class="docutils literal notranslate"><span class="pre">FaxNumberError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.FilingConfig"><code class="docutils literal notranslate"><span class="pre">FilingConfig</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.FilingConfigError"><code class="docutils literal notranslate"><span class="pre">FilingConfigError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.FilingPlan"><code class="docutils literal notranslate"><span class="pre">FilingPlan</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.FilingRefused"><code class="docutils literal notranslate"><span class="pre">FilingRefused</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.GuardedIMAP4_SSL"><code class="docutils literal notranslate"><span class="pre">GuardedIMAP4_SSL</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.MessageFormatError"><code class="docutils literal notranslate"><span class="pre">MessageFormatError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.MessageImage"><code class="docutils literal notranslate"><span class="pre">MessageImage</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.NoticeWarning"><code class="docutils literal notranslate"><span class="pre">NoticeWarning</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.PlacedDraft"><code class="docutils literal notranslate"><span class="pre">PlacedDraft</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.Profile"><code class="docutils literal notranslate"><span class="pre">Profile</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.ProfileError"><code class="docutils literal notranslate"><span class="pre">ProfileError</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.RateLimiter"><code class="docutils literal notranslate"><span class="pre">RateLimiter</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.RemoteImageRefused"><code class="docutils literal notranslate"><span class="pre">RemoteImageRefused</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.add_milestone"><code class="docutils literal notranslate"><span class="pre">add_milestone()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.agent_inbox_cron_line"><code class="docutils literal notranslate"><span class="pre">agent_inbox_cron_line()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.alert"><code class="docutils literal notranslate"><span class="pre">alert()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.alert_async"><code class="docutils literal notranslate"><span class="pre">alert_async()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.archive_processed"><code class="docutils literal notranslate"><span class="pre">archive_processed()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.authorize_calendar"><code class="docutils literal notranslate"><span class="pre">authorize_calendar()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.available_backends"><code class="docutils literal notranslate"><span class="pre">available_backends()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.build_agent_notice"><code class="docutils literal notranslate"><span class="pre">build_agent_notice()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.build_draft"><code class="docutils literal notranslate"><span class="pre">build_draft()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.build_milestone_event"><code class="docutils literal notranslate"><span class="pre">build_milestone_event()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.call"><code class="docutils literal notranslate"><span class="pre">call()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.call_async"><code class="docutils literal notranslate"><span class="pre">call_async()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.check_agent_inbox"><code class="docutils literal notranslate"><span class="pre">check_agent_inbox()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.check_attachments"><code class="docutils literal notranslate"><span class="pre">check_attachments()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.check_imap_command"><code class="docutils literal notranslate"><span class="pre">check_imap_command()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.connect_drafts_imap"><code class="docutils literal notranslate"><span class="pre">connect_drafts_imap()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.deliver_agent_notice"><code class="docutils literal notranslate"><span class="pre">deliver_agent_notice()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.describe_plan"><code class="docutils literal notranslate"><span class="pre">describe_plan()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.edit_milestone"><code class="docutils literal notranslate"><span class="pre">edit_milestone()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.extract_message_images"><code class="docutils literal notranslate"><span class="pre">extract_message_images()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.fetch_remote_image"><code class="docutils literal notranslate"><span class="pre">fetch_remote_image()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.file_notices"><code class="docutils literal notranslate"><span class="pre">file_notices()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.get_document_status"><code class="docutils literal notranslate"><span class="pre">get_document_status()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.get_profile"><code class="docutils literal notranslate"><span class="pre">get_profile()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.list_calendars"><code class="docutils literal notranslate"><span class="pre">list_calendars()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.list_document_jobs"><code class="docutils literal notranslate"><span class="pre">list_document_jobs()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.list_drafts"><code class="docutils literal notranslate"><span class="pre">list_drafts()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.list_events"><code class="docutils literal notranslate"><span class="pre">list_events()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.list_filing_folders"><code class="docutils literal notranslate"><span class="pre">list_filing_folders()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.list_templates"><code class="docutils literal notranslate"><span class="pre">list_templates()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.load_agent_inbox_watch_config"><code class="docutils literal notranslate"><span class="pre">load_agent_inbox_watch_config()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.load_agent_update_config"><code class="docutils literal notranslate"><span class="pre">load_agent_update_config()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.load_attachment"><code class="docutils literal notranslate"><span class="pre">load_attachment()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.load_credentials"><code class="docutils literal notranslate"><span class="pre">load_credentials()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.load_filing_config"><code class="docutils literal notranslate"><span class="pre">load_filing_config()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.load_message_data"><code class="docutils literal notranslate"><span class="pre">load_message_data()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.local_path_map"><code class="docutils literal notranslate"><span class="pre">local_path_map()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.make_attachment"><code class="docutils literal notranslate"><span class="pre">make_attachment()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.map_posix_path"><code class="docutils literal notranslate"><span class="pre">map_posix_path()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.notice_warnings"><code class="docutils literal notranslate"><span class="pre">notice_warnings()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.notify"><code class="docutils literal notranslate"><span class="pre">notify()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.parse_fax_number"><code class="docutils literal notranslate"><span class="pre">parse_fax_number()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.put_draft"><code class="docutils literal notranslate"><span class="pre">put_draft()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.receive_documents"><code class="docutils literal notranslate"><span class="pre">receive_documents()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.register_template"><code class="docutils literal notranslate"><span class="pre">register_template()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.remove_milestone"><code class="docutils literal notranslate"><span class="pre">remove_milestone()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.render_message_html"><code class="docutils literal notranslate"><span class="pre">render_message_html()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.render_template"><code class="docutils literal notranslate"><span class="pre">render_template()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.reply_headers"><code class="docutils literal notranslate"><span class="pre">reply_headers()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.reply_subject"><code class="docutils literal notranslate"><span class="pre">reply_subject()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.resolve_folder"><code class="docutils literal notranslate"><span class="pre">resolve_folder()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.scan_drafts"><code class="docutils literal notranslate"><span class="pre">scan_drafts()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.send_document"><code class="docutils literal notranslate"><span class="pre">send_document()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.send_email"><code class="docutils literal notranslate"><span class="pre">send_email()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.send_fax"><code class="docutils literal notranslate"><span class="pre">send_fax()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.send_gmail"><code class="docutils literal notranslate"><span class="pre">send_gmail()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.send_with_profile"><code class="docutils literal notranslate"><span class="pre">send_with_profile()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.set_draft_cc"><code class="docutils literal notranslate"><span class="pre">set_draft_cc()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.show_draft"><code class="docutils literal notranslate"><span class="pre">show_draft()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.sms"><code class="docutils literal notranslate"><span class="pre">sms()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.sms_async"><code class="docutils literal notranslate"><span class="pre">sms_async()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.strip_reply_prefix"><code class="docutils literal notranslate"><span class="pre">strip_reply_prefix()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.thread_references"><code class="docutils literal notranslate"><span class="pre">thread_references()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.trash_drafts"><code class="docutils literal notranslate"><span class="pre">trash_drafts()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.validate_message"><code class="docutils literal notranslate"><span class="pre">validate_message()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/scitex_notification.html#scitex_notification.win_path_link"><code class="docutils literal notranslate"><span class="pre">win_path_link()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="api/backends.html">Backends API</a><ul>
@@ -221,6 +313,7 @@ agents, and any workflow that needs your attention — even while you sleep.</p>
 <li class="toctree-l2"><a class="reference internal" href="api/backends.html#scitex_notification._backends.WebhookBackend"><code class="docutils literal notranslate"><span class="pre">WebhookBackend</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/backends.html#scitex_notification._backends.available_backends"><code class="docutils literal notranslate"><span class="pre">available_backends()</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/backends.html#scitex_notification._backends.get_backend"><code class="docutils literal notranslate"><span class="pre">get_backend()</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/backends.html#scitex_notification._backends.send_email"><code class="docutils literal notranslate"><span class="pre">send_email()</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="api/mcp.html">MCP Server</a><ul>
@@ -241,16 +334,16 @@ agents, and any workflow that needs your attention — even while you sleep.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">scitex_notification</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">stxn</span>
 
 <span class="c1"># Simple alert — fallback: audio → emacs → matplotlib → playwright → email</span>
-<span class="n">stxn</span><span class="o">.</span><span class="n">alert</span><span class="p">(</span><span class="s2">&quot;Training complete. Val loss: 0.042&quot;</span><span class="p">)</span>
+<span class="n">stxn</span><span class="o">.</span><span class="n">alert</span><span class="p">(</span><span class="s2">"Training complete. Val loss: 0.042"</span><span class="p">)</span>
 
 <span class="c1"># Specific backend</span>
-<span class="n">stxn</span><span class="o">.</span><span class="n">alert</span><span class="p">(</span><span class="s2">&quot;Job finished&quot;</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="s2">&quot;email&quot;</span><span class="p">)</span>
+<span class="n">stxn</span><span class="o">.</span><span class="n">alert</span><span class="p">(</span><span class="s2">"Job finished"</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="s2">"email"</span><span class="p">)</span>
 
 <span class="c1"># Escalate to phone call</span>
-<span class="n">stxn</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="s2">&quot;Server is down — wake up!&quot;</span><span class="p">)</span>
+<span class="n">stxn</span><span class="o">.</span><span class="n">call</span><span class="p">(</span><span class="s2">"Server is down — wake up!"</span><span class="p">)</span>
 
 <span class="c1"># Send SMS</span>
-<span class="n">stxn</span><span class="o">.</span><span class="n">sms</span><span class="p">(</span><span class="s2">&quot;Build done!&quot;</span><span class="p">)</span>
+<span class="n">stxn</span><span class="o">.</span><span class="n">sms</span><span class="p">(</span><span class="s2">"Build done!"</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>

@@ -31,7 +31,8 @@ for the correspondence. The command counts nonblank lines and characters in
 the new text: lines beginning with `>`, everything below the head of an old
 mail (or a rule of ten dashes) and the signature do not count. The optional ASCII
 limit applies when more than 80% of the counted characters are ASCII.
-The command prints `OK` on success and returns 1 with one sentence advising
+The command prints `OK` and what it counted on success (a small number for a long
+draft shows that a line was taken for the head of an old mail) and returns 1 with one sentence advising
 how to shorten or simplify the draft if it fails. The check reads only the
 supplied draft.
 

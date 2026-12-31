@@ -3,10 +3,10 @@
 import re
 
 # Everything below such a line is old mail or a signature. A date line counts only with
-# a time or an address: "2027年1月10日の予定：" can be the writer's own words.
+# an address: "2027年1月10日 10:00 からの会議：" can be the writer's own words.
 _HISTORY = re.compile(
-    r"^(?:-{10,}|_{10,}|―{5,}|-----Original)|wrote:$|書きました[:：]?$"
-    r"|^\d{4}[年/].*(?:\d{1,2}:\d{2}|@).*[:：]$"
+    r"^(?:-{10,}|_{10,}|―{5,}|-----Original)|wrote:$|書きました[:：]$"
+    r"|^\d{4}[年/].*@.*[:：]$"
 )
 _SIGNATURE_TAIL = re.compile(
     r"^(?:(?:株式会社|合同会社).{0,20}|代表取締役.{0,12}|"
@@ -27,6 +27,12 @@ def _authored_lines(text):
     while lines and _SIGNATURE_TAIL.fullmatch(lines[-1]):
         lines.pop()
     return lines
+
+
+def counted(text: str) -> tuple[int, int]:
+    """Characters and lines of the newly written text."""
+    lines = _authored_lines(text)
+    return len("".join(lines)), len(lines)
 
 
 def draft_length_problem(

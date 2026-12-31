@@ -6,20 +6,20 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Configuration &mdash; scitex-notification 0.2.8 documentation</title>
+  <title>Configuration &mdash; scitex-notification 0.14.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
 
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=b01fafc3"></script>
+      <script src="_static/documentation_options.js?v=49218dbd"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Environment Variables" href="env_vars.html" />
+    <link rel="next" title="Google Calendar Channel Setup" href="calendar_setup.html" />
     <link rel="prev" title="Backends" href="backends.html" /> 
 </head>
 
@@ -58,6 +58,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#programmatic-use">Programmatic Use</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="calendar_setup.html">Google Calendar Channel Setup</a></li>
 <li class="toctree-l1"><a class="reference internal" href="env_vars.html">Environment Variables</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -107,10 +108,10 @@
 See the specific backend documentation for details.</p>
 <section id="email">
 <h3>Email<a class="headerlink" href="#email" title="Link to this heading"></a></h3>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">SCITEX_NOTIFICATION_EMAIL_HOST</span><span class="o">=</span>smtp.gmail.com
-<span class="nb">export</span><span class="w"> </span><span class="nv">SCITEX_NOTIFICATION_EMAIL_PORT</span><span class="o">=</span><span class="m">587</span>
-<span class="nb">export</span><span class="w"> </span><span class="nv">SCITEX_NOTIFICATION_EMAIL_USER</span><span class="o">=</span>your@gmail.com
-<span class="nb">export</span><span class="w"> </span><span class="nv">SCITEX_NOTIFICATION_EMAIL_PASS</span><span class="o">=</span>app-password
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">SCITEX_NOTIFICATION_EMAIL_SMTP_HOST</span><span class="o">=</span>smtp.gmail.com
+<span class="nb">export</span><span class="w"> </span><span class="nv">SCITEX_NOTIFICATION_EMAIL_SMTP_PORT</span><span class="o">=</span><span class="m">587</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">SCITEX_NOTIFICATION_EMAIL_FROM</span><span class="o">=</span>your@gmail.com<span class="w">  </span><span class="c1"># also the login</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">SCITEX_NOTIFICATION_EMAIL_PASSWORD</span><span class="o">=</span>app-password
 <span class="nb">export</span><span class="w"> </span><span class="nv">SCITEX_NOTIFICATION_EMAIL_TO</span><span class="o">=</span>recipient@example.com
 </pre></div>
 </div>
@@ -126,7 +127,7 @@ See the specific backend documentation for details.</p>
 </section>
 <section id="telegram">
 <h3>Telegram<a class="headerlink" href="#telegram" title="Link to this heading"></a></h3>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">SCITEX_NOTIFICATION_TELEGRAM_BOT_TOKEN</span><span class="o">=</span>your_bot_token
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">SCITEX_NOTIFICATION_TELEGRAM_TOKEN</span><span class="o">=</span>your_bot_token
 <span class="nb">export</span><span class="w"> </span><span class="nv">SCITEX_NOTIFICATION_TELEGRAM_CHAT_ID</span><span class="o">=</span>your_chat_id
 </pre></div>
 </div>
@@ -154,7 +155,7 @@ See the specific backend documentation for details.</p>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="backends.html" class="btn btn-neutral float-left" title="Backends" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="env_vars.html" class="btn btn-neutral float-right" title="Environment Variables" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="calendar_setup.html" class="btn btn-neutral float-right" title="Google Calendar Channel Setup" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

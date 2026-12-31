@@ -5,14 +5,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_notification._mcp.tool_schemas &mdash; scitex-notification 0.2.8 documentation</title>
+  <title>scitex_notification._mcp.tool_schemas &mdash; scitex-notification 0.14.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../../../_static/jquery.js?v=5d32c60e"></script>
       <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../../../_static/documentation_options.js?v=b01fafc3"></script>
+      <script src="../../../_static/documentation_options.js?v=49218dbd"></script>
       <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../../../_static/js/theme.js"></script>
@@ -44,6 +44,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../backends.html">Backends</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../calendar_setup.html">Google Calendar Channel Setup</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../../../env_vars.html">Environment Variables</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -80,185 +81,348 @@
              
   <h1>Source code for scitex_notification._mcp.tool_schemas</h1><div class="highlight"><pre>
 <span></span><span class="ch">#!/usr/bin/env python3</span>
-<span class="c1"># Timestamp: &quot;2026-03-16 (ywatanabe)&quot;</span>
+<span class="c1"># Timestamp: "2026-03-16 (ywatanabe)"</span>
 <span class="c1"># File: src/scitex_notification/_mcp/tool_schemas.py</span>
 
-<span class="sd">&quot;&quot;&quot;Tool schemas for the scitex-notification MCP server.&quot;&quot;&quot;</span>
+<span class="sd">"""Tool schemas for the scitex-notification MCP server."""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">mcp.types</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">types</span>
+<span class="c1"># PS-233: `mcp` is an optional extra ([mcp]); keep this import guarded so a</span>
+<span class="c1"># lean `pip install scitex-notification` still imports. All other `mcp`</span>
+<span class="c1"># import sites are already guarded — this was the single unguarded site.</span>
+<span class="k">try</span><span class="p">:</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">mcp.types</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">types</span>
+<span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+    <span class="n">types</span> <span class="o">=</span> <span class="kc">None</span>  <span class="c1"># type: ignore[no-redef]</span>
 
-<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">&quot;get_tool_schemas&quot;</span><span class="p">]</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.._notice</span><span class="w"> </span><span class="kn">import</span> <span class="n">NOTICE_KINDS</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._document_tools</span><span class="w"> </span><span class="kn">import</span> <span class="n">document_tool_schemas</span>
+
+<span class="c1">#: DONE/RUNNING items of a notice: strings, or mappings with sub-items.</span>
+<span class="n">_NOTICE_ITEMS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"array"</span><span class="p">,</span>
+    <span class="s2">"description"</span><span class="p">:</span> <span class="p">(</span>
+        <span class="s2">"one-line strings, or {text, sub: [one-line strings], "</span>
+        <span class="s2">"ordered: bool} for an item with sub-items"</span>
+    <span class="p">),</span>
+    <span class="s2">"items"</span><span class="p">:</span> <span class="p">{</span>
+        <span class="s2">"anyOf"</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">},</span>
+            <span class="p">{</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span>
+                <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"text"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">},</span>
+                    <span class="s2">"sub"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"array"</span><span class="p">,</span>
+                        <span class="s2">"items"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">},</span>
+                    <span class="p">},</span>
+                    <span class="s2">"ordered"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"boolean"</span><span class="p">},</span>
+                <span class="p">},</span>
+                <span class="s2">"required"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"text"</span><span class="p">],</span>
+            <span class="p">},</span>
+        <span class="p">]</span>
+    <span class="p">},</span>
+<span class="p">}</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"get_tool_schemas"</span><span class="p">]</span>
 
 
 <div class="viewcode-block" id="get_tool_schemas">
 <a class="viewcode-back" href="../../../api/mcp.html#scitex_notification._mcp.get_tool_schemas">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">get_tool_schemas</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">types</span><span class="o">.</span><span class="n">Tool</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return all tool schemas for the notification MCP server.&quot;&quot;&quot;</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_tool_schemas</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">types</span><span class="o">.</span><span class="n">Tool</span><span class="p">]:</span>  <span class="c1"># type: ignore[name-defined]</span>
+<span class="w">    </span><span class="sd">"""Return all tool schemas for the notification MCP server."""</span>
+    <span class="k">if</span> <span class="n">types</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ImportError</span><span class="p">(</span>
+            <span class="s2">"get_tool_schemas() needs the 'mcp' package: "</span>
+            <span class="s2">"pip install scitex-notification[mcp]"</span>
+        <span class="p">)</span>
     <span class="k">return</span> <span class="p">[</span>
         <span class="n">types</span><span class="o">.</span><span class="n">Tool</span><span class="p">(</span>
-            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;notify&quot;</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"notify"</span><span class="p">,</span>
             <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-                <span class="s2">&quot;Send an alert through any of 9 backends — `audio` (spoken TTS), &quot;</span>
-                <span class="s2">&quot;`desktop` (OS popup), `emacs` (minibuffer), `matplotlib` (banner), &quot;</span>
-                <span class="s2">&quot;`playwright` (browser toast), `email` (SMTP), `webhook` (HTTP &quot;</span>
-                <span class="s2">&quot;POST), `telegram`, `twilio` (phone call / SMS) — with automatic &quot;</span>
-                <span class="s2">&quot;fallback if a backend fails. Drop-in replacement for `smtplib`, &quot;</span>
-                <span class="s2">&quot;`plyer.notification`, `requests.post(slack_webhook)`, &quot;</span>
-                <span class="s2">&quot;`python-telegram-bot`. Use whenever the user asks to &#39;notify me&#39;, &quot;</span>
-                <span class="s2">&quot;&#39;alert me when this finishes&#39;, &#39;beep when done&#39;, &#39;email me the &quot;</span>
-                <span class="s2">&quot;result&#39;, &#39;ping me on Telegram&#39;, &#39;send a desktop notification&#39;, or &quot;</span>
-                <span class="s2">&quot;is wiring up monitoring from scripts / CI / AI agents. Pass &quot;</span>
-                <span class="s2">&quot;`backend=&#39;email&#39;` for a specific channel, or `backends=[&#39;audio&#39;, &quot;</span>
-                <span class="s2">&quot;&#39;email&#39;]` for multi-channel. `level` sets urgency (info / warning &quot;</span>
-                <span class="s2">&quot;/ error / critical).&quot;</span>
+                <span class="s2">"Send an alert through any of 9 backends — `audio` (spoken TTS), "</span>
+                <span class="s2">"`desktop` (OS popup), `emacs` (minibuffer), `matplotlib` (banner), "</span>
+                <span class="s2">"`playwright` (browser toast), `email` (SMTP), `webhook` (HTTP "</span>
+                <span class="s2">"POST), `telegram`, `twilio` (phone call, not SMS). There is no "</span>
+                <span class="s2">"fallback: only the given or the default backend is used, so read "</span>
+                <span class="s2">"`results`. Drop-in replacement for `smtplib`, "</span>
+                <span class="s2">"`plyer.notification`, `requests.post(slack_webhook)`, "</span>
+                <span class="s2">"`python-telegram-bot`. Use whenever the user asks to 'notify me', "</span>
+                <span class="s2">"'alert me when this finishes', 'beep when done', 'email me the "</span>
+                <span class="s2">"result', 'ping me on Telegram', 'send a desktop notification', or "</span>
+                <span class="s2">"is wiring up monitoring from scripts / CI / AI agents. Pass "</span>
+                <span class="s2">"`backend='email'` for a specific channel, or `backends=['audio', "</span>
+                <span class="s2">"'email']` to send on each of them. `level` sets urgency (info / warning "</span>
+                <span class="s2">"/ error / critical)."</span>
             <span class="p">),</span>
             <span class="n">inputSchema</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;object&quot;</span><span class="p">,</span>
-                <span class="s2">&quot;properties&quot;</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">&quot;message&quot;</span><span class="p">:</span> <span class="p">{</span>
-                        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span>
-                        <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="s2">&quot;The notification message to send&quot;</span><span class="p">,</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span>
+                <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"message"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span>
+                        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"The notification message to send"</span><span class="p">,</span>
                     <span class="p">},</span>
-                    <span class="s2">&quot;title&quot;</span><span class="p">:</span> <span class="p">{</span>
-                        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span>
-                        <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="s2">&quot;Optional notification title&quot;</span><span class="p">,</span>
+                    <span class="s2">"title"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span>
+                        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"Optional notification title"</span><span class="p">,</span>
                     <span class="p">},</span>
-                    <span class="s2">&quot;level&quot;</span><span class="p">:</span> <span class="p">{</span>
-                        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span>
-                        <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="s2">&quot;Notification urgency level&quot;</span><span class="p">,</span>
-                        <span class="s2">&quot;enum&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;info&quot;</span><span class="p">,</span> <span class="s2">&quot;warning&quot;</span><span class="p">,</span> <span class="s2">&quot;error&quot;</span><span class="p">,</span> <span class="s2">&quot;critical&quot;</span><span class="p">],</span>
-                        <span class="s2">&quot;default&quot;</span><span class="p">:</span> <span class="s2">&quot;info&quot;</span><span class="p">,</span>
+                    <span class="s2">"level"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span>
+                        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"Notification urgency level"</span><span class="p">,</span>
+                        <span class="s2">"enum"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"info"</span><span class="p">,</span> <span class="s2">"warning"</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">,</span> <span class="s2">"critical"</span><span class="p">],</span>
+                        <span class="s2">"default"</span><span class="p">:</span> <span class="s2">"info"</span><span class="p">,</span>
                     <span class="p">},</span>
-                    <span class="s2">&quot;backend&quot;</span><span class="p">:</span> <span class="p">{</span>
-                        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span>
-                        <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="p">(</span>
-                            <span class="s2">&quot;Backend to use (audio, desktop, email, matplotlib, &quot;</span>
-                            <span class="s2">&quot;playwright, webhook). If not specified, uses default from config.&quot;</span>
+                    <span class="s2">"backend"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span>
+                        <span class="s2">"description"</span><span class="p">:</span> <span class="p">(</span>
+                            <span class="s2">"Backend to use (audio, desktop, email, matplotlib, "</span>
+                            <span class="s2">"playwright, emacs, webhook, telegram, twilio). If not "</span>
+                            <span class="s2">"specified, uses default from config."</span>
                         <span class="p">),</span>
                     <span class="p">},</span>
-                    <span class="s2">&quot;backends&quot;</span><span class="p">:</span> <span class="p">{</span>
-                        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;array&quot;</span><span class="p">,</span>
-                        <span class="s2">&quot;items&quot;</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;string&quot;</span><span class="p">},</span>
-                        <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="s2">&quot;Multiple backends to use simultaneously&quot;</span><span class="p">,</span>
+                    <span class="s2">"backends"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"array"</span><span class="p">,</span>
+                        <span class="s2">"items"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">},</span>
+                        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"Backends to use; the message goes out on each one"</span><span class="p">,</span>
                     <span class="p">},</span>
-                    <span class="s2">&quot;timeout&quot;</span><span class="p">:</span> <span class="p">{</span>
-                        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;number&quot;</span><span class="p">,</span>
-                        <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="s2">&quot;Timeout for visual backends (matplotlib, playwright)&quot;</span><span class="p">,</span>
-                        <span class="s2">&quot;default&quot;</span><span class="p">:</span> <span class="mf">5.0</span><span class="p">,</span>
+                    <span class="s2">"timeout"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"number"</span><span class="p">,</span>
+                        <span class="s2">"description"</span><span class="p">:</span> <span class="p">(</span>
+                            <span class="s2">"Seconds a popup stays (matplotlib, playwright, emacs). "</span>
+                            <span class="s2">"Default: `timeouts` of the config, else 5"</span>
+                        <span class="p">),</span>
+                    <span class="p">},</span>
+                    <span class="s2">"idempotency_key"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span>
+                        <span class="s2">"description"</span><span class="p">:</span> <span class="p">(</span>
+                            <span class="s2">"Caller-generated correlation key returned in the delivery "</span>
+                            <span class="s2">"receipt. Backends report whether they enforce deduplication."</span>
+                        <span class="p">),</span>
                     <span class="p">},</span>
                 <span class="p">},</span>
-                <span class="s2">&quot;required&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;message&quot;</span><span class="p">],</span>
+                <span class="s2">"required"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"message"</span><span class="p">],</span>
             <span class="p">},</span>
         <span class="p">),</span>
         <span class="n">types</span><span class="o">.</span><span class="n">Tool</span><span class="p">(</span>
-            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;notify_by_level&quot;</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"notify_by_level"</span><span class="p">,</span>
             <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-                <span class="s2">&quot;Route a notification through whichever backend set the user has &quot;</span>
-                <span class="s2">&quot;pre-configured for that urgency level — e.g. `info` → just emacs, &quot;</span>
-                <span class="s2">&quot;`critical` → audio + desktop + email + Twilio phone call. Lets &quot;</span>
-                <span class="s2">&quot;callers just say &#39;this is critical&#39; and let the config decide how &quot;</span>
-                <span class="s2">&quot;loudly to shout. Use whenever the user asks to &#39;alert at error &quot;</span>
-                <span class="s2">&quot;level&#39;, &#39;escalate to critical&#39;, &#39;send a warning through my usual &quot;</span>
-                <span class="s2">&quot;channels&#39;, or has set up `level_backends` in their scitex-&quot;</span>
-                <span class="s2">&quot;notification config.&quot;</span>
+                <span class="s2">"Route a notification through whichever backend set the user has "</span>
+                <span class="s2">"pre-configured for that urgency level — e.g. `info` → just emacs, "</span>
+                <span class="s2">"`critical` → audio + desktop + email + Twilio phone call. Lets "</span>
+                <span class="s2">"callers just say 'this is critical' and let the config decide how "</span>
+                <span class="s2">"loudly to shout. Use whenever the user asks to 'alert at error "</span>
+                <span class="s2">"level', 'escalate to critical', 'send a warning through my usual "</span>
+                <span class="s2">"channels', or has set up `level_backends` in their scitex-"</span>
+                <span class="s2">"notification config."</span>
             <span class="p">),</span>
             <span class="n">inputSchema</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;object&quot;</span><span class="p">,</span>
-                <span class="s2">&quot;properties&quot;</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">&quot;message&quot;</span><span class="p">:</span> <span class="p">{</span>
-                        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span>
-                        <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="s2">&quot;The notification message to send&quot;</span><span class="p">,</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span>
+                <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"message"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span>
+                        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"The notification message to send"</span><span class="p">,</span>
                     <span class="p">},</span>
-                    <span class="s2">&quot;title&quot;</span><span class="p">:</span> <span class="p">{</span>
-                        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span>
-                        <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="s2">&quot;Optional notification title&quot;</span><span class="p">,</span>
+                    <span class="s2">"title"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span>
+                        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"Optional notification title"</span><span class="p">,</span>
                     <span class="p">},</span>
-                    <span class="s2">&quot;level&quot;</span><span class="p">:</span> <span class="p">{</span>
-                        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span>
-                        <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="s2">&quot;Notification level (determines which backends to use)&quot;</span><span class="p">,</span>
-                        <span class="s2">&quot;enum&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;info&quot;</span><span class="p">,</span> <span class="s2">&quot;warning&quot;</span><span class="p">,</span> <span class="s2">&quot;error&quot;</span><span class="p">,</span> <span class="s2">&quot;critical&quot;</span><span class="p">],</span>
-                        <span class="s2">&quot;default&quot;</span><span class="p">:</span> <span class="s2">&quot;info&quot;</span><span class="p">,</span>
+                    <span class="s2">"level"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span>
+                        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"Notification level (determines which backends to use)"</span><span class="p">,</span>
+                        <span class="s2">"enum"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"info"</span><span class="p">,</span> <span class="s2">"warning"</span><span class="p">,</span> <span class="s2">"error"</span><span class="p">,</span> <span class="s2">"critical"</span><span class="p">],</span>
+                        <span class="s2">"default"</span><span class="p">:</span> <span class="s2">"info"</span><span class="p">,</span>
                     <span class="p">},</span>
                 <span class="p">},</span>
-                <span class="s2">&quot;required&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;message&quot;</span><span class="p">],</span>
+                <span class="s2">"required"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"message"</span><span class="p">],</span>
             <span class="p">},</span>
         <span class="p">),</span>
         <span class="n">types</span><span class="o">.</span><span class="n">Tool</span><span class="p">(</span>
-            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;list_notification_backends&quot;</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"list_notification_backends"</span><span class="p">,</span>
             <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-                <span class="s2">&quot;Enumerate every registered notification backend (audio, desktop, &quot;</span>
-                <span class="s2">&quot;emacs, matplotlib, playwright, email, webhook, telegram, twilio) &quot;</span>
-                <span class="s2">&quot;along with its reachability status — dependencies installed, env &quot;</span>
-                <span class="s2">&quot;vars set, connections healthy. Use when the user asks &#39;which &quot;</span>
-                <span class="s2">&quot;notifiers are set up?&#39;, &#39;why isn&#39;t my Twilio alert working?&#39;, &quot;</span>
-                <span class="s2">&quot;&#39;is email configured?&#39;, or is debugging a silent notification.&quot;</span>
+                <span class="s2">"Enumerate every registered notification backend (audio, desktop, "</span>
+                <span class="s2">"emacs, matplotlib, playwright, email, webhook, telegram, twilio) "</span>
+                <span class="s2">"along with its reachability status — dependencies installed, env "</span>
+                <span class="s2">"vars set, connections healthy. Use when the user asks 'which "</span>
+                <span class="s2">"notifiers are set up?', 'why isn't my Twilio alert working?', "</span>
+                <span class="s2">"'is email configured?', or is debugging a silent notification."</span>
             <span class="p">),</span>
-            <span class="n">inputSchema</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;object&quot;</span><span class="p">,</span> <span class="s2">&quot;properties&quot;</span><span class="p">:</span> <span class="p">{}},</span>
+            <span class="n">inputSchema</span><span class="o">=</span><span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span> <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{}},</span>
         <span class="p">),</span>
         <span class="n">types</span><span class="o">.</span><span class="n">Tool</span><span class="p">(</span>
-            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;available_notification_backends&quot;</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"available_notification_backends"</span><span class="p">,</span>
             <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-                <span class="s2">&quot;List only the backends that are currently *working* — &quot;</span>
-                <span class="s2">&quot;dependencies imported cleanly and credentials / env vars / &quot;</span>
-                <span class="s2">&quot;sockets are intact. Shorter than `list_notification_backends` &quot;</span>
-                <span class="s2">&quot;and the right check before picking a fallback order at runtime. &quot;</span>
-                <span class="s2">&quot;Use when the user asks &#39;what notifiers actually work right &quot;</span>
-                <span class="s2">&quot;now?&#39;, &#39;which backends are live?&#39;, or before programmatically &quot;</span>
-                <span class="s2">&quot;choosing one.&quot;</span>
+                <span class="s2">"List only the backends that are currently *working* — "</span>
+                <span class="s2">"dependencies imported cleanly and credentials / env vars / "</span>
+                <span class="s2">"sockets are intact. Shorter than `list_notification_backends` "</span>
+                <span class="s2">"and the right check before picking a fallback order at runtime. "</span>
+                <span class="s2">"Use when the user asks 'what notifiers actually work right "</span>
+                <span class="s2">"now?', 'which backends are live?', or before programmatically "</span>
+                <span class="s2">"choosing one."</span>
             <span class="p">),</span>
-            <span class="n">inputSchema</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;object&quot;</span><span class="p">,</span> <span class="s2">&quot;properties&quot;</span><span class="p">:</span> <span class="p">{}},</span>
+            <span class="n">inputSchema</span><span class="o">=</span><span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span> <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{}},</span>
         <span class="p">),</span>
         <span class="n">types</span><span class="o">.</span><span class="n">Tool</span><span class="p">(</span>
-            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;get_notification_config&quot;</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"get_notification_config"</span><span class="p">,</span>
             <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-                <span class="s2">&quot;Dump the active notification config — fallback order, per-&quot;</span>
-                <span class="s2">&quot;level backend mapping (info/warning/error/critical → which &quot;</span>
-                <span class="s2">&quot;backends), per-backend timeouts, Twilio/Telegram/webhook/email &quot;</span>
-                <span class="s2">&quot;credentials (with secrets redacted). Use when the user asks &quot;</span>
-                <span class="s2">&quot;&#39;show my notification config&#39;, &#39;what&#39;s my fallback order?&#39;, &quot;</span>
-                <span class="s2">&quot;&#39;which backends fire for critical?&#39;, or is auditing before &quot;</span>
-                <span class="s2">&quot;editing `~/.scitex/notification/config.yaml`.&quot;</span>
+                <span class="s2">"Dump the active notification config — fallback order, per-"</span>
+                <span class="s2">"level backend mapping (info/warning/error/critical → which "</span>
+                <span class="s2">"backends), per-backend timeouts, Twilio/Telegram/webhook/email "</span>
+                <span class="s2">"credentials (with secrets redacted). Use when the user asks "</span>
+                <span class="s2">"'show my notification config', 'what's my fallback order?', "</span>
+                <span class="s2">"'which backends fire for critical?', or is auditing before "</span>
+                <span class="s2">"editing `~/.scitex/notification/config.yaml`."</span>
             <span class="p">),</span>
-            <span class="n">inputSchema</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;object&quot;</span><span class="p">,</span> <span class="s2">&quot;properties&quot;</span><span class="p">:</span> <span class="p">{}},</span>
+            <span class="n">inputSchema</span><span class="o">=</span><span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span> <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{}},</span>
         <span class="p">),</span>
         <span class="c1"># §5 — skills introspection tools (per audit-mcp-tools convention)</span>
         <span class="n">types</span><span class="o">.</span><span class="n">Tool</span><span class="p">(</span>
-            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;notification_skills_list&quot;</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"notification_skills_list"</span><span class="p">,</span>
             <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-                <span class="s2">&quot;List the names of every skill page shipped by scitex-&quot;</span>
-                <span class="s2">&quot;notification. Use whenever the user wants to discover what &quot;</span>
-                <span class="s2">&quot;detailed docs exist (backends, configuration, CLI reference, &quot;</span>
-                <span class="s2">&quot;MCP tools, Python API) before drilling into a specific topic. &quot;</span>
-                <span class="s2">&quot;Returns a JSON envelope with `skills: [...]`.&quot;</span>
+                <span class="s2">"List the names of every skill page shipped by scitex-"</span>
+                <span class="s2">"notification. Use whenever the user wants to discover what "</span>
+                <span class="s2">"detailed docs exist (backends, configuration, CLI reference, "</span>
+                <span class="s2">"MCP tools, Python API) before drilling into a specific topic. "</span>
+                <span class="s2">"Returns a JSON envelope with `skills: [...]`."</span>
             <span class="p">),</span>
-            <span class="n">inputSchema</span><span class="o">=</span><span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;object&quot;</span><span class="p">,</span> <span class="s2">&quot;properties&quot;</span><span class="p">:</span> <span class="p">{}},</span>
+            <span class="n">inputSchema</span><span class="o">=</span><span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span> <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{}},</span>
         <span class="p">),</span>
         <span class="n">types</span><span class="o">.</span><span class="n">Tool</span><span class="p">(</span>
-            <span class="n">name</span><span class="o">=</span><span class="s2">&quot;notification_skills_get&quot;</span><span class="p">,</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"notification_skills_get"</span><span class="p">,</span>
             <span class="n">description</span><span class="o">=</span><span class="p">(</span>
-                <span class="s2">&quot;Fetch the full Markdown content of one scitex-notification &quot;</span>
-                <span class="s2">&quot;skill page. Use after `notification_skills_list` to read an &quot;</span>
-                <span class="s2">&quot;individual guide (e.g. `backends`, `configuration`, `cli-&quot;</span>
-                <span class="s2">&quot;reference`, `mcp-tools`, `python-api`). Returns a JSON &quot;</span>
-                <span class="s2">&quot;envelope with `content: &lt;markdown&gt;` or an error envelope &quot;</span>
-                <span class="s2">&quot;listing available names.&quot;</span>
+                <span class="s2">"Fetch the full Markdown content of one scitex-notification "</span>
+                <span class="s2">"skill page. Use after `notification_skills_list` to read an "</span>
+                <span class="s2">"individual guide (e.g. `backends`, `configuration`, `cli-"</span>
+                <span class="s2">"reference`, `mcp-tools`, `python-api`). Returns a JSON "</span>
+                <span class="s2">"envelope with `content: &lt;markdown&gt;` or an error envelope "</span>
+                <span class="s2">"listing available names."</span>
             <span class="p">),</span>
             <span class="n">inputSchema</span><span class="o">=</span><span class="p">{</span>
-                <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;object&quot;</span><span class="p">,</span>
-                <span class="s2">&quot;properties&quot;</span><span class="p">:</span> <span class="p">{</span>
-                    <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="p">{</span>
-                        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span>
-                        <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="p">(</span>
-                            <span class="s2">&quot;Skill page name without `.md`, e.g. `backends`.&quot;</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span>
+                <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"name"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span>
+                        <span class="s2">"description"</span><span class="p">:</span> <span class="p">(</span>
+                            <span class="s2">"Skill page name without `.md`, e.g. `backends`."</span>
                         <span class="p">),</span>
                     <span class="p">}</span>
                 <span class="p">},</span>
-                <span class="s2">&quot;required&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;name&quot;</span><span class="p">],</span>
+                <span class="s2">"required"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"name"</span><span class="p">],</span>
             <span class="p">},</span>
         <span class="p">),</span>
-    <span class="p">]</span></div>
+        <span class="n">types</span><span class="o">.</span><span class="n">Tool</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"notification_render_message"</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+                <span class="s2">"Render structured data into an email subject and body with a "</span>
+                <span class="s2">"message template, validated and never sent. The built-in "</span>
+                <span class="s2">"`notice` template takes `kind` (NEEDS-YOU / AWAITING-OPERATOR / "</span>
+                <span class="s2">"STOPPED / AWAITING-CLIENT / DONE / FYI), `title`, `questions` [{text, options, recommend}], "</span>
+                <span class="s2">"`done` [..], `running` [..] and `meta` {agent, host, refs}. Use "</span>
+                <span class="s2">"when composing a short notice a person must act on quickly. "</span>
+                <span class="s2">"Returns `subject`/`body`, or `violations` listing every problem."</span>
+            <span class="p">),</span>
+            <span class="n">inputSchema</span><span class="o">=</span><span class="p">{</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span>
+                <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"data"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span> <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"Template data."</span><span class="p">},</span>
+                    <span class="s2">"template"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span> <span class="s2">"default"</span><span class="p">:</span> <span class="s2">"notice"</span><span class="p">},</span>
+                <span class="p">},</span>
+                <span class="s2">"required"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"data"</span><span class="p">],</span>
+            <span class="p">},</span>
+        <span class="p">),</span>
+        <span class="n">types</span><span class="o">.</span><span class="n">Tool</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"notification_send_agent_update"</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+                <span class="s2">"Compose a scitex-notification 'notice' from simple fields and "</span>
+                <span class="s2">"deliver it to the operator through the fixed agent email route. "</span>
+                <span class="s2">"Use when an agent needs to notify the operator with a short "</span>
+                <span class="s2">"NEEDS-YOU / AWAITING-OPERATOR / AWAITING-CLIENT / DONE / FYI "</span>
+                <span class="s2">"update. `questions` are objects with "</span>
+                <span class="s2">"text, options and recommend; dry_run defaults to true, so a "</span>
+                <span class="s2">"real send requires dry_run=false and an explicit event_id. "</span>
+                <span class="s2">"`attachments` are file paths (images inline, PDFs attached). "</span>
+                <span class="s2">"Returns status, subject, recipients and receipt."</span>
+            <span class="p">),</span>
+            <span class="n">inputSchema</span><span class="o">=</span><span class="p">{</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span>
+                <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"title"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span> <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"one-line subject"</span><span class="p">},</span>
+                    <span class="s2">"questions"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"array"</span><span class="p">,</span>
+                        <span class="s2">"items"</span><span class="p">:</span> <span class="p">{</span>
+                            <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span>
+                            <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{</span>
+                                <span class="s2">"text"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">},</span>
+                                <span class="s2">"options"</span><span class="p">:</span> <span class="p">{</span>
+                                    <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"array"</span><span class="p">,</span>
+                                    <span class="s2">"items"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">},</span>
+                                <span class="p">},</span>
+                                <span class="s2">"recommend"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">},</span>
+                            <span class="p">},</span>
+                            <span class="s2">"required"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"text"</span><span class="p">],</span>
+                        <span class="p">},</span>
+                    <span class="p">},</span>
+                    <span class="s2">"done"</span><span class="p">:</span> <span class="n">_NOTICE_ITEMS</span><span class="p">,</span>
+                    <span class="s2">"running"</span><span class="p">:</span> <span class="n">_NOTICE_ITEMS</span><span class="p">,</span>
+                    <span class="s2">"agent"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span>
+                        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"default SCITEX_CARDS_AGENT_ID"</span><span class="p">,</span>
+                    <span class="p">},</span>
+                    <span class="s2">"host"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">},</span>
+                    <span class="s2">"refs"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"array"</span><span class="p">,</span> <span class="s2">"items"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">}},</span>
+                    <span class="s2">"kind"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span>
+                        <span class="s2">"enum"</span><span class="p">:</span> <span class="nb">list</span><span class="p">(</span><span class="n">NOTICE_KINDS</span><span class="p">),</span>
+                        <span class="s2">"description"</span><span class="p">:</span> <span class="p">(</span>
+                            <span class="s2">"NEEDS-YOU: decision (questions); AWAITING-OPERATOR: "</span>
+                            <span class="s2">"operator action needed, no question; STOPPED; "</span>
+                            <span class="s2">"AWAITING-CLIENT: waiting on an external reply; "</span>
+                            <span class="s2">"DONE; FYI"</span>
+                        <span class="p">),</span>
+                    <span class="p">},</span>
+                    <span class="s2">"event_id"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span> <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"stable dedupe key"</span><span class="p">},</span>
+                    <span class="s2">"dry_run"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"boolean"</span><span class="p">,</span> <span class="s2">"default"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
+                    <span class="s2">"attachments"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"array"</span><span class="p">,</span>
+                        <span class="s2">"items"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">},</span>
+                        <span class="s2">"maxItems"</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span>
+                        <span class="s2">"description"</span><span class="p">:</span> <span class="p">(</span>
+                            <span class="s2">"file paths: PNG/JPEG/WebP shown inline, PDF "</span>
+                            <span class="s2">"attached; at most 8, 10 MiB each, 20 MiB total"</span>
+                        <span class="p">),</span>
+                    <span class="p">},</span>
+                <span class="p">},</span>
+                <span class="s2">"required"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"title"</span><span class="p">],</span>
+            <span class="p">},</span>
+        <span class="p">),</span>
+        <span class="n">types</span><span class="o">.</span><span class="n">Tool</span><span class="p">(</span>
+            <span class="n">name</span><span class="o">=</span><span class="s2">"notification_validate_message"</span><span class="p">,</span>
+            <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+                <span class="s2">"Check an already-written email subject and body against a "</span>
+                <span class="s2">"message template (default `notice`: subject "</span>
+                <span class="s2">"`[SciTeX-&lt;agent&gt;] &lt;KIND&gt;: &lt;title&gt;`; section headers `■ NEEDS "</span>
+                <span class="s2">"YOU` / `■ DONE` / `■ RUNNING (no action needed)` in order, one "</span>
+                <span class="s2">"blank line between sections and questions; numbered questions "</span>
+                <span class="s2">"with one indented option per line, `   -&gt; recommend: X` and "</span>
+                <span class="s1">'`   reply: "N X"`; bullets `  - `; a `─` rule then '</span>
+                <span class="s2">"`agent: | host: | card/PR:`; at most 40 content lines). Returns "</span>
+                <span class="s2">"`violations` (empty when valid)."</span>
+            <span class="p">),</span>
+            <span class="n">inputSchema</span><span class="o">=</span><span class="p">{</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"object"</span><span class="p">,</span>
+                <span class="s2">"properties"</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">"subject"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">},</span>
+                    <span class="s2">"body"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">},</span>
+                    <span class="s2">"template"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span> <span class="s2">"default"</span><span class="p">:</span> <span class="s2">"notice"</span><span class="p">},</span>
+                    <span class="s2">"agent"</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"string"</span><span class="p">,</span>
+                        <span class="s2">"description"</span><span class="p">:</span> <span class="s2">"Also require the message to name this agent."</span><span class="p">,</span>
+                    <span class="p">},</span>
+                <span class="p">},</span>
+                <span class="s2">"required"</span><span class="p">:</span> <span class="p">[</span><span class="s2">"subject"</span><span class="p">,</span> <span class="s2">"body"</span><span class="p">],</span>
+            <span class="p">},</span>
+        <span class="p">),</span>
+    <span class="p">]</span> <span class="o">+</span> <span class="n">document_tool_schemas</span><span class="p">(</span><span class="n">types</span><span class="p">)</span></div>
 
 
 

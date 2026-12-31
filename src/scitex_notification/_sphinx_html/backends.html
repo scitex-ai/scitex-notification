@@ -6,14 +6,14 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Backends &mdash; scitex-notification 0.2.8 documentation</title>
+  <title>Backends &mdash; scitex-notification 0.14.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
 
   
       <script src="_static/jquery.js?v=5d32c60e"></script>
       <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="_static/documentation_options.js?v=b01fafc3"></script>
+      <script src="_static/documentation_options.js?v=49218dbd"></script>
       <script src="_static/doctools.js?v=fd6eb6e6"></script>
       <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="_static/js/theme.js"></script>
@@ -51,6 +51,7 @@
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="calendar_setup.html">Google Calendar Channel Setup</a></li>
 <li class="toctree-l1"><a class="reference internal" href="env_vars.html">Environment Variables</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -174,7 +175,10 @@ priority order when none is specified.</p>
 <li><p><strong>playwright</strong> — Browser popup</p></li>
 <li><p><strong>email</strong> — Email (slowest, most reliable)</p></li>
 </ol>
-<p>Set <code class="docutils literal notranslate"><span class="pre">fallback=False</span></code> to disable fallback behavior.</p>
+<p>Desktop, webhook, Telegram and Twilio are used only when named. A named backend
+has no fallback unless <code class="docutils literal notranslate"><span class="pre">fallback=True</span></code>. <code class="docutils literal notranslate"><span class="pre">backend=[&quot;email&quot;,</span> <span class="pre">&quot;audio&quot;]</span></code> is
+tried in order and stops at the first success. <code class="docutils literal notranslate"><span class="pre">fallback=False</span></code> without a
+backend uses the default one only.</p>
 </section>
 </section>
 

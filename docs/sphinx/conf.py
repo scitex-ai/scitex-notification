@@ -1,7 +1,10 @@
 # Configuration file for the Sphinx documentation builder.
 
 import os
+import pathlib
 import sys
+
+import tomllib
 
 sys.path.insert(0, os.path.abspath("../../src"))
 
@@ -9,14 +12,10 @@ project = "scitex-notification"
 copyright = "2026, Yusuke Watanabe"
 author = "Yusuke Watanabe"
 
-try:
-    from scitex_notification import __version__
-
-    release = __version__
-    version = ".".join(release.split(".")[:2])
-except ImportError:
-    release = "0.1.0"
-    version = "0.1"
+# From this tree: the installed copy can be another version.
+_pyproject = pathlib.Path(__file__).parents[2] / "pyproject.toml"
+release = tomllib.loads(_pyproject.read_text())["project"]["version"]
+version = ".".join(release.split(".")[:2])
 
 extensions = [
     "sphinx.ext.autodoc",
@@ -42,6 +41,7 @@ autosummary_generate = True
 
 html_theme = "sphinx_rtd_theme"
 html_static_path = []
+html_copy_source = False
 
 html_theme_options = {
     "navigation_depth": 4,

@@ -5,14 +5,14 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>scitex_notification &mdash; scitex-notification 0.2.8 documentation</title>
+  <title>scitex_notification &mdash; scitex-notification 0.14.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
 
   
       <script src="../_static/jquery.js?v=5d32c60e"></script>
       <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
-      <script src="../_static/documentation_options.js?v=b01fafc3"></script>
+      <script src="../_static/documentation_options.js?v=49218dbd"></script>
       <script src="../_static/doctools.js?v=fd6eb6e6"></script>
       <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/js/theme.js"></script>
@@ -44,6 +44,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../backends.html">Backends</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../configuration.html">Configuration</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../calendar_setup.html">Google Calendar Channel Setup</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../env_vars.html">Environment Variables</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">API Reference</span></p>
@@ -79,36 +80,36 @@
              
   <h1>Source code for scitex_notification</h1><div class="highlight"><pre>
 <span></span><span class="ch">#!/usr/bin/env python3</span>
-<span class="c1"># Timestamp: &quot;2026-03-16 (ywatanabe)&quot;</span>
+<span class="c1"># Timestamp: "2026-03-16 (ywatanabe)"</span>
 <span class="c1"># File: src/scitex_notification/__init__.py</span>
 
-<span class="sd">&quot;&quot;&quot;SciTeX Notification Module - User alerts and feedback.</span>
+<span class="sd">"""SciTeX Notification Module - User alerts and feedback.</span>
 
 <span class="sd">Usage:</span>
 <span class="sd">    import scitex_notification as stxn</span>
 
-<span class="sd">    # Simple alert - uses fallback priority (audio -&gt; emacs -&gt; desktop -&gt; ...)</span>
-<span class="sd">    stxn.alert(&quot;2FA required!&quot;)</span>
+<span class="sd">    # Simple alert - audio -&gt; emacs -&gt; matplotlib -&gt; playwright -&gt; email</span>
+<span class="sd">    stxn.alert("2FA required!")</span>
 
 <span class="sd">    # Specify backend (no fallback)</span>
-<span class="sd">    stxn.alert(&quot;Error&quot;, backend=&quot;email&quot;)</span>
+<span class="sd">    stxn.alert("Error", backend="email")</span>
 
-<span class="sd">    # Multiple backends (tries all)</span>
-<span class="sd">    stxn.alert(&quot;Critical&quot;, backend=[&quot;audio&quot;, &quot;email&quot;])</span>
+<span class="sd">    # Own fallback list: tried in order, stops at the first success</span>
+<span class="sd">    stxn.alert("Critical", backend=["email", "audio"])</span>
 
-<span class="sd">    # Use fallback explicitly</span>
-<span class="sd">    stxn.alert(&quot;Important&quot;, fallback=True)</span>
+<span class="sd">    # Named backend first, then the default order</span>
+<span class="sd">    stxn.alert("Important", backend="email", fallback=True)</span>
 
 <span class="sd">    # Make a phone call via Twilio</span>
-<span class="sd">    stxn.call(&quot;Critical alert!&quot;)</span>
+<span class="sd">    stxn.call("Critical alert!")</span>
 
 <span class="sd">    # Send an SMS via Twilio</span>
-<span class="sd">    stxn.sms(&quot;Build done!&quot;)</span>
+<span class="sd">    stxn.sms("Build done!")</span>
 
 <span class="sd">Environment Variables:</span>
-<span class="sd">    SCITEX_NOTIFICATION_DEFAULT_BACKEND: audio, email, desktop, webhook</span>
+<span class="sd">    SCITEX_NOTIFICATION_DEFAULT_BACKEND: any backend name; tried first (audio)</span>
 <span class="sd">    SCITEX_NOTIFICATION_ENV_SRC: path to .env file to auto-load on import</span>
-<span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">"""</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
 
@@ -116,53 +117,253 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Union</span>
 
+<span class="kn">import</span><span class="w"> </span><span class="nn">scitex_logging</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">_slogging</span>
+
 <span class="kn">from</span><span class="w"> </span><span class="nn">._env_loader</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_scitex_notification_env</span> <span class="k">as</span> <span class="n">_load_env</span>
 
-<span class="n">_load_env</span><span class="p">()</span>
+<span class="n">_load_env</span><span class="p">()</span>  <span class="c1"># must run before the backend imports below</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">._backends</span><span class="w"> </span><span class="kn">import</span> <span class="n">NotifyLevel</span> <span class="k">as</span> <span class="n">_AlertLevel</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">._backends</span><span class="w"> </span><span class="kn">import</span> <span class="n">available_backends</span> <span class="k">as</span> <span class="n">_available_backends</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">._backends</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_backend</span> <span class="k">as</span> <span class="n">_get_backend</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">._notify_legacy</span><span class="w"> </span><span class="kn">import</span> <span class="n">notify</span><span class="p">,</span> <span class="n">send_gmail</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._agent_notices</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">build_agent_notice</span><span class="p">,</span>
+    <span class="n">deliver_agent_notice</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._attachments</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">MAX_ATTACHMENT_BYTES</span><span class="p">,</span>
+    <span class="n">MAX_ATTACHMENTS</span><span class="p">,</span>
+    <span class="n">MAX_TOTAL_ATTACHMENT_BYTES</span><span class="p">,</span>
+    <span class="n">Attachment</span><span class="p">,</span>
+    <span class="n">AttachmentError</span><span class="p">,</span>
+    <span class="n">check_attachments</span><span class="p">,</span>
+    <span class="n">load_attachment</span><span class="p">,</span>
+    <span class="n">make_attachment</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._backends</span><span class="w"> </span><span class="kn">import</span> <span class="n">NotifyLevel</span> <span class="k">as</span> <span class="n">_AlertLevel</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._backends</span><span class="w"> </span><span class="kn">import</span> <span class="n">available_backends</span> <span class="k">as</span> <span class="n">_available_backends</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._backends</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_backend</span> <span class="k">as</span> <span class="n">_get_backend</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._backends</span><span class="w"> </span><span class="kn">import</span> <span class="n">send_email</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._backends._reply_threading</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">reply_headers</span><span class="p">,</span>
+    <span class="n">reply_subject</span><span class="p">,</span>
+    <span class="n">strip_reply_prefix</span><span class="p">,</span>
+    <span class="n">thread_references</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._calendar</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">CalendarError</span><span class="p">,</span>
+    <span class="n">CalendarInputError</span><span class="p">,</span>
+    <span class="n">add_milestone</span><span class="p">,</span>
+    <span class="n">authorize_calendar</span><span class="p">,</span>
+    <span class="n">build_milestone_event</span><span class="p">,</span>
+    <span class="n">edit_milestone</span><span class="p">,</span>
+    <span class="n">list_calendars</span><span class="p">,</span>
+    <span class="n">list_events</span><span class="p">,</span>
+    <span class="n">load_credentials</span><span class="p">,</span>
+    <span class="n">remove_milestone</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._documents</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">CoverSheet</span><span class="p">,</span>
+    <span class="n">DocumentError</span><span class="p">,</span>
+    <span class="n">FaxNumberError</span><span class="p">,</span>
+    <span class="n">get_document_status</span><span class="p">,</span>
+    <span class="n">list_document_jobs</span><span class="p">,</span>
+    <span class="n">parse_fax_number</span><span class="p">,</span>
+    <span class="n">receive_documents</span><span class="p">,</span>
+    <span class="n">send_document</span><span class="p">,</span>
+    <span class="n">send_fax</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._html_part</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">local_path_map</span><span class="p">,</span>
+    <span class="n">map_posix_path</span><span class="p">,</span>
+    <span class="n">win_path_link</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._html_part._path_advice</span><span class="w"> </span><span class="kn">import</span> <span class="n">NoticeWarning</span><span class="p">,</span> <span class="n">notice_warnings</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._imap_archiver</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">ArchivePlan</span><span class="p">,</span>
+    <span class="n">ArchiveRefused</span><span class="p">,</span>
+    <span class="n">GuardedIMAP4_SSL</span><span class="p">,</span>
+    <span class="n">archive_processed</span><span class="p">,</span>
+    <span class="n">check_imap_command</span><span class="p">,</span>
+    <span class="n">describe_plan</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._imap_drafts</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">DRAFT_ID_HEADER</span><span class="p">,</span>
+    <span class="n">Draft</span><span class="p">,</span>
+    <span class="n">DraftRefused</span><span class="p">,</span>
+    <span class="n">PlacedDraft</span><span class="p">,</span>
+    <span class="n">build_draft</span><span class="p">,</span>
+    <span class="n">connect_drafts_imap</span><span class="p">,</span>
+    <span class="n">list_drafts</span><span class="p">,</span>
+    <span class="n">put_draft</span><span class="p">,</span>
+    <span class="n">scan_drafts</span><span class="p">,</span>
+    <span class="n">set_draft_cc</span><span class="p">,</span>
+    <span class="n">show_draft</span><span class="p">,</span>
+    <span class="n">trash_drafts</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._inbound</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">MessageImage</span><span class="p">,</span>
+    <span class="n">RemoteImageRefused</span><span class="p">,</span>
+    <span class="n">extract_message_images</span><span class="p">,</span>
+    <span class="n">fetch_remote_image</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._inbox_watch</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">AgentInboxWatchConfig</span><span class="p">,</span>
+    <span class="n">agent_inbox_cron_line</span><span class="p">,</span>
+    <span class="n">check_agent_inbox</span><span class="p">,</span>
+    <span class="n">load_agent_inbox_watch_config</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._local_config</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">AgentUpdateConfig</span><span class="p">,</span>
+    <span class="n">load_agent_update_config</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._notice_filing</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">FilingConfig</span><span class="p">,</span>
+    <span class="n">FilingConfigError</span><span class="p">,</span>
+    <span class="n">FilingPlan</span><span class="p">,</span>
+    <span class="n">FilingRefused</span><span class="p">,</span>
+    <span class="n">file_notices</span><span class="p">,</span>
+    <span class="n">list_filing_folders</span><span class="p">,</span>
+    <span class="n">load_filing_config</span><span class="p">,</span>
+    <span class="n">resolve_folder</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._notify_legacy</span><span class="w"> </span><span class="kn">import</span> <span class="n">notify</span><span class="p">,</span> <span class="n">send_gmail</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._profiles</span><span class="w"> </span><span class="kn">import</span> <span class="n">Profile</span><span class="p">,</span> <span class="n">ProfileError</span><span class="p">,</span> <span class="n">get_profile</span><span class="p">,</span> <span class="n">send_with_profile</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._rate_limit</span><span class="w"> </span><span class="kn">import</span> <span class="n">RateLimiter</span>  <span class="c1"># noqa: E402</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">._templates</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>  <span class="c1"># noqa: E402</span>
+    <span class="n">MessageFormatError</span><span class="p">,</span>
+    <span class="n">list_templates</span><span class="p">,</span>
+    <span class="n">load_message_data</span><span class="p">,</span>
+    <span class="n">register_template</span><span class="p">,</span>
+    <span class="n">render_message_html</span><span class="p">,</span>
+    <span class="n">render_template</span><span class="p">,</span>
+    <span class="n">validate_message</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="k">try</span><span class="p">:</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">importlib.metadata</span><span class="w"> </span><span class="kn">import</span> <span class="n">PackageNotFoundError</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">importlib.metadata</span><span class="w"> </span><span class="kn">import</span> <span class="n">version</span> <span class="k">as</span> <span class="n">_v</span>
 
     <span class="k">try</span><span class="p">:</span>
-        <span class="n">__version__</span> <span class="o">=</span> <span class="n">_v</span><span class="p">(</span><span class="s2">&quot;scitex-notification&quot;</span><span class="p">)</span>
+        <span class="n">__version__</span> <span class="o">=</span> <span class="n">_v</span><span class="p">(</span><span class="s2">"scitex-notification"</span><span class="p">)</span>
     <span class="k">except</span> <span class="n">PackageNotFoundError</span><span class="p">:</span>
-        <span class="n">__version__</span> <span class="o">=</span> <span class="s2">&quot;0.0.0+local&quot;</span>
+        <span class="n">__version__</span> <span class="o">=</span> <span class="s2">"0.0.0+local"</span>
     <span class="k">del</span> <span class="n">_v</span><span class="p">,</span> <span class="n">PackageNotFoundError</span>
 <span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>  <span class="c1"># pragma: no cover — only on ancient Pythons</span>
-    <span class="n">__version__</span> <span class="o">=</span> <span class="s2">&quot;0.0.0+local&quot;</span>
+    <span class="n">__version__</span> <span class="o">=</span> <span class="s2">"0.0.0+local"</span>
 <span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;alert&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;alert_async&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;available_backends&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;call&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;call_async&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;notify&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;send_gmail&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;sms&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;sms_async&quot;</span><span class="p">,</span>
-    <span class="s2">&quot;__version__&quot;</span><span class="p">,</span>
+    <span class="s2">"CoverSheet"</span><span class="p">,</span>
+    <span class="s2">"DocumentError"</span><span class="p">,</span>
+    <span class="s2">"FaxNumberError"</span><span class="p">,</span>
+    <span class="s2">"get_document_status"</span><span class="p">,</span>
+    <span class="s2">"list_document_jobs"</span><span class="p">,</span>
+    <span class="s2">"parse_fax_number"</span><span class="p">,</span>
+    <span class="s2">"receive_documents"</span><span class="p">,</span>
+    <span class="s2">"send_document"</span><span class="p">,</span>
+    <span class="s2">"send_fax"</span><span class="p">,</span>
+    <span class="s2">"Attachment"</span><span class="p">,</span>
+    <span class="s2">"AttachmentError"</span><span class="p">,</span>
+    <span class="s2">"MAX_ATTACHMENTS"</span><span class="p">,</span>
+    <span class="s2">"MAX_ATTACHMENT_BYTES"</span><span class="p">,</span>
+    <span class="s2">"MAX_TOTAL_ATTACHMENT_BYTES"</span><span class="p">,</span>
+    <span class="s2">"check_attachments"</span><span class="p">,</span>
+    <span class="s2">"load_attachment"</span><span class="p">,</span>
+    <span class="s2">"make_attachment"</span><span class="p">,</span>
+    <span class="s2">"CalendarError"</span><span class="p">,</span>
+    <span class="s2">"CalendarInputError"</span><span class="p">,</span>
+    <span class="s2">"AgentUpdateConfig"</span><span class="p">,</span>
+    <span class="s2">"AgentInboxWatchConfig"</span><span class="p">,</span>
+    <span class="s2">"ArchivePlan"</span><span class="p">,</span>
+    <span class="s2">"ArchiveRefused"</span><span class="p">,</span>
+    <span class="s2">"GuardedIMAP4_SSL"</span><span class="p">,</span>
+    <span class="s2">"archive_processed"</span><span class="p">,</span>
+    <span class="s2">"check_imap_command"</span><span class="p">,</span>
+    <span class="s2">"describe_plan"</span><span class="p">,</span>
+    <span class="s2">"FilingConfig"</span><span class="p">,</span>
+    <span class="s2">"FilingConfigError"</span><span class="p">,</span>
+    <span class="s2">"FilingPlan"</span><span class="p">,</span>
+    <span class="s2">"FilingRefused"</span><span class="p">,</span>
+    <span class="s2">"file_notices"</span><span class="p">,</span>
+    <span class="s2">"list_filing_folders"</span><span class="p">,</span>
+    <span class="s2">"load_filing_config"</span><span class="p">,</span>
+    <span class="s2">"resolve_folder"</span><span class="p">,</span>
+    <span class="s2">"DRAFT_ID_HEADER"</span><span class="p">,</span>
+    <span class="s2">"Draft"</span><span class="p">,</span>
+    <span class="s2">"DraftRefused"</span><span class="p">,</span>
+    <span class="s2">"PlacedDraft"</span><span class="p">,</span>
+    <span class="s2">"build_draft"</span><span class="p">,</span>
+    <span class="s2">"connect_drafts_imap"</span><span class="p">,</span>
+    <span class="s2">"list_drafts"</span><span class="p">,</span>
+    <span class="s2">"scan_drafts"</span><span class="p">,</span>
+    <span class="s2">"show_draft"</span><span class="p">,</span>
+    <span class="s2">"put_draft"</span><span class="p">,</span>
+    <span class="s2">"set_draft_cc"</span><span class="p">,</span>
+    <span class="s2">"trash_drafts"</span><span class="p">,</span>
+    <span class="s2">"add_milestone"</span><span class="p">,</span>
+    <span class="s2">"edit_milestone"</span><span class="p">,</span>
+    <span class="s2">"remove_milestone"</span><span class="p">,</span>
+    <span class="s2">"authorize_calendar"</span><span class="p">,</span>
+    <span class="s2">"agent_inbox_cron_line"</span><span class="p">,</span>
+    <span class="s2">"build_agent_notice"</span><span class="p">,</span>
+    <span class="s2">"build_milestone_event"</span><span class="p">,</span>
+    <span class="s2">"check_agent_inbox"</span><span class="p">,</span>
+    <span class="s2">"deliver_agent_notice"</span><span class="p">,</span>
+    <span class="s2">"list_calendars"</span><span class="p">,</span>
+    <span class="s2">"list_events"</span><span class="p">,</span>
+    <span class="s2">"load_agent_update_config"</span><span class="p">,</span>
+    <span class="s2">"load_agent_inbox_watch_config"</span><span class="p">,</span>
+    <span class="s2">"load_credentials"</span><span class="p">,</span>
+    <span class="s2">"MessageFormatError"</span><span class="p">,</span>
+    <span class="s2">"Profile"</span><span class="p">,</span>
+    <span class="s2">"ProfileError"</span><span class="p">,</span>
+    <span class="s2">"RateLimiter"</span><span class="p">,</span>
+    <span class="s2">"get_profile"</span><span class="p">,</span>
+    <span class="s2">"list_templates"</span><span class="p">,</span>
+    <span class="s2">"load_message_data"</span><span class="p">,</span>
+    <span class="s2">"register_template"</span><span class="p">,</span>
+    <span class="s2">"render_message_html"</span><span class="p">,</span>
+    <span class="s2">"render_template"</span><span class="p">,</span>
+    <span class="s2">"send_with_profile"</span><span class="p">,</span>
+    <span class="s2">"validate_message"</span><span class="p">,</span>
+    <span class="s2">"win_path_link"</span><span class="p">,</span>
+    <span class="s2">"local_path_map"</span><span class="p">,</span>
+    <span class="s2">"NoticeWarning"</span><span class="p">,</span>
+    <span class="s2">"notice_warnings"</span><span class="p">,</span>
+    <span class="s2">"map_posix_path"</span><span class="p">,</span>
+    <span class="s2">"MessageImage"</span><span class="p">,</span>
+    <span class="s2">"RemoteImageRefused"</span><span class="p">,</span>
+    <span class="s2">"extract_message_images"</span><span class="p">,</span>
+    <span class="s2">"fetch_remote_image"</span><span class="p">,</span>
+    <span class="s2">"reply_headers"</span><span class="p">,</span>
+    <span class="s2">"reply_subject"</span><span class="p">,</span>
+    <span class="s2">"strip_reply_prefix"</span><span class="p">,</span>
+    <span class="s2">"thread_references"</span><span class="p">,</span>
+    <span class="s2">"alert"</span><span class="p">,</span>
+    <span class="s2">"alert_async"</span><span class="p">,</span>
+    <span class="s2">"available_backends"</span><span class="p">,</span>
+    <span class="s2">"call"</span><span class="p">,</span>
+    <span class="s2">"call_async"</span><span class="p">,</span>
+    <span class="s2">"notify"</span><span class="p">,</span>
+    <span class="s2">"send_email"</span><span class="p">,</span>
+    <span class="s2">"send_gmail"</span><span class="p">,</span>
+    <span class="s2">"sms"</span><span class="p">,</span>
+    <span class="s2">"sms_async"</span><span class="p">,</span>
+    <span class="s2">"__version__"</span><span class="p">,</span>
 <span class="p">]</span>
+
+<span class="n">_log</span> <span class="o">=</span> <span class="n">_slogging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
 
 <span class="c1"># Default fallback priority order</span>
 <span class="n">DEFAULT_FALLBACK_ORDER</span> <span class="o">=</span> <span class="p">[</span>
-    <span class="s2">&quot;audio&quot;</span><span class="p">,</span>  <span class="c1"># 1st: TTS audio (non-blocking, immediate)</span>
-    <span class="s2">&quot;emacs&quot;</span><span class="p">,</span>  <span class="c1"># 2nd: Emacs minibuffer (if in Emacs)</span>
-    <span class="s2">&quot;matplotlib&quot;</span><span class="p">,</span>  <span class="c1"># 3rd: Visual popup</span>
-    <span class="s2">&quot;playwright&quot;</span><span class="p">,</span>  <span class="c1"># 4th: Browser popup</span>
-    <span class="s2">&quot;email&quot;</span><span class="p">,</span>  <span class="c1"># 5th: Email (slowest, most reliable)</span>
+    <span class="s2">"audio"</span><span class="p">,</span>  <span class="c1"># 1st: TTS audio (non-blocking, immediate)</span>
+    <span class="s2">"emacs"</span><span class="p">,</span>  <span class="c1"># 2nd: Emacs minibuffer (if in Emacs)</span>
+    <span class="s2">"matplotlib"</span><span class="p">,</span>  <span class="c1"># 3rd: Visual popup</span>
+    <span class="s2">"playwright"</span><span class="p">,</span>  <span class="c1"># 4th: Browser popup</span>
+    <span class="s2">"email"</span><span class="p">,</span>  <span class="c1"># 5th: Email (slowest, most reliable)</span>
 <span class="p">]</span>
 
 
 <div class="viewcode-block" id="available_backends">
 <a class="viewcode-back" href="../api/scitex_notification.html#scitex_notification.available_backends">[docs]</a>
 <span class="k">def</span><span class="w"> </span><span class="nf">available_backends</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Return list of available alert backends.&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Return list of available alert backends."""</span>
     <span class="k">return</span> <span class="n">_available_backends</span><span class="p">()</span></div>
 
 
@@ -173,11 +374,11 @@
     <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">title</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">backend</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">level</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;info&quot;</span><span class="p">,</span>
+    <span class="n">level</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"info"</span><span class="p">,</span>
     <span class="n">fallback</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Send alert asynchronously.</span>
+<span class="w">    </span><span class="sd">"""Send alert asynchronously.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -187,6 +388,8 @@
 <span class="sd">        Alert title</span>
 <span class="sd">    backend : str or list[str], optional</span>
 <span class="sd">        Backend(s) to use. If None, walks the default fallback priority order.</span>
+<span class="sd">        A list is tried in order until ONE backend succeeds; it does not send</span>
+<span class="sd">        on every backend.</span>
 <span class="sd">        If a single backend name is given, ONLY that backend is used (no</span>
 <span class="sd">        silent substitution) unless ``fallback=True`` is passed explicitly.</span>
 <span class="sd">    level : str</span>
@@ -202,7 +405,8 @@
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    bool</span>
-<span class="sd">        True if the requested backend(s) delivered the alert.</span>
+<span class="sd">        True if one backend delivered the alert. False if none did; the</span>
+<span class="sd">        reason per backend is logged as a warning.</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
@@ -211,7 +415,9 @@
 <span class="sd">        that backend is not currently available — the caller asked for a</span>
 <span class="sd">        specific channel that cannot fire, so we fail loud instead of</span>
 <span class="sd">        returning a quiet ``False`` that looks like a transient send failure.</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    RuntimeError</span>
+<span class="sd">        If that single explicit backend is available but its send fails.</span>
+<span class="sd">    """</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">lvl</span> <span class="o">=</span> <span class="n">_AlertLevel</span><span class="p">(</span><span class="n">level</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
     <span class="k">except</span> <span class="ne">ValueError</span><span class="p">:</span>
@@ -225,7 +431,7 @@
     <span class="c1"># Determine backends to try</span>
     <span class="k">if</span> <span class="n">backend</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
         <span class="c1"># No backend specified: use fallback priority</span>
-        <span class="n">default</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">&quot;SCITEX_NOTIFICATION_DEFAULT_BACKEND&quot;</span><span class="p">,</span> <span class="s2">&quot;audio&quot;</span><span class="p">)</span>
+        <span class="n">default</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">getenv</span><span class="p">(</span><span class="s2">"SCITEX_NOTIFICATION_DEFAULT_BACKEND"</span><span class="p">,</span> <span class="s2">"audio"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">fallback</span><span class="p">:</span>
             <span class="c1"># Start with default, then try others in priority order</span>
             <span class="n">backends</span> <span class="o">=</span> <span class="p">[</span><span class="n">default</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">b</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">DEFAULT_FALLBACK_ORDER</span> <span class="k">if</span> <span class="n">b</span> <span class="o">!=</span> <span class="n">default</span><span class="p">]</span>
@@ -241,23 +447,25 @@
                 <span class="n">b</span> <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">DEFAULT_FALLBACK_ORDER</span> <span class="k">if</span> <span class="n">b</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">backends</span>
             <span class="p">]</span>
 
-    <span class="c1"># Fail loud: a single explicit backend with no fallback that isn&#39;t</span>
-    <span class="c1"># available is a request we cannot honour. Don&#39;t pretend it was a normal</span>
-    <span class="c1"># send failure (which the caller might retry) — say what&#39;s wrong.</span>
+    <span class="c1"># Fail loud: a single explicit backend with no fallback that isn't</span>
+    <span class="c1"># available is a request we cannot honour. Don't pretend it was a normal</span>
+    <span class="c1"># send failure (which the caller might retry) — say what's wrong.</span>
     <span class="n">available</span> <span class="o">=</span> <span class="n">_available_backends</span><span class="p">()</span>
     <span class="n">explicit_single</span> <span class="o">=</span> <span class="n">backend</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">fallback</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">backends</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span>
     <span class="k">if</span> <span class="n">explicit_single</span> <span class="ow">and</span> <span class="n">backends</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">available</span><span class="p">:</span>
         <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-            <span class="sa">f</span><span class="s2">&quot;Notification backend </span><span class="si">{</span><span class="n">backends</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">!r}</span><span class="s2"> was requested but is not &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;available. Available backends: </span><span class="si">{</span><span class="n">available</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">&#39;(none)&#39;</span><span class="si">}</span><span class="s2">. &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;Install/configure it, or omit --backend to use the fallback &quot;</span>
-            <span class="sa">f</span><span class="s2">&quot;chain.&quot;</span>
+            <span class="sa">f</span><span class="s2">"Notification backend </span><span class="si">{</span><span class="n">backends</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">!r}</span><span class="s2"> was requested but is not "</span>
+            <span class="sa">f</span><span class="s2">"available. Available backends: </span><span class="si">{</span><span class="n">available</span><span class="w"> </span><span class="ow">or</span><span class="w"> </span><span class="s1">'(none)'</span><span class="si">}</span><span class="s2">. "</span>
+            <span class="sa">f</span><span class="s2">"Install/configure it, or omit --backend to use the fallback "</span>
+            <span class="sa">f</span><span class="s2">"chain."</span>
         <span class="p">)</span>
 
     <span class="c1"># Try backends until one succeeds.</span>
     <span class="n">last_error</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">failures</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">backends</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">name</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">available</span><span class="p">:</span>
+            <span class="n">failures</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: not available"</span><span class="p">)</span>
             <span class="k">continue</span>
         <span class="k">try</span><span class="p">:</span>
             <span class="n">b</span> <span class="o">=</span> <span class="n">_get_backend</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
@@ -265,15 +473,18 @@
             <span class="k">if</span> <span class="n">result</span><span class="o">.</span><span class="n">success</span><span class="p">:</span>
                 <span class="k">return</span> <span class="kc">True</span>
             <span class="n">last_error</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">error</span> <span class="ow">or</span> <span class="n">last_error</span>
+            <span class="n">failures</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">result</span><span class="o">.</span><span class="n">error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
         <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
             <span class="n">last_error</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">e</span><span class="p">)</span>
+            <span class="n">failures</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
     <span class="c1"># Fail loud for the explicit single-backend case: the one channel the</span>
     <span class="c1"># caller demanded tried and failed — surface its error rather than a</span>
     <span class="c1"># silent False.</span>
     <span class="k">if</span> <span class="n">explicit_single</span> <span class="ow">and</span> <span class="n">last_error</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Notification backend </span><span class="si">{</span><span class="n">backends</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">!r}</span><span class="s2"> failed: </span><span class="si">{</span><span class="n">last_error</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Notification backend </span><span class="si">{</span><span class="n">backends</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">!r}</span><span class="s2"> failed: </span><span class="si">{</span><span class="n">last_error</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
+    <span class="n">_log</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Alert not delivered: </span><span class="si">{</span><span class="s1">'; '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">failures</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
     <span class="k">return</span> <span class="kc">False</span></div>
 
 
@@ -284,11 +495,11 @@
     <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">title</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="n">backend</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Union</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">level</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;info&quot;</span><span class="p">,</span>
+    <span class="n">level</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"info"</span><span class="p">,</span>
     <span class="n">fallback</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">bool</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Send alert synchronously.</span>
+<span class="w">    </span><span class="sd">"""Send alert synchronously.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -298,6 +509,7 @@
 <span class="sd">        Alert title</span>
 <span class="sd">    backend : str or list[str], optional</span>
 <span class="sd">        Backend(s) to use. If None, walks the fallback priority order. A</span>
+<span class="sd">        list is tried in order until one backend succeeds. A</span>
 <span class="sd">        single explicit backend is used on its own (no silent substitution)</span>
 <span class="sd">        unless ``fallback=True`` is passed.</span>
 <span class="sd">    level : str</span>
@@ -309,7 +521,7 @@
 <span class="sd">    Returns</span>
 <span class="sd">    -------</span>
 <span class="sd">    bool</span>
-<span class="sd">        True if the requested backend(s) delivered the alert.</span>
+<span class="sd">        True if one backend delivered the alert.</span>
 
 <span class="sd">    Raises</span>
 <span class="sd">    ------</span>
@@ -325,21 +537,24 @@
 <span class="sd">    3. matplotlib - Visual popup</span>
 <span class="sd">    4. playwright - Browser popup</span>
 <span class="sd">    5. email      - Email (slowest)</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">asyncio</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">()</span>
-        <span class="kn">import</span><span class="w"> </span><span class="nn">concurrent.futures</span>
-
-        <span class="k">with</span> <span class="n">concurrent</span><span class="o">.</span><span class="n">futures</span><span class="o">.</span><span class="n">ThreadPoolExecutor</span><span class="p">()</span> <span class="k">as</span> <span class="n">executor</span><span class="p">:</span>
-            <span class="n">future</span> <span class="o">=</span> <span class="n">executor</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span>
-                <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
-                <span class="n">alert_async</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">backend</span><span class="p">,</span> <span class="n">level</span><span class="p">,</span> <span class="n">fallback</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">),</span>
-            <span class="p">)</span>
-            <span class="k">return</span> <span class="n">future</span><span class="o">.</span><span class="n">result</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
     <span class="k">except</span> <span class="ne">RuntimeError</span><span class="p">:</span>
         <span class="k">return</span> <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">(</span>
             <span class="n">alert_async</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">backend</span><span class="p">,</span> <span class="n">level</span><span class="p">,</span> <span class="n">fallback</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-        <span class="p">)</span></div>
+        <span class="p">)</span>
+
+    <span class="c1"># Outside the ``try``: a RuntimeError raised by the backend must reach the</span>
+    <span class="c1"># caller, not be read as "no running loop".</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">concurrent.futures</span>
+
+    <span class="k">with</span> <span class="n">concurrent</span><span class="o">.</span><span class="n">futures</span><span class="o">.</span><span class="n">ThreadPoolExecutor</span><span class="p">()</span> <span class="k">as</span> <span class="n">executor</span><span class="p">:</span>
+        <span class="n">future</span> <span class="o">=</span> <span class="n">executor</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span>
+            <span class="n">asyncio</span><span class="o">.</span><span class="n">run</span><span class="p">,</span>
+            <span class="n">alert_async</span><span class="p">(</span><span class="n">message</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">backend</span><span class="p">,</span> <span class="n">level</span><span class="p">,</span> <span class="n">fallback</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">),</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">future</span><span class="o">.</span><span class="n">result</span><span class="p">(</span><span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span></div>
 
 
 
@@ -348,18 +563,18 @@
 <span class="k">def</span><span class="w"> </span><span class="nf">call</span><span class="p">(</span>
     <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">title</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">level</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;info&quot;</span><span class="p">,</span>
+    <span class="n">level</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"info"</span><span class="p">,</span>
     <span class="n">to_number</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Make a phone call via Twilio.</span>
+<span class="w">    </span><span class="sd">"""Make a phone call via Twilio.</span>
 
-<span class="sd">    Convenience wrapper for alert(backend=&quot;twilio&quot;).</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    Convenience wrapper for alert(backend="twilio").</span>
+<span class="sd">    """</span>
     <span class="k">return</span> <span class="n">alert</span><span class="p">(</span>
         <span class="n">message</span><span class="p">,</span>
         <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span>
-        <span class="n">backend</span><span class="o">=</span><span class="s2">&quot;twilio&quot;</span><span class="p">,</span>
+        <span class="n">backend</span><span class="o">=</span><span class="s2">"twilio"</span><span class="p">,</span>
         <span class="n">level</span><span class="o">=</span><span class="n">level</span><span class="p">,</span>
         <span class="n">fallback</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
         <span class="n">to_number</span><span class="o">=</span><span class="n">to_number</span><span class="p">,</span>
@@ -373,15 +588,15 @@
 <span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">call_async</span><span class="p">(</span>
     <span class="n">message</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
     <span class="n">title</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-    <span class="n">level</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">&quot;info&quot;</span><span class="p">,</span>
+    <span class="n">level</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"info"</span><span class="p">,</span>
     <span class="n">to_number</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Make a phone call via Twilio (async).&quot;&quot;&quot;</span>
+<span class="w">    </span><span class="sd">"""Make a phone call via Twilio (async)."""</span>
     <span class="k">return</span> <span class="k">await</span> <span class="n">alert_async</span><span class="p">(</span>
         <span class="n">message</span><span class="p">,</span>
         <span class="n">title</span><span class="o">=</span><span class="n">title</span><span class="p">,</span>
-        <span class="n">backend</span><span class="o">=</span><span class="s2">&quot;twilio&quot;</span><span class="p">,</span>
+        <span class="n">backend</span><span class="o">=</span><span class="s2">"twilio"</span><span class="p">,</span>
         <span class="n">level</span><span class="o">=</span><span class="n">level</span><span class="p">,</span>
         <span class="n">fallback</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
         <span class="n">to_number</span><span class="o">=</span><span class="n">to_number</span><span class="p">,</span>
@@ -398,7 +613,7 @@
     <span class="n">to_number</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Send an SMS via Twilio (async).</span>
+<span class="w">    </span><span class="sd">"""Send an SMS via Twilio (async).</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -413,7 +628,7 @@
 <span class="sd">    -------</span>
 <span class="sd">    bool</span>
 <span class="sd">        True if SMS sent successfully</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">._backends._twilio</span><span class="w"> </span><span class="kn">import</span> <span class="n">send_sms</span> <span class="k">as</span> <span class="n">_send_sms</span>
 
     <span class="n">result</span> <span class="o">=</span> <span class="k">await</span> <span class="n">_send_sms</span><span class="p">(</span>
@@ -434,7 +649,7 @@
     <span class="n">to_number</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
 <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
-<span class="w">    </span><span class="sd">&quot;&quot;&quot;Send an SMS via Twilio.</span>
+<span class="w">    </span><span class="sd">"""Send an SMS via Twilio.</span>
 
 <span class="sd">    Parameters</span>
 <span class="sd">    ----------</span>
@@ -449,7 +664,7 @@
 <span class="sd">    -------</span>
 <span class="sd">    bool</span>
 <span class="sd">        True if SMS sent successfully</span>
-<span class="sd">    &quot;&quot;&quot;</span>
+<span class="sd">    """</span>
     <span class="k">try</span><span class="p">:</span>
         <span class="n">asyncio</span><span class="o">.</span><span class="n">get_running_loop</span><span class="p">()</span>
         <span class="kn">import</span><span class="w"> </span><span class="nn">concurrent.futures</span>

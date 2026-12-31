@@ -7,6 +7,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.14.1] - 2027-01-01
+
+### Fixed
+
+- `client-mail check-length`: a line of the writer's own with date and time, or ending in
+  書きました, no longer hides the text below it from the count. On success it says how much
+  it counted: `OK（本文120字、5行）` instead of `OK`. The exit codes are the same.
+- The help pages inside the package are those of this version; they were of 0.2.8.
+  `scripts/build_help_pages.py` builds them.
+
 ## [0.14.0] - 2027-01-01
 
 ### Added
