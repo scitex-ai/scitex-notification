@@ -24,6 +24,11 @@ def _envelope_recipients(to: str) -> list[str]:
     return addresses
 
 
+def _sender_domain(from_addr: str) -> str:
+    """The part after ``@`` of the sender's address."""
+    return (parseaddr(from_addr)[1] or from_addr).rsplit("@", 1)[-1]
+
+
 def _identify(msg, from_addr: str) -> None:
     """Give ``msg`` the ``Date`` and ``Message-ID`` it does not have yet.
 
@@ -36,8 +41,7 @@ def _identify(msg, from_addr: str) -> None:
         msg["Date"] = formatdate(localtime=True)
     if not msg["Message-ID"]:
         del msg["Message-ID"]
-        domain = (parseaddr(from_addr)[1] or from_addr).rsplit("@", 1)[-1]
-        msg["Message-ID"] = make_msgid(domain=domain)
+        msg["Message-ID"] = make_msgid(domain=_sender_domain(from_addr))
 
 
 def _deliver(
@@ -53,6 +57,8 @@ def _deliver(
     recipients = _envelope_recipients(to)
     _identify(msg, from_addr)
     server = (factory or smtplib.SMTP)(host, port)
+    # The greeting would otherwise publish the name of this computer.
+    server.local_hostname = _sender_domain(from_addr)
     try:
         server.starttls(context=context or ssl.create_default_context())
         if password:
