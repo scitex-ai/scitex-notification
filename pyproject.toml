@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "scitex-notification"
-version = "0.14.1"
+version = "0.14.2"
 description = "Multi-backend notification system for SciTeX"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -127,6 +127,8 @@ exclude = [
     "*.woff2",
     "/examples/*_out/**",
 ]
+# .gitignore names all pictures; the help pages need theirs.
+artifacts = ["src/scitex_notification/_sphinx_html/_static/*.png"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/scitex_notification"]

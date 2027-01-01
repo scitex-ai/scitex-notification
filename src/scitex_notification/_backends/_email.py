@@ -71,8 +71,8 @@ def _build_message(
     :func:`~scitex_notification.reply_subject` for the subject.
 
     A caller-chosen Message-ID lets the sender later match replies by their
-    ``In-Reply-To`` / ``References`` headers. Without one the submission
-    server assigns an ID the caller never learns.
+    ``In-Reply-To`` / ``References`` headers. Without one,
+    sending adds an ID the caller never learns.
 
     ``from_name`` sets the display name of the ``From`` header
     (``"Name" <addr>``; non-ASCII names are RFC 2047 encoded). It never
@@ -221,7 +221,8 @@ def _send_email(
         (default: 587).
     message_id : str, optional
         Explicit ``Message-ID`` header (``<local@domain>``), so replies can be
-        threaded back to this message. Omitted: the server assigns one.
+        threaded back to this message. Omitted: one is made on the
+        domain of the sender.
     from_name : str, optional
         Display name for the ``From`` header (``"Name" <from_addr>``). The
         SMTP login and the envelope sender stay the bare address. CR/LF is
