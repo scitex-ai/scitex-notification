@@ -7,6 +7,26 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.14.2] - 2027-01-01
+
+### Fixed
+
+- Every mail this package sends now has the lines `Date` and `Message-ID`, each once. The
+  standard for mail (RFC 5322) requires `Date`, and mail without them is more easily taken
+  for junk. `Date` is the present time with its zone; `Message-ID` ends in the domain of the
+  sender, never in the name of the computer. A value you give yourself stays.
+  How it was before:
+
+  | Way | `Date` | `Message-ID` |
+  |---|---|---|
+  | `send_email`, `send_with_profile`, `send-email` | missing | only if you gave one |
+  | `send-agent-update` with a profile | missing | there |
+  | `EmailBackend` (`alert` by mail), `send_gmail`, `notify` | missing | missing |
+  | Documents by mail and fax by mail gateway | missing | missing |
+  | Drafts (`drafts` commands) | there | there |
+
+- The help pages inside the package have their three small pictures, which 0.14.1 lacked.
+
 ## [0.14.1] - 2027-01-01
 
 ### Fixed

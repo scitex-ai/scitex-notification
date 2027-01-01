@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import smtplib
 import ssl
-from email.utils import getaddresses
+from email.utils import formatdate, getaddresses, make_msgid, parseaddr
 
 import scitex_logging as slogging
 
@@ -24,6 +24,22 @@ def _envelope_recipients(to: str) -> list[str]:
     return addresses
 
 
+def _identify(msg, from_addr: str) -> None:
+    """Give ``msg`` the ``Date`` and ``Message-ID`` it does not have yet.
+
+    RFC 5322 requires ``Date``, and a mail without both is more easily taken for
+    junk. The ID carries the sender's domain: the default of ``make_msgid`` would
+    publish the name of this computer.
+    """
+    if not msg["Date"]:
+        del msg["Date"]
+        msg["Date"] = formatdate(localtime=True)
+    if not msg["Message-ID"]:
+        del msg["Message-ID"]
+        domain = (parseaddr(from_addr)[1] or from_addr).rsplit("@", 1)[-1]
+        msg["Message-ID"] = make_msgid(domain=domain)
+
+
 def _deliver(
     msg, to, from_addr, password, host, port, context=None, factory=None
 ) -> None:
@@ -31,9 +47,11 @@ def _deliver(
 
     The certificate is always verified (a default context when none is given):
     an unverified STARTTLS would hand the SMTP password to any interceptor.
+    ``Date`` and ``Message-ID`` are added when missing (:func:`_identify`).
     ``factory`` builds the transport (default ``smtplib.SMTP``).
     """
     recipients = _envelope_recipients(to)
+    _identify(msg, from_addr)
     server = (factory or smtplib.SMTP)(host, port)
     try:
         server.starttls(context=context or ssl.create_default_context())
