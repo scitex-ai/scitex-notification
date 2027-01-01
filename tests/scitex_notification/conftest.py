@@ -44,6 +44,7 @@ class _LocalSMTPServer:
             line = stream.readline().decode().rstrip("\r\n")
             verb = line.split(" ", 1)[0].upper()
             if verb in ("EHLO", "HELO"):
+                self.record.setdefault("greetings", []).append(line.split(" ", 1)[1])
                 reply("250-localhost\r\n250-AUTH PLAIN\r\n250 STARTTLS")
             elif verb == "STARTTLS":
                 reply("220 ready")

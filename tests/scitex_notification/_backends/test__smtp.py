@@ -268,6 +268,17 @@ def test_the_message_id_has_the_domain_of_the_sender(smtp_server, tmp_path, way)
     assert re.fullmatch(expected, message_id)
 
 
+@pytest.mark.parametrize("way", WAYS)
+def test_the_greeting_names_the_domain_of_the_sender(smtp_server, tmp_path, way):
+    # Arrange: one greeting before STARTTLS and one after it
+    expected = ["example.org", "example.org"]
+    # Act
+    WAYS[way](smtp_server, tmp_path)
+    smtp_server.thread.join(timeout=10)
+    # Assert
+    assert smtp_server.record["greetings"] == expected
+
+
 def test_the_date_is_the_present_time_with_its_zone(smtp_server, tmp_path):
     # Arrange
     before = datetime.now(timezone.utc) - timedelta(seconds=1)

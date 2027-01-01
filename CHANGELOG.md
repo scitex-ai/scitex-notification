@@ -7,6 +7,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.14.3] - 2027-01-01
+
+### Fixed
+
+- The greeting to the mail server (`EHLO`) names the domain of the sender. It named the
+  computer, which the receiver of a mail may then see in its `Received` lines.
+
 ## [0.14.2] - 2027-01-01
 
 ### Fixed
