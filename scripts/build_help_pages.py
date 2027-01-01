@@ -29,7 +29,11 @@ def main():
             check=True,
         )
         for path in [p for p in made.rglob("*") if p.is_file()]:
-            if path.suffix in LEFT_OUT or path.name == ".buildinfo":
+            if (
+                path.suffix in LEFT_OUT
+                or path.name == ".buildinfo"
+                or path.parent.name == "fonts"
+            ):
                 path.unlink()
             elif OUR_MACHINES.search(path.read_bytes()):
                 sys.exit(f"{path.relative_to(made)} names a folder of this machine")
